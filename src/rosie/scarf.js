@@ -7,7 +7,7 @@ import { FULLSCREEN_VERT } from './rays.js';
 import { ORB_Y } from './config.js';
 
 const SCARF_FRAG = `
-  varying vec2 vUv; uniform sampler2D tDiffuse, tLit, tUnlit, tBright, tRays, tVol, tOcc, tNormal, tReach, tLight, tGlow;
+  varying vec2 vUv; uniform sampler2D tDiffuse, tLit, tUnlit, tBright, tRays, tVol, tOcc, tNormal, tShadow, tReach, tLight, tGlow;
   uniform float uLit, uRays, uLightGain, uCode, uBloomK, uShellOpacity; uniform vec2 uLightUV;
   // the view zoom (see Orb.setZoom), about the orb's place on the stage. The scarf and the background are worked out
   // on the stage (the unzoomed picture); the orb's own buffers are on screen, so they are read through V().
@@ -72,8 +72,10 @@ const SCARF_FRAG = `
     dots *= uDotLight * .18;
     spec *= uDotLight * .18;
 
-    vec3 light = (core + rays + glow + dots) * uLightGain * mix(.1, 1.3, reach);
-    spec *= uLightGain * mix(.2, 1., reach);
+    // ChatGPT's shadow map: dark where a fold hides the fabric behind it from the orb, so the light stops at the edge
+    float shadow = texture2D(tShadow, p).r;
+    vec3 light = (core + rays + glow + dots) * uLightGain * mix(.1, 1.3, reach) * shadow;
+    spec *= uLightGain * mix(.2, 1., reach) * shadow;
     vec3 albedo = mix(u.rgb, vec3(dot(u.rgb, vec3(.3, .59, .11))), .55) * 3. + .03;   // denim takes the light's colour, as in the painted bright version
     vec4 code = vec4(u.rgb + albedo * light + light * spec * .12, u.a);
     vec4 s = mix(painted, code, uCode);
@@ -89,7 +91,7 @@ const scarfTexture = (name, srgb = true, onLoad) => {
   return t;
 };
 
-// The scarf art and its normals come in three sizes (tools/build_scarf_hires.py). The page starts on the base size
+// The scarf art, its normals and its shadow map come in three sizes (tools/build_scarf_hires.py). The page starts on the base size
 // and loads a bigger one only when the scarf is drawn big enough on screen to show it: its height in device pixels
 // (the canvas, times the zoom) is what the texture's height should match. Never smaller again once loaded, and
 // never bigger than the GPU takes.
@@ -108,12 +110,13 @@ function bindDetail(pass) {
     if (want <= level) return;
     level = want;
     const { suffix } = DETAIL[want];
-    let left = 2;
+    let left = 3;
     const unlit = scarfTexture('unlit' + suffix, true, () => --left || swap());
     const normal = scarfTexture('normal' + suffix, false, () => --left || swap());
+    const shadow = scarfTexture('shadow' + suffix, false, () => --left || swap());
     const swap = () => {
-      if (level !== want) { unlit.dispose(); normal.dispose(); return; }   // a bigger one was asked for meanwhile
-      for (const [k, t] of [['tUnlit', unlit], ['tNormal', normal]]) { const old = u[k].value; u[k].value = t; if (old !== t) old.dispose(); }
+      if (level !== want) { unlit.dispose(); normal.dispose(); shadow.dispose(); return; }   // a bigger one was asked for meanwhile
+      for (const [k, t] of [['tUnlit', unlit], ['tNormal', normal], ['tShadow', shadow]]) { const old = u[k].value; u[k].value = t; if (old !== t) old.dispose(); }
       pass.detail = DETAIL[want].h;
     };
   };
@@ -130,7 +133,7 @@ export function createScarfPass(rays, lightTex, glowTex) {
     uniforms: {
       tDiffuse: { value: null },
       tUnlit: { value: scarfTexture('unlit') }, tLit: { value: scarfTexture('lit') }, tBright: { value: scarfTexture('bright') },
-      tNormal: { value: scarfTexture('normal', false) }, tReach: { value: scarfTexture('reach', false) },
+      tNormal: { value: scarfTexture('normal', false) }, tShadow: { value: scarfTexture('shadow', false) }, tReach: { value: scarfTexture('reach', false) },
       tLight: { value: null }, tGlow: { value: null }, tRays: { value: null }, tVol: { value: null }, tOcc: { value: null }, uLightUV: { value: null },
       uZoom: { value: 1 }, uAnchor: { value: new THREE.Vector2(.5, 1 - ORB_Y) },
       uRelief: { value: 1 }, uShimmer: { value: 1 }, uCoreLight: { value: 1 }, uRayLight: { value: 1 }, uBloomLight: { value: 1 }, uDotLight: { value: 1 },
