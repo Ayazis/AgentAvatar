@@ -92,7 +92,7 @@ export class Orb {
 
     this.breath = new Breath();
     this.boosts = new Boosts(settings.tune.flareOn);
-    this.drag = { x: 0, y: 0, active: false };   // set by the input (see input.js)
+    this.drag = { x: 0, y: 0, vx: 0, vy: 0, active: false };   // set by the input (see input.js): turn, and spin after a throw
 
     this.rebuildShell();
     this.resize();
@@ -154,7 +154,15 @@ export class Orb {
     this.scarf.uniforms.uShellOpacity.value = opacity;
     this.#turn += dt * live.spin * tempo;
     const drag = this.drag;
-    if (!drag.active) drag.y *= 1 - ease(1.5);
+    if (!drag.active) {
+      // after a throw she keeps spinning, slowing down over a few seconds; a flip over the top comes to rest upright
+      // at the nearest whole turn, once she has slowed down enough
+      drag.x += drag.vx * dt; drag.y += drag.vy * dt;
+      const friction = 1 - ease(.7);
+      drag.vx *= friction; drag.vy *= friction;
+      const upright = Math.round(drag.y / (2 * Math.PI)) * 2 * Math.PI;
+      drag.y += (upright - drag.y) * ease(1.5 * Math.exp(-Math.abs(drag.vy) * 1.5));
+    }
     this.spin.rotation.set(drag.y, this.#turn + drag.x, 0);
     this.core.group.rotation.y = -this.#turn * .6 + drag.x;
     this.halo.group.rotation.y = this.#turn * .3 + drag.x;
