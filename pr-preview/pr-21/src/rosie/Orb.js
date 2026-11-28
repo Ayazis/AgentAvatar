@@ -80,6 +80,8 @@ export class Orb {
       uniform sampler2D tDiffuse; uniform float luminosityThreshold, smoothWidth; varying vec2 vUv;
       void main(){
         vec4 t = texture2D(tDiffuse, vUv);
+        // one NaN or infinite pixel would spread through the blur into a black square: drop it
+        if (any(isnan(t)) || any(isinf(t))) t = vec4(0.);
         float l = dot(t.rgb, vec3(.299, .587, .114));
         gl_FragColor = vec4(t.rgb * smoothstep(luminosityThreshold, luminosityThreshold + smoothWidth, l) + vec3(.3, .62, 1.3) * max(t.a, 0.), 1.);
       }`;
