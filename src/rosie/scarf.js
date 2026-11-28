@@ -8,6 +8,8 @@ import { FULLSCREEN_VERT } from './rays.js';
 const SCARF_FRAG = `
   varying vec2 vUv; uniform sampler2D tDiffuse, tLit, tUnlit, tBright, tRays, tOcc, tNormal, tReach, tLight, tGlow;
   uniform float uLit, uRays, uLightGain, uCode, uBloomK, uShellOpacity; uniform vec2 uLightUV;
+  uniform float uShimmer, uCoreLight, uRayLight, uBloomLight, uDotLight;
+  float shade(vec3 N, vec2 d, float z){ return max((dot(N, normalize(vec3(d, z))) + .15) / 1.15, 0.); }
   void main(){
     vec2 p = vUv;
     float r = length((p - vec2(.5, .66)) * vec2(1.35, 1.));
@@ -16,28 +18,48 @@ const SCARF_FRAG = `
     vec4 u = texture2D(tUnlit, p), l = texture2D(tLit, p), b = texture2D(tBright, p);
     vec4 painted = uLit < 1. ? mix(u, l, uLit) : mix(l, b, smoothstep(0., 1., uLit - 1.));   // more light: lit, then bright
 
-    // code light: the unlit scarf lit by everything the orb draws, in its own colours. The whole orb is rendered
-    // small into a light buffer; a grid of spots over the orb's lower half is read from a blurred level of it
-    // and each lights the scarf from its own direction, so blue plates and cool swirls throw blue light and the
-    // core and warm wisps throw orange. The normals shape the folds; the reach mask (where ChatGPT's bright
-    // version has light) keeps the light out of places the painting leaves dark.
+    // code light: the unlit scarf lit by the orb, from four sources, each tracked on its own so the scarf rises and
+    // falls with exactly what lights it. The normals shape the folds; the reach mask (where ChatGPT's bright version
+    // has light) keeps the light out of places the painting leaves dark.
+    //  - the core: a warm point light at the core, as bright as the core glow and flickering with its heart
+    //  - the rays: the shafts themselves, read where they fall on the scarf, so their pattern crosses the folds
+    //  - the bloom: the orb's glow as it spills over the scarf, read there and on the way up to the orb
+    //  - the particles: the orb drawn small into a light buffer (without the core's glow); a grid of spots over
+    //    its lower half, each lighting the scarf from its own direction in its own colour. Shimmer: each spot
+    //    also reads the buffer almost sharp, so a spark or a wisp's head passing over it flashes on the folds.
     vec3 N = normalize(texture2D(tNormal, p).rgb * 2. - 1.);
     float reach = texture2D(tReach, p).r;
-    vec3 light = vec3(0.); float spec = 0.;
+    vec2 toCore = (uLightUV - p) * vec2(1.5, 1.);              // in stage heights
+    float dist2 = dot(toCore, toCore);
+
+    vec3 core = vec3(1., .5, .17) * uCoreLight * shade(N, toCore, .35) / (1. + dist2 * 9.);
+
+    vec3 rays = vec3(0.);
+    for (int i = 0; i < 4; i++) {                             // the shaft here and a little way up towards the core
+      vec2 q = mix(p, uLightUV, float(i) * .1);
+      rays += texture2D(tRays, q).rgb;
+    }
+    rays *= uRayLight * 7.8 * shade(N, toCore, .2);
+
+    vec3 glow = vec3(0.);
+    for (int i = 0; i < 4; i++) glow += texture2D(tGlow, mix(p, uLightUV, float(i) * .18)).rgb * (1. - float(i) * .2);
+    glow *= uBloomK * uBloomLight * 14. * shade(N, toCore, .5);
+
+    vec3 dots = vec3(0.); float spec = 0.;
     for (int i = 0; i < 20; i++) {                           // a 5 x 4 grid over the orb's lower half and just below it
       vec2 o = vec2(float(i - (i / 5) * 5) - 2., -float(i / 5)) * vec2(.075, .095);
       vec2 q = uLightUV + o;
-      // everything that glows at this spot, as it is on screen: the particles (weighted), the bloom and the shafts
-      vec3 c = textureLod(tLight, q, 2.6).rgb + texture2D(tGlow, q).rgb * uBloomK * 9. + texture2D(tRays, q).rgb * uRays * 1.4;
+      vec3 c = textureLod(tLight, q, 2.6).rgb;
+      vec3 flash = max(textureLod(tLight, q, 1.).rgb - c, 0.);   // what's brighter there right now than its surroundings
       vec2 d = (q - p) * vec2(1.5, 1.);
-      vec3 L = normalize(vec3(d, .2));
-      float wrap = max((dot(N, L) + .3) / 1.3, 0.);
       float att = 1. / (1. + dot(d, d) * 14.);                // close light counts most: a wisp dipping low lights the folds under it
-      light += c * wrap * att;
-      spec += pow(max(dot(N, normalize(L + vec3(0., 0., 1.))), 0.), 20.) * att * dot(c, vec3(.33));
+      dots += (c + flash * 1.6 * uShimmer) * shade(N, d, .2) * att;
+      spec += pow(max(dot(N, normalize(normalize(vec3(d, .2)) + vec3(0., 0., 1.))), 0.), 20.) * att * dot(c + flash, vec3(.33));
     }
-    light = light * uLightGain + texture2D(tRays, p).rgb * uRays * 1.3 * max((dot(N, normalize(vec3((uLightUV - p) * vec2(1.5, 1.), .22))) + .3) / 1.3, 0.);
-    light *= mix(.12, 1.25, reach);
+    dots *= uDotLight * .18;
+    spec *= uDotLight * .18;
+
+    vec3 light = (core + rays + glow + dots) * uLightGain * mix(.1, 1.3, reach);
     spec *= uLightGain * mix(.2, 1., reach);
     vec3 albedo = mix(u.rgb, vec3(dot(u.rgb, vec3(.3, .59, .11))), .55) * 3. + .03;   // denim takes the light's colour, as in the painted bright version
     vec4 code = vec4(u.rgb + albedo * light + light * spec * .12, u.a);
@@ -64,6 +86,7 @@ export function createScarfPass(rays, lightTex, glowTex) {
       tUnlit: { value: scarfTexture('unlit') }, tLit: { value: scarfTexture('lit') }, tBright: { value: scarfTexture('bright') },
       tNormal: { value: scarfTexture('normal', false) }, tReach: { value: scarfTexture('reach', false) },
       tLight: { value: null }, tGlow: { value: null }, tRays: { value: null }, tOcc: { value: null }, uLightUV: { value: null },
+      uShimmer: { value: 1 }, uCoreLight: { value: 1 }, uRayLight: { value: 1 }, uBloomLight: { value: 1 }, uDotLight: { value: 1 },
       uLit: { value: 0 }, uLightGain: { value: 1 }, uCode: { value: 1 }, uBloomK: { value: 1 }, uShellOpacity: { value: 0 }, uRays: { value: 1 },
     },
     vertexShader: FULLSCREEN_VERT,
