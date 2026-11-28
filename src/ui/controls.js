@@ -1,5 +1,6 @@
 // The Tune panel's controls, group by group: what each slider is called, its range, and how its value reads.
 // Keys are preset values (see config.js DEFAULTS) or build settings (TUNE_DEFAULTS); the panel tells them apart.
+import { SHAPES } from '../rosie/plates.js';
 
 const pace = v => v < .05 ? 'still' : v < .45 ? 'very slow' : v < .8 ? 'slow' : v < 1.3 ? 'normal' : v < 2.2 ? 'fast' : 'very fast';
 const paced = v => `${pace(v)} · ${v.toFixed(2)}`;
@@ -14,17 +15,22 @@ export const controls = tempoOf => [
   { group: 'Shell', items: [
     { slider: 'shellOpacity', label: 'Opacity', min: 0, max: 1, step: .01, fmt: v => v < .01 ? 'see-through' : v > .99 ? 'solid' : `${Math.round(v * 100)} % solid` },
     { slider: 'open', label: 'Opening', min: 0, max: 1.6, step: .01, fmt: v => v < .01 ? 'sealed' : `${Math.round(v * 100)} % open` },
+    { slider: 'tilt', label: 'Angle deviation', min: 0, max: 45, step: .5, fmt: v => v < .25 ? 'aligned' : `up to ${v.toFixed(1)}°` },
     { slider: 'spin', label: 'Turn speed', min: 0, max: 1.2, step: .005, fmt: v => `${pace(v / .12)} · ${v.toFixed(2)}` },
-    { select: 'layout', label: 'Plates', options: [[6, '6 (curved squares)'], [12, '12 (pentagons)']] },
+    { slider: 'count', label: 'Plates', min: 2, max: 40, step: 1, fmt: v => `${Math.round(v)}${{ 4: ' · tetrahedron', 6: ' · cube', 8: ' · octahedron', 12: ' · dodecahedron', 20: ' · icosahedron' }[Math.round(v)] || ''}` },
+    { select: 'shape', label: 'Plate shape', options: SHAPES },
+    { slider: 'shapeSize', label: 'Shape size', min: .4, max: 1.6, step: .01, fmt: v => `× ${v.toFixed(2)}${v >= 1.25 ? ' · cut by its neighbours' : ''}` },
     { select: 'solidPlates', label: 'Plates are', options: [[1, 'Solid: through the gaps only'], [0, 'Ghosts: pass straight through']] },
     { slider: 'gap', label: 'Plate gap', min: .005, max: .12, step: .005, fmt: v => v.toFixed(3) },
-    { slider: 'density', label: 'Density', min: .3, max: 2, step: .05, fmt: times },
+    { slider: 'density', label: 'Density', min: .3, max: 8, step: .05, fmt: times },
+    { note: 'More density lays more particles in each plate. Above 2 it is for big screens and zooming in; rebuilding takes a moment.' },
   ] },
   { group: 'Core &amp; rays', items: [
     { slider: 'core', label: 'Core glow', min: 0, max: 2.5, step: .01 },
     { lockRays: 'Core rays follow core glow' },
     { sub: 'Core rays', hint: 'through the gaps' },
-    { slider: 'rayAmount', label: 'Shafts', min: 2, max: 14, step: 1, fmt: v => `${Math.round(v)} · ${v < 4 ? 'broad' : v < 9 ? 'mixed' : 'fine'}` },
+    { select: 'rayModel', label: 'Ray model', options: [[1, 'Volume: real shafts in 3D haze'], [0, 'Screen: smeared from the core']] },
+    { slider: 'rayAmount', label: 'Shafts (screen)', min: 2, max: 14, step: 1, fmt: v => `${Math.round(v)} · ${v < 4 ? 'broad' : v < 9 ? 'mixed' : 'fine'}` },
     { slider: 'rays', label: 'Intensity', min: 0, max: 3, step: .01 },
     { slider: 'rayLength', label: 'Length', min: .1, max: 1, step: .01, fmt: length },
     { sub: 'Hem rays', hint: 'from the plate edges' },
@@ -37,6 +43,8 @@ export const controls = tempoOf => [
     { slider: 'swirls', label: 'Swirls', min: 0, max: 7, step: 1, fmt: count('wisp', 'wisps') },
     { slider: 'swirlSpeed', label: 'Swirl speed', min: 0, max: 3, step: .01, fmt: paced },
     { slider: 'bloom', label: 'Bloom', min: 0, max: 1.6, step: .005 },
+    { slider: 'plateBloom', label: 'Plate bloom', min: 0, max: 3, step: .01, fmt: v => v < .01 ? 'rims only' : times(v) },
+    { note: 'How much the plates facing you glow in the bloom. Their rims glow anyway.' },
   ] },
   { group: 'Ribbons &amp; swirl dust', items: [
     { sub: 'Ribbons', hint: 'from the main console' },
@@ -75,6 +83,16 @@ export const controls = tempoOf => [
   { group: 'Scarf', items: [
     { select: 'scarfMode', label: 'Scarf light', options: [[1, 'Code: lit by the orb'], [0, 'Painted: lit / bright images']] },
     { slider: 'scarfLight', label: 'Scarf light strength', min: 0, max: 2.5, step: .01 },
+    { slider: 'scarfRelief', label: 'Relief', min: 0, max: 4, step: .01, fmt: v => v < .01 ? 'flat' : times(v) },
+    { note: 'How strongly the folds, weave and stitching catch the light. 1 is the light alone; higher also shades the fabric itself.' },
+    { sub: 'Lit by', hint: 'code light only' },
+    { slider: 'scarfCore', label: 'Core glow', min: 0, max: 3, step: .01, fmt: times },
+    { slider: 'scarfRays', label: 'Rays', min: 0, max: 3, step: .01, fmt: times },
+    { slider: 'scarfBloom', label: 'Bloom', min: 0, max: 3, step: .01, fmt: times },
+    { slider: 'scarfDots', label: 'Particles', min: 0, max: 3, step: .01, fmt: times },
+    { note: 'Each follows its source: brighter core glow, rays or bloom in the orb lights the scarf more by the same amount.' },
+    { slider: 'scarfShimmer', label: 'Scarf shimmer', min: 0, max: 3, step: .01, fmt: v => v < .01 ? 'steady' : num(v) },
+    { note: 'How much the core’s flicker and passing sparks and wisps flash on the folds.' },
     { slider: 'lit', label: 'Painted light level', min: 0, max: 2, step: .01 },
     { note: 'Painted mode only: 0 unlit, 1 lit, 2 bright.' },
   ] },

@@ -1,5 +1,7 @@
 /* The Tune panel. Its control groups are built by src/ui/panel.js from src/ui/controls.js. */
-.panel { position: fixed; top: 12px; right: 12px; width: 240px; max-height: calc(100vh - 24px); overflow: auto; padding: 12px 14px; border-radius: 10px;
+/* the build number, top right above the panel */
+.build { position: fixed; top: 6px; right: 14px; z-index: 3; color: #7d7282; font: 11px/1 system-ui, sans-serif; letter-spacing: .03em; pointer-events: none; }
+.panel { position: fixed; top: 22px; right: 12px; width: 240px; max-height: calc(100vh - 34px); overflow: auto; padding: 12px 14px; border-radius: 10px;
          background: rgba(20, 12, 22, .72); border: 1px solid rgba(255,255,255,.08); backdrop-filter: blur(8px); }
 .panel h1 { font-size: 13px; font-weight: 600; margin: 0 0 10px; letter-spacing: .02em; }
 .panel h1 span { color: #9a8ea0; font-weight: 400; }
@@ -44,10 +46,11 @@ label.check input { accent-color: #f08a3c; margin: 0; }
 
 /* portrait and narrow screens: the panel flows under the pinned stage */
 @media (max-aspect-ratio: 4/3) {
+  .build { position: absolute; }
   .panel { position: static; width: auto; margin: 12px; max-height: none; overflow: visible; backdrop-filter: none; }
 }
 /* short landscape (phones on their side): a smaller panel */
 @media (min-aspect-ratio: 4/3) and (max-height: 520px) {
-  .panel { top: 8px; right: 8px; width: 210px; padding: 8px 10px; max-height: calc(100vh - 16px); }
+  .panel { top: 20px; right: 8px; width: 210px; padding: 8px 10px; max-height: calc(100vh - 28px); }
   .panel h1, .hint { display: none; }
 }

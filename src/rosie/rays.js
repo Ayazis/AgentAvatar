@@ -5,8 +5,12 @@
 //    that run on from the plate edges.
 // Each has its own amount, intensity and length, and fades out over a distance tied to its length.
 // The masks are drawn from camera layer 1: the plates' ray-mask copies (see Shell) and the light behind them.
+//
+// Ray model "volume" replaces the core rays with real light shafts, marched in 3D (see volume.js); the hem rays stay
+// as they are. Its result is a texture of its own, `volume`, added over the picture next to the smeared rays.
 import * as THREE from 'three';
 import { commonUniforms } from './sprites.js';
+import { VolumeRays } from './volume.js';
 
 const FULLSCREEN_VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
 
@@ -29,7 +33,7 @@ const OCC_VERT = `
       vCol = hem ? vec3(1., .38, .07) * 1.1 * uPower * step(0., f) * on : vec3(0.);
       size = hem ? 2. : 0.;
     } else if (hem) size = 2.;                                 // core pass: the hems are part of the plate, black
-    if (-mv.z > uDist + .12) size = 0.;                        // the far half of the shell is behind the core
+    if (-mv.z > uDist) size = 0.;                              // only what is in front of the core blocks its light
     gl_PointSize = size * uSize * uPx * .5 * (uDist / -mv.z);
   }`;
 
@@ -47,7 +51,7 @@ const LIGHT_FRAG = `
   }`;
 
 const SMEAR_FRAG = `
-  varying vec2 vUv; uniform sampler2D tOcc, tHem; uniform vec2 uLight; uniform float uLen, uGain, uHemLen, uHemGain;
+  varying vec2 vUv; uniform sampler2D tOcc, tHem; uniform vec2 uLight; uniform float uLen, uGain, uHemLen, uHemGain, uZoom;
   const int N = 64;
   // smear one mask outward from the core, over len of the way to it, then fade with distance from the shell:
   // the shorter the rays, the sooner they fade, so they end softly instead of at a hard edge
@@ -56,7 +60,7 @@ const SMEAR_FRAG = `
     vec2 uv = vUv - d * jit;
     vec3 acc = vec3(0.); float w = 1.;
     for (int i = 0; i < N; i++) { acc += texture2D(t, uv).rgb * w; w *= .962; uv -= d; }
-    float out_ = max(0., length((vUv - uLight) * vec2(1.5, 1.)) - .2);   // distance past the shell, in stage heights
+    float out_ = max(0., length((vUv - uLight) * vec2(1.5, 1.)) / uZoom - .2);   // distance past the shell, in stage heights
     return acc * 3. / float(N) * exp(-out_ / (len * .55 + .02));
   }
   void main(){
@@ -65,7 +69,12 @@ const SMEAR_FRAG = `
   }`;
 
 export class Rays {
-  constructor() {
+  /** 0: the core rays smeared on screen, 1: marched through haze in 3D */
+  model = 1;
+
+  /** @param barrier  where the plates are (for the volume model) */
+  constructor(barrier) {
+    this.volume = new VolumeRays(barrier);
     this.uniforms = { ...commonUniforms(), uHemPass: { value: 0 }, uHemAmount: { value: 1 }, uRayAmount: { value: 1 } };
     // the plates are drawn into the masks with this (black silhouettes, or just the hems)
     this.occMaterial = new THREE.ShaderMaterial({
@@ -86,7 +95,7 @@ export class Rays {
     this.raysRT = new THREE.WebGLRenderTarget(1, 1, rtOpts);
     this.smear = new THREE.ShaderMaterial({
       uniforms: { tOcc: { value: this.occRT.texture }, tHem: { value: this.hemRT.texture }, uLight: { value: new THREE.Vector2(.5, .7) },
-                  uLen: { value: .85 }, uGain: { value: 1 }, uHemLen: { value: .85 }, uHemGain: { value: 1 } },
+                  uLen: { value: .85 }, uGain: { value: 1 }, uHemLen: { value: .85 }, uHemGain: { value: 1 }, uZoom: { value: 1 } },
       depthTest: false, depthWrite: false, vertexShader: FULLSCREEN_VERT, fragmentShader: SMEAR_FRAG,
     });
     this.quadScene = new THREE.Scene();
@@ -96,25 +105,30 @@ export class Rays {
   }
 
   /** The masks and the rays are drawn at half the drawing buffer. */
-  setSize(w, h) { for (const rt of [this.occRT, this.hemRT, this.raysRT]) rt.setSize(Math.ceil(w / 2), Math.ceil(h / 2)); }
+  setSize(w, h) { for (const rt of [this.occRT, this.hemRT, this.raysRT, this.volume]) rt.setSize(Math.ceil(w / 2), Math.ceil(h / 2)); }
+
+  /** After a rebuild of the shell. */
+  setShell(shell) { this.volume.setShell(shell); }
 
   /** Where the core is on screen, 0..1: the rays smear outward from it, and the scarf is lit from it. */
   get lightUV() { return this.smear.uniforms.uLight.value; }
 
   update({ live, breath }) {
-    const u = this.smear.uniforms;
+    const u = this.smear.uniforms, gain = live.rays * (1 + .18 * breath);
     u.uLen.value = live.rayLength;
     u.uHemLen.value = live.hemLength;
-    u.uGain.value = live.rays * (1 + .18 * breath);
+    u.uGain.value = this.model ? 0 : gain;      // the volume model draws the core rays itself
+    this.volume.update(this.model ? gain : 0, live.rayLength, Math.min(1, Math.max(0, live.shellOpacity)));
     u.uHemGain.value = live.hemRays * (1 + .18 * breath);
     this.uniforms.uHemAmount.value = live.hemAmount;
     this.uniforms.uRayAmount.value = live.rayAmount;
     this.uniforms.uCore.value = 1;              // the Intensity slider alone sets how strong the shafts are
   }
 
-  render(renderer, scene, camera, coreY) {
+  /** @param orb  the orb's group: the core is at its origin */
+  render(renderer, scene, camera, orb) {
     this.light.quaternion.copy(camera.quaternion);
-    this._lightPos.set(0, coreY, 0).project(camera);
+    this._lightPos.set(0, orb.position.y, 0).project(camera);
     this.lightUV.set(this._lightPos.x * .5 + .5, this._lightPos.y * .5 + .5);
     camera.layers.set(1);
     renderer.setRenderTarget(this.occRT); renderer.setClearColor(0x000000, 0); renderer.clear();
@@ -126,6 +140,8 @@ export class Rays {
     this.light.visible = true;
     renderer.setRenderTarget(this.raysRT);
     renderer.render(this.quadScene, this.quadCam);
+    if (this.model) this.volume.render(renderer, camera, orb);
+    else { renderer.setRenderTarget(this.volume.target); renderer.clear(); }
     renderer.setRenderTarget(null);
     renderer.setClearColor(0x000000, 1);
     camera.layers.set(0);
