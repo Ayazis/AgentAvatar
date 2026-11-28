@@ -16,7 +16,12 @@
 <script type="module">import(`./src/main.js?v=${Date.now()}`);</script>
 </head>
 <body>
-<div class="stage"><canvas id="c" aria-label="A shell of glowing denim plates around a burning particle core, floating above a knotted denim scarf"></canvas></div>
+<div class="stage"><canvas id="c" aria-label="A shell of glowing denim plates around a burning particle core, floating above a knotted denim scarf"></canvas>
+  <button id="zoom" class="zoom" type="button" title="Zoom: drag up or down, or scroll. Double-click for the whole stage." aria-label="Zoom the view">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M10.5 7.5v6M7.5 10.5h6"/></svg>
+    <output>×1.0</output>
+  </button>
+</div>
 
 <div class="panel">
   <h1>Rosie <span>· particle orb</span></h1>

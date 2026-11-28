@@ -24,6 +24,8 @@ import { Barrier } from './barrier.js';
 
 export class Orb {
   t = 0;
+  /** The view zoom, about the orb: 1 shows the whole stage (see setZoom). */
+  zoom = 1;
   tempo = 1;
   #turn = 0;
 
@@ -100,6 +102,9 @@ export class Orb {
   /** Rebuild the plates after a change to the layout, gap or density. */
   rebuildShell() { this.shell.build(this.settings.tune, this.settings.live.open); this.barrier.setShell(this.shell); this.rays.setShell(this.shell); }
 
+  /** Zoom the view in (> 1) or out (< 1), about the orb: the orb, its particles and the scarf all scale together. */
+  setZoom(z) { this.zoom = z; this.resize(); }
+
   /** Greet her: a pulse through everything. */
   tap() { this.boosts.tap(); }
 
@@ -116,8 +121,10 @@ export class Orb {
     this.lightBuffer.setSize(db.x, db.y);
     this.camera.aspect = w / h;
     this.camera.setViewOffset(w, h, 0, (.5 - ORB_Y) * h, w, h);   // put the orb above the scarf, not mid-frame
+    this.camera.zoom = this.zoom;              // the view offset keeps the orb where it is
     this.camera.updateProjectionMatrix();
-    this.px = this.renderer.getPixelRatio() * h / 820;
+    this.scarf.uniforms.uZoom.value = this.rays.smear.uniforms.uZoom.value = this.zoom;
+    this.px = this.renderer.getPixelRatio() * h / 820 * this.zoom;   // particles grow with the zoom, so it stays as dense
     for (const u of this.allUniforms) u.uPx.value = this.px;
   }
 

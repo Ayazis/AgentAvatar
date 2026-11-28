@@ -3,11 +3,13 @@ import { Settings } from './rosie/settings.js';
 import { Orb } from './rosie/Orb.js';
 import { bindInput } from './rosie/input.js';
 import { Panel } from './ui/panel.js';
+import { bindZoom } from './ui/zoom.js';
 
 const canvas = document.getElementById('c');
 const settings = new Settings();
 const orb = new Orb(canvas, settings);
 bindInput(canvas, orb);
+bindZoom(document.getElementById('zoom'), orb);
 const panel = new Panel(document.querySelector('.panel'), settings, orb);
 orb.start();
 

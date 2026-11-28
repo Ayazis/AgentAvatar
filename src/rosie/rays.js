@@ -51,7 +51,7 @@ const LIGHT_FRAG = `
   }`;
 
 const SMEAR_FRAG = `
-  varying vec2 vUv; uniform sampler2D tOcc, tHem; uniform vec2 uLight; uniform float uLen, uGain, uHemLen, uHemGain;
+  varying vec2 vUv; uniform sampler2D tOcc, tHem; uniform vec2 uLight; uniform float uLen, uGain, uHemLen, uHemGain, uZoom;
   const int N = 64;
   // smear one mask outward from the core, over len of the way to it, then fade with distance from the shell:
   // the shorter the rays, the sooner they fade, so they end softly instead of at a hard edge
@@ -60,7 +60,7 @@ const SMEAR_FRAG = `
     vec2 uv = vUv - d * jit;
     vec3 acc = vec3(0.); float w = 1.;
     for (int i = 0; i < N; i++) { acc += texture2D(t, uv).rgb * w; w *= .962; uv -= d; }
-    float out_ = max(0., length((vUv - uLight) * vec2(1.5, 1.)) - .2);   // distance past the shell, in stage heights
+    float out_ = max(0., length((vUv - uLight) * vec2(1.5, 1.)) / uZoom - .2);   // distance past the shell, in stage heights
     return acc * 3. / float(N) * exp(-out_ / (len * .55 + .02));
   }
   void main(){
@@ -95,7 +95,7 @@ export class Rays {
     this.raysRT = new THREE.WebGLRenderTarget(1, 1, rtOpts);
     this.smear = new THREE.ShaderMaterial({
       uniforms: { tOcc: { value: this.occRT.texture }, tHem: { value: this.hemRT.texture }, uLight: { value: new THREE.Vector2(.5, .7) },
-                  uLen: { value: .85 }, uGain: { value: 1 }, uHemLen: { value: .85 }, uHemGain: { value: 1 } },
+                  uLen: { value: .85 }, uGain: { value: 1 }, uHemLen: { value: .85 }, uHemGain: { value: 1 }, uZoom: { value: 1 } },
       depthTest: false, depthWrite: false, vertexShader: FULLSCREEN_VERT, fragmentShader: SMEAR_FRAG,
     });
     this.quadScene = new THREE.Scene();
