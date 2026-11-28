@@ -77,11 +77,42 @@ const SCARF_FRAG = `
   }`;
 
 const loader = new THREE.TextureLoader();
-const scarfTexture = (name, srgb = true) => {
-  const t = loader.load(new URL(`../../assets/base/scarf-${name}.webp`, import.meta.url).href);
+const scarfTexture = (name, srgb = true, onLoad) => {
+  const t = loader.load(new URL(`../../assets/base/scarf-${name}.webp`, import.meta.url).href, onLoad);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   return t;
 };
+
+// The scarf art and its normals come in three sizes (tools/build_scarf_hires.py). The page starts on the base size
+// and loads a bigger one only when the scarf is drawn big enough on screen to show it: its height in device pixels
+// (the canvas, times the zoom) is what the texture's height should match. Never smaller again once loaded, and
+// never bigger than the GPU takes.
+const DETAIL = [{ suffix: '', h: 1024, w: 1536 }, { suffix: '@2x', h: 2048, w: 3072 }, { suffix: '@4x', h: 4096, w: 6144 }];
+
+function bindDetail(pass) {
+  const u = pass.material.uniforms;
+  let level = 0;
+  /**
+   * @param pixelsTall  how tall the whole stage is drawn, in device pixels (canvas height x zoom)
+   * @param maxTexture  the GPU's largest texture side
+   */
+  pass.setDetail = (pixelsTall, maxTexture) => {
+    let want = 0;
+    while (want + 1 < DETAIL.length && DETAIL[want].h < pixelsTall * .85 && DETAIL[want + 1].w <= maxTexture) want++;
+    if (want <= level) return;
+    level = want;
+    const { suffix } = DETAIL[want];
+    let left = 2;
+    const unlit = scarfTexture('unlit' + suffix, true, () => --left || swap());
+    const normal = scarfTexture('normal' + suffix, false, () => --left || swap());
+    const swap = () => {
+      if (level !== want) { unlit.dispose(); normal.dispose(); return; }   // a bigger one was asked for meanwhile
+      for (const [k, t] of [['tUnlit', unlit], ['tNormal', normal]]) { const old = u[k].value; u[k].value = t; if (old !== t) old.dispose(); }
+      pass.detail = DETAIL[want].h;
+    };
+  };
+  pass.detail = DETAIL[0].h;
+}
 
 /**
  * @param rays       the Rays (their result, the ray mask and where the core is on screen)
@@ -107,5 +138,6 @@ export function createScarfPass(rays, lightTex, glowTex) {
   u.tLight.value = lightTex; u.tGlow.value = glowTex;
   u.tRays.value = rays.raysRT.texture; u.tVol.value = rays.volume.texture; u.tOcc.value = rays.occRT.texture;
   u.uLightUV.value = rays.lightUV;              // shared: follows the core every frame
+  bindDetail(pass);
   return pass;
 }
