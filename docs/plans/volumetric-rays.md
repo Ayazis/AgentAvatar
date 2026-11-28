@@ -1,6 +1,17 @@
 # Plan: real light shafts (volumetric core rays)
 
-Status: plan, not started. Branch `claude/volumetric-rays`, based on `claude/scarf-shimmer` (PR #20), which has the
+Status: step 1 in progress. The volume model is in [src/rosie/volume.js](../../src/rosie/volume.js), behind
+Tune → Core & rays → Ray model (volume by default; screen is the old one). It differs from the plan in one way: the
+plate test isn't run at every step of the march. Each frame a 384² octahedral **visibility map** is drawn first
+(per direction out of the core: how much light gets past the plates, and the radius where it's stopped, like a
+shadow map for a point light), and the march reads it. That makes the march 48 texture reads per pixel, like the
+smear, and the plate loop runs once per map texel instead of once per step. Back plates block too, so they cast
+shafts behind the orb, and the march stops at a floor just above the scarf (orb y = -1.15).
+
+Still to do in step 1: measure the frame cost on a real GPU (only checked in software GL here), calibrate the
+strength with the user (Working's rays = 2 overexposes the open shell), and look at it in motion.
+
+Originally: Branch `claude/volumetric-rays`, based on `claude/scarf-shimmer` (PR #20), which has the
 latest ray fix and the plate layout. Retarget to `main` once #19 and #20 are merged.
 
 ## Why

@@ -2,7 +2,7 @@
 // floating over the scarf. Everything except the scarf is particles.
 //
 // Each frame: the live values glide towards the preset, breathing and boosts move them, the parts update, then
-//   1. the ray masks and the shafts (rays.js)
+//   1. the ray masks and the shafts (rays.js), or the shafts marched in 3D (volume.js)
 //   2. the light buffer, so the scarf can be lit by the orb (lightBuffer.js)
 //   3. the orb on black, bloomed, then the scarf and background under it and the shafts over it (scarf.js)
 import * as THREE from 'three';
@@ -47,7 +47,7 @@ export class Orb {
     // can't pass through (see barrier.js); the swirls are drawn in the shell's turning frame.
     this.spin = new THREE.Group();
     this.barrier = new Barrier();
-    this.rays = new Rays();
+    this.rays = new Rays(this.barrier);
     this.shell = new Shell(this.rays.occMaterial);
     this.core = new Core();
     this.halo = new Halo(this.barrier);
@@ -98,7 +98,7 @@ export class Orb {
   }
 
   /** Rebuild the plates after a change to the layout, gap or density. */
-  rebuildShell() { this.shell.build(this.settings.tune, this.settings.live.open); this.barrier.setShell(this.shell); }
+  rebuildShell() { this.shell.build(this.settings.tune, this.settings.live.open); this.barrier.setShell(this.shell); this.rays.setShell(this.shell); }
 
   /** Greet her: a pulse through everything. */
   tap() { this.boosts.tap(); }
@@ -155,6 +155,7 @@ export class Orb {
     this.orb.scale.setScalar(1 + .014 * breath + .05 * pulse);                 // the shell swells as she breathes in
     this.core.heart.quaternion.copy(this.camera.quaternion);
     this.barrier.solid = !!+tune.solidPlates;
+    this.rays.model = +tune.rayModel;
     this.barrier.update(this.shell, this.spin);                                // where the plates are, as walls
 
     for (const u of this.allUniforms) {
@@ -185,7 +186,7 @@ export class Orb {
     this.ribbons.update(f);
     this.rays.update(f);
 
-    this.rays.render(this.renderer, this.scene, this.camera, this.orb.position.y);
+    this.rays.render(this.renderer, this.scene, this.camera, this.orb);
     this.lightBuffer.render(this.renderer, this.scene, this.camera, this.lightLayers, this.px, live.size);
     this.composer.render();
     this.boosts.restore(live);
