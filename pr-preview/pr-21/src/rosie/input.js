@@ -3,7 +3,8 @@
 const TAP_SLOP = 8;     // px a press may move and still count as a tap
 const PER_PX = .008;    // radians the orb turns per px dragged
 const WINDOW = 90;      // ms of movement before the release that set the throw's speed
-const MAX_SPIN = 30;    // radians per second, the fastest throw
+const THROW = .35;      // how much of the pointer's speed she takes on
+const MAX_SPIN = 8;     // radians per second, the fastest throw
 
 export function bindInput(canvas, orb) {
   const drag = orb.drag;
@@ -27,8 +28,8 @@ export function bindInput(canvas, orb) {
     const first = trail[0], dt = (e.timeStamp - first.t) / 1000;
     if (e.timeStamp - trail[trail.length - 1].t > WINDOW || dt <= 0) return;
     const clamp = v => Math.max(-MAX_SPIN, Math.min(MAX_SPIN, v));
-    drag.vx = clamp((e.clientX - first.x) / dt * PER_PX);
-    drag.vy = clamp((e.clientY - first.y) / dt * PER_PX);
+    drag.vx = clamp((e.clientX - first.x) / dt * PER_PX * THROW);
+    drag.vy = clamp((e.clientY - first.y) / dt * PER_PX * THROW);
   });
   canvas.addEventListener('pointercancel', () => { drag.active = false; });
 }
