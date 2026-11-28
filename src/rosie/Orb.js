@@ -210,6 +210,7 @@ export class Orb {
     su.uBloomLight.value = live.scarfBloom;
     su.uDotLight.value = live.scarfDots;
     su.uCode.value = tune.scarfMode;
+    su.uRelief.value = tune.scarfRelief;
     this.shell.uniforms.uPlateBloom.value = live.plateBloom * 3;
     this.bloom.strength = .45 * Math.pow(live.bloom, 1.6) * (1 + .1 * breath);  // gentle near 1, lower ceiling
     su.uBloomK.value = this.bloom.strength;
