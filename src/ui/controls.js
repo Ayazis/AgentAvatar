@@ -83,6 +83,8 @@ export const controls = tempoOf => [
   { group: 'Scarf', items: [
     { select: 'scarfMode', label: 'Scarf light', options: [[1, 'Code: lit by the orb'], [0, 'Painted: lit / bright images']] },
     { slider: 'scarfLight', label: 'Scarf light strength', min: 0, max: 2.5, step: .01 },
+    { slider: 'scarfRelief', label: 'Relief', min: 0, max: 4, step: .01, fmt: v => v < .01 ? 'flat' : times(v) },
+    { note: 'How strongly the folds, weave and stitching catch the light. 1 is the light alone; higher also shades the fabric itself.' },
     { sub: 'Lit by', hint: 'code light only' },
     { slider: 'scarfCore', label: 'Core glow', min: 0, max: 3, step: .01, fmt: times },
     { slider: 'scarfRays', label: 'Rays', min: 0, max: 3, step: .01, fmt: times },

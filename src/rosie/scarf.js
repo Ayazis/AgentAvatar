@@ -13,7 +13,7 @@ const SCARF_FRAG = `
   // on the stage (the unzoomed picture); the orb's own buffers are on screen, so they are read through V().
   uniform float uZoom; uniform vec2 uAnchor;
   vec2 V(vec2 st){ return uAnchor + (st - uAnchor) * uZoom; }
-  uniform float uShimmer, uCoreLight, uRayLight, uBloomLight, uDotLight;
+  uniform float uRelief, uShimmer, uCoreLight, uRayLight, uBloomLight, uDotLight;
   float shade(vec3 N, vec2 d, float z){ return max((dot(N, normalize(vec3(d, z))) + .15) / 1.15, 0.); }
   void main(){
     vec2 p = uAnchor + (vUv - uAnchor) / uZoom;               // where on the stage
@@ -35,7 +35,12 @@ const SCARF_FRAG = `
     //  - the particles: the orb drawn small into a light buffer (without the core's glow); a grid of spots over
     //    its lower half, each lighting the scarf from its own direction in its own colour. Shimmer: each spot
     //    also reads the buffer almost sharp, so a spark or a wisp's head passing over it flashes on the folds.
-    vec3 N = normalize(texture2D(tNormal, p).rgb * 2. - 1.);
+    // Relief: how much the normals count. 1 is the light alone; higher tilts the light more steeply over the folds and
+    // the weave, and also shades the art itself, as if lit softly from the front and above, so the relief shows
+    // even where the orb's light is faint. 0 is flat.
+    vec3 n0 = normalize(texture2D(tNormal, p).rgb * 2. - 1.);
+    vec3 N = normalize(vec3(n0.xy * uRelief, n0.z));
+    float relief = 1. + clamp(dot(n0, vec3(0., .45, .89)) - .89, -.6, .3) * 1.5 * max(uRelief - 1., 0.);
     float reach = texture2D(tReach, p).r;
     vec2 toCore = (lightUV - p) * vec2(1.5, 1.);              // in stage heights
     float dist2 = dot(toCore, toCore);
@@ -72,6 +77,7 @@ const SCARF_FRAG = `
     vec3 albedo = mix(u.rgb, vec3(dot(u.rgb, vec3(.3, .59, .11))), .55) * 3. + .03;   // denim takes the light's colour, as in the painted bright version
     vec4 code = vec4(u.rgb + albedo * light + light * spec * .12, u.a);
     vec4 s = mix(painted, code, uCode);
+    s.rgb *= max(relief, 0.);
     gl_FragColor = vec4(mix(bg, s.rgb, s.a) + texture2D(tDiffuse, vUv).rgb + texture2D(tRays, vUv).rgb * uRays * (1. - mix(.8, 1., uShellOpacity) * texture2D(tOcc, vUv).a)
                         + texture2D(tVol, vUv).rgb * uRays, 1.);   // the volume rays know which plates hide them
   }`;
@@ -127,7 +133,7 @@ export function createScarfPass(rays, lightTex, glowTex) {
       tNormal: { value: scarfTexture('normal', false) }, tReach: { value: scarfTexture('reach', false) },
       tLight: { value: null }, tGlow: { value: null }, tRays: { value: null }, tVol: { value: null }, tOcc: { value: null }, uLightUV: { value: null },
       uZoom: { value: 1 }, uAnchor: { value: new THREE.Vector2(.5, 1 - ORB_Y) },
-      uShimmer: { value: 1 }, uCoreLight: { value: 1 }, uRayLight: { value: 1 }, uBloomLight: { value: 1 }, uDotLight: { value: 1 },
+      uRelief: { value: 1 }, uShimmer: { value: 1 }, uCoreLight: { value: 1 }, uRayLight: { value: 1 }, uBloomLight: { value: 1 }, uDotLight: { value: 1 },
       uLit: { value: 0 }, uLightGain: { value: 1 }, uCode: { value: 1 }, uBloomK: { value: 1 }, uShellOpacity: { value: 0 }, uRays: { value: 1 },
     },
     vertexShader: FULLSCREEN_VERT,
