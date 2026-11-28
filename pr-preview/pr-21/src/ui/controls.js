@@ -22,7 +22,8 @@ export const controls = tempoOf => [
     { slider: 'shapeSize', label: 'Shape size', min: .4, max: 1.6, step: .01, fmt: v => `× ${v.toFixed(2)}${v >= 1.25 ? ' · cut by its neighbours' : ''}` },
     { select: 'solidPlates', label: 'Plates are', options: [[1, 'Solid: through the gaps only'], [0, 'Ghosts: pass straight through']] },
     { slider: 'gap', label: 'Plate gap', min: .005, max: .12, step: .005, fmt: v => v.toFixed(3) },
-    { slider: 'density', label: 'Density', min: .3, max: 2, step: .05, fmt: times },
+    { slider: 'density', label: 'Density', min: .3, max: 8, step: .05, fmt: times },
+    { note: 'More density lays more particles in each plate. Above 2 it is for big screens and zooming in; rebuilding takes a moment.' },
   ] },
   { group: 'Core &amp; rays', items: [
     { slider: 'core', label: 'Core glow', min: 0, max: 2.5, step: .01 },
