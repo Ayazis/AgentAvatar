@@ -6,7 +6,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { FULLSCREEN_VERT } from './rays.js';
 
 const SCARF_FRAG = `
-  varying vec2 vUv; uniform sampler2D tDiffuse, tLit, tUnlit, tBright, tRays, tOcc, tNormal, tReach, tLight, tGlow;
+  varying vec2 vUv; uniform sampler2D tDiffuse, tLit, tUnlit, tBright, tRays, tVol, tOcc, tNormal, tReach, tLight, tGlow;
   uniform float uLit, uRays, uLightGain, uCode, uBloomK, uShellOpacity; uniform vec2 uLightUV;
   uniform float uShimmer, uCoreLight, uRayLight, uBloomLight, uDotLight;
   float shade(vec3 N, vec2 d, float z){ return max((dot(N, normalize(vec3(d, z))) + .15) / 1.15, 0.); }
@@ -37,7 +37,7 @@ const SCARF_FRAG = `
     vec3 rays = vec3(0.);
     for (int i = 0; i < 4; i++) {                             // the shaft here and a little way up towards the core
       vec2 q = mix(p, uLightUV, float(i) * .1);
-      rays += texture2D(tRays, q).rgb;
+      rays += texture2D(tRays, q).rgb + texture2D(tVol, q).rgb;
     }
     rays *= uRayLight * 7.8 * shade(N, toCore, .2);
 
@@ -64,7 +64,8 @@ const SCARF_FRAG = `
     vec3 albedo = mix(u.rgb, vec3(dot(u.rgb, vec3(.3, .59, .11))), .55) * 3. + .03;   // denim takes the light's colour, as in the painted bright version
     vec4 code = vec4(u.rgb + albedo * light + light * spec * .12, u.a);
     vec4 s = mix(painted, code, uCode);
-    gl_FragColor = vec4(mix(bg, s.rgb, s.a) + texture2D(tDiffuse, p).rgb + texture2D(tRays, p).rgb * uRays * (1. - mix(.8, 1., uShellOpacity) * texture2D(tOcc, p).a), 1.);
+    gl_FragColor = vec4(mix(bg, s.rgb, s.a) + texture2D(tDiffuse, p).rgb + texture2D(tRays, p).rgb * uRays * (1. - mix(.8, 1., uShellOpacity) * texture2D(tOcc, p).a)
+                        + texture2D(tVol, p).rgb * uRays, 1.);   // the volume rays know which plates hide them
   }`;
 
 const loader = new THREE.TextureLoader();
@@ -85,7 +86,7 @@ export function createScarfPass(rays, lightTex, glowTex) {
       tDiffuse: { value: null },
       tUnlit: { value: scarfTexture('unlit') }, tLit: { value: scarfTexture('lit') }, tBright: { value: scarfTexture('bright') },
       tNormal: { value: scarfTexture('normal', false) }, tReach: { value: scarfTexture('reach', false) },
-      tLight: { value: null }, tGlow: { value: null }, tRays: { value: null }, tOcc: { value: null }, uLightUV: { value: null },
+      tLight: { value: null }, tGlow: { value: null }, tRays: { value: null }, tVol: { value: null }, tOcc: { value: null }, uLightUV: { value: null },
       uShimmer: { value: 1 }, uCoreLight: { value: 1 }, uRayLight: { value: 1 }, uBloomLight: { value: 1 }, uDotLight: { value: 1 },
       uLit: { value: 0 }, uLightGain: { value: 1 }, uCode: { value: 1 }, uBloomK: { value: 1 }, uShellOpacity: { value: 0 }, uRays: { value: 1 },
     },
@@ -95,7 +96,7 @@ export function createScarfPass(rays, lightTex, glowTex) {
   // ShaderPass clones its uniforms (render target textures would come out null), so these are wired in afterwards
   const u = pass.material.uniforms;
   u.tLight.value = lightTex; u.tGlow.value = glowTex;
-  u.tRays.value = rays.raysRT.texture; u.tOcc.value = rays.occRT.texture;
+  u.tRays.value = rays.raysRT.texture; u.tVol.value = rays.volume.texture; u.tOcc.value = rays.occRT.texture;
   u.uLightUV.value = rays.lightUV;              // shared: follows the core every frame
   return pass;
 }
