@@ -4,11 +4,13 @@
 
 Reads assets/source/rosie-scarf-hires.png (RGBA) and rosie-scarf-hires-normal.png (RGB), both 6144x4096 and framed
 like the 1536x1024 base art, and writes to assets/base/:
+  scarf-unlit.webp, scarf-normal.webp         1536x1024 (the base size, so every size shows the same scarf)
   scarf-unlit@2x.webp, scarf-normal@2x.webp   3072x2048
   scarf-unlit@4x.webp, scarf-normal@4x.webp   6144x4096
 The page starts on the base art and loads a bigger set only when the screen (and the zoom) is big enough to show
 the difference (see src/rosie/scarf.js). The painted lit / bright images and the reach mask stay at the base size:
 the lit ones only exist at that size, and the mask is soft anyway.
+Run it after tools/scarf_normals.py (which writes the base normal from the old art, and the reach mask).
 """
 from pathlib import Path
 from PIL import Image
@@ -18,9 +20,9 @@ SRC, OUT = ROOT / 'assets/source', ROOT / 'assets/base'
 
 art = Image.open(SRC / 'rosie-scarf-hires.png').convert('RGBA')
 normal = Image.open(SRC / 'rosie-scarf-hires-normal.png').convert('RGB')
-for scale in (2, 4):
+for scale in (1, 2, 4):
     size = (1536 * scale, 1024 * scale)
     for name, img, q in (('unlit', art, 90), ('normal', normal, 92)):
-        out = OUT / f'scarf-{name}@{scale}x.webp'
+        out = OUT / f'scarf-{name}{"" if scale == 1 else f"@{scale}x"}.webp'
         (img if img.size == size else img.resize(size, Image.LANCZOS)).save(out, quality=q, method=6, exact=name == 'normal')
         print('wrote', out, f'{out.stat().st_size / 1e6:.1f} MB')
