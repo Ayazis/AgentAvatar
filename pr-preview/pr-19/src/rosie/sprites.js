@@ -11,15 +11,31 @@ export function mulberry32(a) {
 export const randomDir = rnd => new THREE.Vector3(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1).normalize();
 
 // A soft gaussian with a hot pinpoint centre: reads as a light, not a flat dot.
+// Alpha carries extra bloom: how much a sprite glows in the bloom beyond what its own brightness gives (the plates
+// use it, so their faces glow too, not only their rims; see Orb's bloom). Every other sprite writes 0.
 const SPRITE_FRAG = `
   uniform float uSize, uLightMul;
   varying vec3 vCol; varying float vHot;
+  #ifdef EXTRA_BLOOM
+  varying float vBloom;
+  #endif
   void main(){
     vec2 c = gl_PointCoord * 2. - 1.; float d = dot(c, c);
     if (d > 1.) discard;
     float a = exp(-d * 5.) * (1. - d) + vHot * exp(-d * 40.);
-    gl_FragColor = vec4(vCol * a * min(1., pow(uSize, -1.4)) * uLightMul, 1.);   // big sprites dim so they don't flood the bloom; small ones just shrink
+    float k = a * min(1., pow(uSize, -1.4)) * uLightMul;   // big sprites dim so they don't flood the bloom; small ones just shrink
+    #ifdef EXTRA_BLOOM
+    gl_FragColor = vec4(vCol * k, vBloom * k);
+    #else
+    gl_FragColor = vec4(vCol * k, 0.);
+    #endif
   }`;
+
+/** Additive light: colours add up, and so does alpha (the extra bloom), without alpha scaling the colour. */
+export const ADDITIVE = {
+  blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+  blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor,
+};
 
 /** The uniforms every layer has; the orb sets them each frame. Each layer gets its own set. */
 export const commonUniforms = () => ({
@@ -27,10 +43,12 @@ export const commonUniforms = () => ({
   uSize: { value: 1 }, uPx: { value: 1 }, uDist: { value: DIST }, uHalo: { value: 1 }, uGain: { value: 1 }, uLightMul: { value: 1 },
 });
 
-/** Additive glowing sprites. The vertex shader sets gl_PointSize, vCol and vHot. */
-export const pointsMaterial = (uniforms, vertexShader) => new THREE.ShaderMaterial({
-  uniforms, vertexShader, fragmentShader: SPRITE_FRAG,
-  blending: THREE.AdditiveBlending, depthTest: true, depthWrite: false, transparent: true,
+/**
+ * Additive glowing sprites. The vertex shader sets gl_PointSize, vCol and vHot, and with extraBloom also vBloom.
+ */
+export const pointsMaterial = (uniforms, vertexShader, extraBloom = false) => new THREE.ShaderMaterial({
+  uniforms, vertexShader, fragmentShader: SPRITE_FRAG, defines: extraBloom ? { EXTRA_BLOOM: 1 } : {},
+  ...ADDITIVE, depthTest: true, depthWrite: false, transparent: true,
 });
 
 /**

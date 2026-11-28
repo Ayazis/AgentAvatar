@@ -29,7 +29,7 @@ const OCC_VERT = `
       vCol = hem ? vec3(1., .38, .07) * 1.1 * uPower * step(0., f) * on : vec3(0.);
       size = hem ? 2. : 0.;
     } else if (hem) size = 2.;                                 // core pass: the hems are part of the plate, black
-    if (-mv.z > uDist + .12) size = 0.;                        // the far half of the shell is behind the core
+    if (-mv.z > uDist) size = 0.;                              // only what is in front of the core blocks its light
     gl_PointSize = size * uSize * uPx * .5 * (uDist / -mv.z);
   }`;
 
