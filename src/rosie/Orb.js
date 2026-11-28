@@ -124,6 +124,7 @@ export class Orb {
     this.camera.zoom = this.zoom;              // the view offset keeps the orb where it is
     this.camera.updateProjectionMatrix();
     this.scarf.uniforms.uZoom.value = this.rays.smear.uniforms.uZoom.value = this.zoom;
+    this.scarf.setDetail(db.y * this.zoom, this.renderer.capabilities.maxTextureSize);   // a sharper scarf on big screens
     this.px = this.renderer.getPixelRatio() * h / 820 * this.zoom;   // particles grow with the zoom, so it stays as dense
     for (const u of this.allUniforms) u.uPx.value = this.px;
   }

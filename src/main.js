@@ -4,7 +4,9 @@ import { Orb } from './rosie/Orb.js';
 import { bindInput } from './rosie/input.js';
 import { Panel } from './ui/panel.js';
 import { bindZoom } from './ui/zoom.js';
+import { BUILD } from './build.js';
 
+document.getElementById('build').textContent = `build ${BUILD}`;
 const canvas = document.getElementById('c');
 const settings = new Settings();
 const orb = new Orb(canvas, settings);
