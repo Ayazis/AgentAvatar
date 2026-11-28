@@ -80,8 +80,8 @@ function buildPlate(layout, i, gap, density, rnd) {
 
 const PLATE_VERT = `
   attribute float aKind, aSeed, aB, aEdge, aPhase;
-  uniform float uTime, uPower, uCore, uEnergy, uSize, uPx, uDist, uGain;
-  varying vec3 vCol; varying float vHot;
+  uniform float uTime, uPower, uCore, uEnergy, uSize, uPx, uDist, uGain, uPlateBloom;
+  varying vec3 vCol; varying float vHot, vBloom;
   void main(){
     vec4 mv = modelViewMatrix * vec4(position, 1.);
     vec3 n = normalize(normalMatrix * normalize(position));
@@ -93,7 +93,7 @@ const PLATE_VERT = `
     float glint = pow(max(0., sin(uTime * (.3 + aSeed * .5) + aSeed * 137.)), 70.) * 3.;
     vec3 wn = normalize(mat3(modelMatrix) * normalize(position));
     float sheen = pow(.5 + .5 * sin(dot(wn, normalize(vec3(.55, .8, .25))) * 6. - uTime * (.5 + uEnergy * 1.5)), 7.);
-    vec3 col; float size = 1.; vHot = 0.;
+    vec3 col; float size = 1.; vHot = 0.; vBloom = 0.;
     if (aKind < .5) {                                   // cloth stipple
       vec3 deep = vec3(.012, .045, .19), mid = vec3(.04, .24, .9), hi = vec3(.42, .86, 1.7);
       col = mix(deep, mid, aB) * .75;
@@ -105,6 +105,8 @@ const PLATE_VERT = `
       col += vec3(.8, .95, 1.4) * glint * aB * .6;
       vHot = .35 * aB + glint;
       size = 1.35 + .7 * aB;
+      // the faces glow in the bloom too: the rims already pass its threshold, so mostly where the plate faces us
+      vBloom = uPlateBloom * dot(col, vec3(.3, .59, .11)) * (1. - .7 * fres) * step(0., f);
     } else if (aKind < 1.5) {                           // inner face, lit by the core
       col = vec3(1., .3, .05) * .1 * uCore * (.6 + .4 * tw) + vec3(.01, .03, .1);
       size = 1.3;
@@ -121,6 +123,7 @@ const PLATE_VERT = `
       size = 1.7;
     }
     col *= uGain * uPower * mix(.38, 1., near);
+    vBloom *= uGain * uPower * mix(.38, 1., near);
     gl_Position = projectionMatrix * mv;
     gl_PointSize = size * uSize * uPx * (uDist / -mv.z) * mix(1.25, 1., near);
     vCol = col;
@@ -146,7 +149,7 @@ const backingMaterial = plateUniforms => new THREE.ShaderMaterial({
     void main(){
       vec2 c = gl_PointCoord * 2. - 1.; if (dot(c, c) > 1.) discard;
       if (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) > uOpacity) discard;
-      gl_FragColor = vec4(0., 0., 0., 1.);
+      gl_FragColor = vec4(0.);
     }`,
 });
 
@@ -156,7 +159,8 @@ export class Shell {
   /** @param occMaterial the ray mask material (see Rays): each plate is also drawn into the ray mask with it */
   constructor(occMaterial) {
     this.uniforms = commonUniforms();
-    this.material = pointsMaterial(this.uniforms, PLATE_VERT);
+    this.uniforms.uPlateBloom = { value: 1 };
+    this.material = pointsMaterial(this.uniforms, PLATE_VERT, true);
     this.backing = backingMaterial(this.uniforms);
     this.occMaterial = occMaterial;
     this.group = new THREE.Group();             // the shell's tilt; the orb turns and floats it

@@ -1,7 +1,7 @@
 // The burning core: a three-armed spiral of particles in a tilted disc and a sphere of sparks streaming out of it,
 // with a white-hot heart and its starburst on a camera-facing quad.
 import * as THREE from 'three';
-import { commonUniforms, pointsMaterial, shaderPointsGeometry, points, mulberry32 } from '../sprites.js';
+import { commonUniforms, pointsMaterial, shaderPointsGeometry, points, mulberry32, ADDITIVE } from '../sprites.js';
 
 const CORE_VERT = `
   attribute float aR, aAng, aSeed, aY, aMode;
@@ -45,7 +45,7 @@ const HEART_FRAG = `
                + pow(abs(cos(a * 3. - uTime * .08 + 1.)), 160.) * exp(-r * 3.8) * .55 * (.5 + uEnergy);
     vec3 col = vec3(1., .93, .8) * hot + vec3(1., .34, .05) * glow + vec3(1., .62, .28) * rays;
     float flicker = .92 + .08 * sin(uTime * 6.7) * sin(uTime * 2.3 + 1.);
-    gl_FragColor = vec4(col * uCore * uPower * flicker * smoothstep(1., .55, r) * uLightMul, 1.);
+    gl_FragColor = vec4(col * uCore * uPower * flicker * smoothstep(1., .55, r) * uLightMul, 0.);
   }`;
 
 function coreGeometry() {
@@ -77,7 +77,7 @@ export class Core {
     this.group.add(points(coreGeometry(), pointsMaterial(this.uniforms, CORE_VERT)));
     this.heart = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.4), new THREE.ShaderMaterial({
       uniforms: this.uniforms,
-      blending: THREE.AdditiveBlending, depthTest: true, depthWrite: false, transparent: true,
+      ...ADDITIVE, depthTest: true, depthWrite: false, transparent: true,
       vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
       fragmentShader: HEART_FRAG,
     }));

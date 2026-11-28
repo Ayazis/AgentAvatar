@@ -41,6 +41,8 @@ export const controls = tempoOf => [
     { slider: 'swirls', label: 'Swirls', min: 0, max: 7, step: 1, fmt: count('wisp', 'wisps') },
     { slider: 'swirlSpeed', label: 'Swirl speed', min: 0, max: 3, step: .01, fmt: paced },
     { slider: 'bloom', label: 'Bloom', min: 0, max: 1.6, step: .005 },
+    { slider: 'plateBloom', label: 'Plate bloom', min: 0, max: 3, step: .01, fmt: v => v < .01 ? 'rims only' : times(v) },
+    { note: 'How much the plates facing you glow in the bloom. Their rims glow anyway.' },
   ] },
   { group: 'Ribbons &amp; swirl dust', items: [
     { sub: 'Ribbons', hint: 'from the main console' },
