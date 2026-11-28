@@ -55,7 +55,7 @@ export class Orb {
     this.swirls = new Swirls(this.barrier, this.spin);
     this.ribbons = new Ribbons(this.barrier);
     this.lightLayers = [
-      { uniforms: this.shell.uniforms, weight: .3 }, { uniforms: this.core.uniforms, weight: .7 },
+      { uniforms: this.shell.uniforms, weight: .3 }, { uniforms: this.core.uniforms, weight: .15 },   // the core's glow lights the scarf on its own
       { uniforms: this.halo.uniforms, weight: 1.8 }, { uniforms: this.sparks.uniforms, weight: 3 },
       { uniforms: this.swirls.uniforms, weight: 3.5 }, { uniforms: this.ribbons.uniforms, weight: 2.5 },
     ];
@@ -156,14 +156,17 @@ export class Orb {
     const su = this.scarf.uniforms;
     su.uLit.value = Math.min(2, live.lit) * flick;
     su.uLightGain.value = 1.1 * live.scarfLight;
-    // the scarf's light flickers with the core: a slow waver and a quicker, livelier one as she works harder
-    su.uTime.value = t;
+    // what lights the scarf, each source as strong as it is in the orb right now (see scarf.js). The core's light
+    // flickers with its heart; Scarf shimmer deepens that and the flashes of passing sparks.
     su.uShimmer.value = live.scarfShimmer;
-    su.uFlick.value = 1 + live.scarfShimmer * (.05 * Math.sin(t * 6.7) * Math.sin(t * 2.3 + 1)
-                        + (.03 + .07 * live.energy) * Math.sin(t * 17.3 + Math.sin(t * 3.1) * 2) * Math.sin(t * 4.7));
-    su.uBloomK.value = this.bloom.strength;                                    // last frame's strength
+    const heart = 1 + live.scarfShimmer * 1.5 * (.08 * Math.sin(t * 6.7) * Math.sin(t * 2.3 + 1));
+    su.uCoreLight.value = live.core * live.power * (1 + .14 * breath) * heart * live.scarfCore * 2.1;
+    su.uRayLight.value = live.scarfRays;
+    su.uBloomLight.value = live.scarfBloom;
+    su.uDotLight.value = live.scarfDots;
     su.uCode.value = tune.scarfMode;
     this.bloom.strength = .45 * Math.pow(live.bloom, 1.6) * (1 + .1 * breath);  // gentle near 1, lower ceiling
+    su.uBloomK.value = this.bloom.strength;
 
     this.sparks.update(f);
     this.swirls.update(f);
