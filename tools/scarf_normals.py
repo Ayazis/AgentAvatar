@@ -8,7 +8,8 @@ Reads assets/source/rosie-scarf-unlit.png and rosie-scarf-bright-lit.png, writes
 (Two files rather than one with alpha: browsers may wipe the colour of pixels whose alpha is 0.)
 
 The normals are guessed from the shading of the unlit art: a blurred pass for the big folds, a sharp pass for
-the twill weave. If assets/source/rosie-scarf-normal.png exists (ChatGPT's, same 1536×1024 framing), it is used instead.
+the twill weave. Then run tools/build_scarf_hires.py, which replaces the base normal (and art) with ChatGPT's
+hi-res versions. If assets/source/rosie-scarf-normal.png exists (ChatGPT's, same 1536×1024 framing), it is used instead.
 """
 from pathlib import Path
 import numpy as np

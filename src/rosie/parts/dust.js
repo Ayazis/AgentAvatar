@@ -36,7 +36,7 @@ const SPARK_VERT = `
   void main(){
     float life = aLife;
     float on = step(aSeed, .12 + .88 * uEnergy);        // more of them when working
-    float b = pow(sin(life * 3.1416), 1.5) * on;
+    float b = pow(max(sin(life * 3.1416), 0.), 1.5) * on;   // 3.1416 > pi: near the end of life the sine dips below 0, and pow() of that is NaN (a black square in the bloom)
     vec3 col = aSeed < .2 ? vec3(.4, .9, 1.8) : mix(vec3(2.2, 1.4, .6), vec3(1.4, .35, .05), life);
     col *= b * uPower * min(1., uCore) * .7;
     vec4 mv = modelViewMatrix * vec4(position, 1.);

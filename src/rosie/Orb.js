@@ -2,7 +2,7 @@
 // floating over the scarf. Everything except the scarf is particles.
 //
 // Each frame: the live values glide towards the preset, breathing and boosts move them, the parts update, then
-//   1. the ray masks and the shafts (rays.js)
+//   1. the ray masks and the shafts (rays.js), or the shafts marched in 3D (volume.js)
 //   2. the light buffer, so the scarf can be lit by the orb (lightBuffer.js)
 //   3. the orb on black, bloomed, then the scarf and background under it and the shafts over it (scarf.js)
 import * as THREE from 'three';
@@ -20,10 +20,15 @@ import { Rays } from './rays.js';
 import { LightBuffer } from './lightBuffer.js';
 import { createScarfPass } from './scarf.js';
 import { Breath, Boosts } from './motion.js';
+
+const _q = new THREE.Quaternion(), _twist = new THREE.Quaternion();
+const _up = new THREE.Vector3(0, 1, 0), _right = new THREE.Vector3(1, 0, 0);   // the screen's axes: the camera looks straight down -z
 import { Barrier } from './barrier.js';
 
 export class Orb {
   t = 0;
+  /** The view zoom, about the orb: 1 shows the whole stage (see setZoom). */
+  zoom = 1;
   tempo = 1;
   #turn = 0;
 
@@ -47,7 +52,7 @@ export class Orb {
     // can't pass through (see barrier.js); the swirls are drawn in the shell's turning frame.
     this.spin = new THREE.Group();
     this.barrier = new Barrier();
-    this.rays = new Rays();
+    this.rays = new Rays(this.barrier);
     this.shell = new Shell(this.rays.occMaterial);
     this.core = new Core();
     this.halo = new Halo(this.barrier);
@@ -78,6 +83,8 @@ export class Orb {
       uniform sampler2D tDiffuse; uniform float luminosityThreshold, smoothWidth; varying vec2 vUv;
       void main(){
         vec4 t = texture2D(tDiffuse, vUv);
+        // one NaN or infinite pixel would spread through the blur into a black square: drop it
+        if (any(isnan(t)) || any(isinf(t))) t = vec4(0.);
         float l = dot(t.rgb, vec3(.299, .587, .114));
         gl_FragColor = vec4(t.rgb * smoothstep(luminosityThreshold, luminosityThreshold + smoothWidth, l) + vec3(.3, .62, 1.3) * max(t.a, 0.), 1.);
       }`;
@@ -90,7 +97,9 @@ export class Orb {
 
     this.breath = new Breath();
     this.boosts = new Boosts(settings.tune.flareOn);
-    this.drag = { x: 0, y: 0, active: false };   // set by the input (see input.js)
+    // set by the input (see input.js): dx, dy are the turns dragged since the last frame, vx, vy the spin after a throw,
+    // all in radians about the screen's axes (dx about the vertical, dy about the horizontal). q is how she's turned.
+    this.drag = { dx: 0, dy: 0, vx: 0, vy: 0, active: false, q: new THREE.Quaternion() };
 
     this.rebuildShell();
     this.resize();
@@ -98,7 +107,10 @@ export class Orb {
   }
 
   /** Rebuild the plates after a change to the layout, gap or density. */
-  rebuildShell() { this.shell.build(this.settings.tune, this.settings.live.open); this.barrier.setShell(this.shell); }
+  rebuildShell() { this.shell.build(this.settings.tune, this.settings.live.open); this.barrier.setShell(this.shell); this.rays.setShell(this.shell); }
+
+  /** Zoom the view in (> 1) or out (< 1), about the orb: the orb, its particles and the scarf all scale together. */
+  setZoom(z) { this.zoom = z; this.resize(); }
 
   /** Greet her: a pulse through everything. */
   tap() { this.boosts.tap(); }
@@ -116,8 +128,11 @@ export class Orb {
     this.lightBuffer.setSize(db.x, db.y);
     this.camera.aspect = w / h;
     this.camera.setViewOffset(w, h, 0, (.5 - ORB_Y) * h, w, h);   // put the orb above the scarf, not mid-frame
+    this.camera.zoom = this.zoom;              // the view offset keeps the orb where it is
     this.camera.updateProjectionMatrix();
-    this.px = this.renderer.getPixelRatio() * h / 820;
+    this.scarf.uniforms.uZoom.value = this.rays.smear.uniforms.uZoom.value = this.zoom;
+    this.scarf.setDetail(db.y * this.zoom, this.renderer.capabilities.maxTextureSize);   // a sharper scarf on big screens
+    this.px = this.renderer.getPixelRatio() * h / 820 * this.zoom;   // particles grow with the zoom, so it stays as dense
     for (const u of this.allUniforms) u.uPx.value = this.px;
   }
 
@@ -147,14 +162,33 @@ export class Orb {
     this.scarf.uniforms.uShellOpacity.value = opacity;
     this.#turn += dt * live.spin * tempo;
     const drag = this.drag;
-    if (!drag.active) drag.y *= 1 - ease(1.5);
-    this.spin.rotation.set(drag.y, this.#turn + drag.x, 0);
-    this.core.group.rotation.y = -this.#turn * .6 + drag.x;
-    this.halo.group.rotation.y = this.#turn * .3 + drag.x;
+    if (!drag.active) {
+      // after a throw she keeps spinning, slowing down over a few seconds
+      drag.dx += drag.vx * dt; drag.dy += drag.vy * dt;
+      const friction = 1 - ease(1.4);
+      drag.vx *= friction; drag.vy *= friction;
+    }
+    // Each turn is about the screen's axes, applied on top of how she's already turned, so dragging left always turns
+    // her left and dragging up always tips her up, however she's turned (Euler angles would swap them once she's over).
+    _q.setFromAxisAngle(_up, drag.dx); drag.q.premultiply(_q);
+    _q.setFromAxisAngle(_right, drag.dy); drag.q.premultiply(_q);
+    drag.dx = drag.dy = 0;
+    // her turn about her own up axis (the twist); the rest is how far she's tipped over
+    const twist = _twist.set(0, drag.q.y, 0, drag.q.w);
+    if (twist.lengthSq() < 1e-8) twist.set(0, 0, 0, 1); else twist.normalize();
+    if (!drag.active) {
+      // once she has slowed down enough she comes to rest upright, keeping the way she faces
+      drag.q.slerp(twist, ease(1.5 * Math.exp(-Math.hypot(drag.vx, drag.vy) * 1.5)));
+    }
+    const yaw = 2 * Math.atan2(twist.y, twist.w);
+    this.spin.quaternion.copy(drag.q).multiply(_q.setFromAxisAngle(_up, this.#turn));   // her own slow turn, then the drag
+    this.core.group.rotation.y = -this.#turn * .6 + yaw;
+    this.halo.group.rotation.y = this.#turn * .3 + yaw;
     this.orb.position.y = .025 * Math.sin(t * .8);
     this.orb.scale.setScalar(1 + .014 * breath + .05 * pulse);                 // the shell swells as she breathes in
     this.core.heart.quaternion.copy(this.camera.quaternion);
     this.barrier.solid = !!+tune.solidPlates;
+    this.rays.model = +tune.rayModel;
     this.barrier.update(this.shell, this.spin);                                // where the plates are, as walls
 
     for (const u of this.allUniforms) {
@@ -176,6 +210,7 @@ export class Orb {
     su.uBloomLight.value = live.scarfBloom;
     su.uDotLight.value = live.scarfDots;
     su.uCode.value = tune.scarfMode;
+    su.uRelief.value = tune.scarfRelief;
     this.shell.uniforms.uPlateBloom.value = live.plateBloom * 3;
     this.bloom.strength = .45 * Math.pow(live.bloom, 1.6) * (1 + .1 * breath);  // gentle near 1, lower ceiling
     su.uBloomK.value = this.bloom.strength;
@@ -185,7 +220,7 @@ export class Orb {
     this.ribbons.update(f);
     this.rays.update(f);
 
-    this.rays.render(this.renderer, this.scene, this.camera, this.orb.position.y);
+    this.rays.render(this.renderer, this.scene, this.camera, this.orb);
     this.lightBuffer.render(this.renderer, this.scene, this.camera, this.lightLayers, this.px, live.size);
     this.composer.render();
     this.boosts.restore(live);
