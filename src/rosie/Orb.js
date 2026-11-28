@@ -159,7 +159,7 @@ export class Orb {
       // after a throw she keeps spinning, slowing down over a few seconds; a flip over the top comes to rest upright
       // at the nearest whole turn, once she has slowed down enough
       drag.x += drag.vx * dt; drag.y += drag.vy * dt;
-      const friction = 1 - ease(.7);
+      const friction = 1 - ease(1.4);
       drag.vx *= friction; drag.vy *= friction;
       const upright = Math.round(drag.y / (2 * Math.PI)) * 2 * Math.PI;
       drag.y += (upright - drag.y) * ease(1.5 * Math.exp(-Math.abs(drag.vy) * 1.5));
