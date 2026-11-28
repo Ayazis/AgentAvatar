@@ -2,6 +2,7 @@
 import { FLARE_TARGETS, aliveOf } from './config.js';
 
 const smooth = v => v * v * (3 - 2 * v);
+const smoother = v => v * v * v * (v * (v * 6 - 15) + 10);   // eases in and out, softer at both ends than smooth
 
 // Breathing, from the presence console (versions/presence-console/src/rosie/Breath.js): a slower in, a longer softer
 // out, running -1 .. 1. It nearly stops when she's off. Everything takes part: the shell swells and its plates part
@@ -18,15 +19,16 @@ export class Breath {
   }
 }
 
-// Tap: 0 -> 1 -> 0 over about 1.5 s, the same curve as the presence console. The orb swells, the plates part, the
-// core, rays, bloom, dust and ribbons flare, and the dust is pushed outward.
+// Tap: 0 -> 1 -> 0 over about 4 s, a slow swell that eases in and out on the way up and again on the way down. The
+// orb swells, the plates part, the core, rays, bloom, dust and ribbons flare, and the dust is pushed outward.
+const TAP_RISE = 1.4, TAP_FALL = 2.6;   // seconds
 const PULSE = { core: .7, rays: .7, hemRays: .6, bloom: .35, halo: .6, energy: .5, ribBright: .6, dustBright: .6 };
 
 // Random boosts: now and then one of the ticked values rises for a moment and falls back, like a breath held or a
 // thought sparking. Every: average seconds between boosts (0 = never); Length: how long one lasts; Strength: how
 // far it rises (0.8 = up to 80 % more).
 export class Boosts {
-  tapAge = 5;
+  tapAge = 99;        // seconds since the last tap: long ago
   pulse = 0;          // the tap pulse, 0 .. Tap pulse
   openBoost = 1;      // how much further the plates open than the preset says
   #flares = [];
@@ -37,7 +39,13 @@ export class Boosts {
   /** @param flareOn which values random boosts may raise ({ key: bool }, from the build settings) */
   constructor(flareOn) { this.flareOn = flareOn; }
 
-  tap() { this.tapAge = 0; }
+  /** Greet her. A tap while the last one is still glowing rises on from where it is, without a jump. */
+  tap() {
+    let lo = 0, hi = 1;                                      // where on the rise the swell is now (bisection)
+    for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; if (smoother(m) < this.#level) lo = m; else hi = m; }
+    this.tapAge = lo * TAP_RISE;
+  }
+  #level = 0;         // the tap swell, 0 .. 1, before the Tap pulse slider
 
   /** Start a boost on one of the ticked values now. */
   flare(now, live) {
@@ -49,8 +57,10 @@ export class Boosts {
 
   /** Raise the live values by the pulse and the running boosts, for this frame only: call restore() after drawing. */
   apply(dt, t, live) {
-    this.tapAge = Math.min(5, this.tapAge + dt);
-    this.pulse = Math.min(1, this.tapAge / .18) * (1 - Math.min(1, Math.max(0, (this.tapAge - .35) / 1.15))) * live.pulse;
+    this.tapAge = Math.min(TAP_RISE + TAP_FALL, this.tapAge + dt);
+    const a = this.tapAge;
+    this.#level = a < TAP_RISE ? smoother(a / TAP_RISE) : 1 - smoother(Math.min(1, (a - TAP_RISE) / TAP_FALL));
+    this.pulse = this.#level * live.pulse;
     if (live.flareEvery > 0 && t >= this.#nextFlare) {
       this.flare(t, live);
       this.#nextFlare = t + Math.max(.6, live.flareEvery * -Math.log(1 - Math.random() * .98));
