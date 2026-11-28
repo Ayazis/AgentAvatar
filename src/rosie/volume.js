@@ -107,7 +107,7 @@ const MARCH_FRAG = `
     for (int i = 0; i < N; i++) {
       float t = span.x + (float(i) + jit) * dt;
       vec3 x = ro + rd * t;
-      float r = length(x);
+      float r = max(length(x), 1e-4);
       vec4 v = vis(x);
       vec3 light = r < v.a ? vec3(1.) : v.rgb;                       // past a plate, only what it lets through
       // the haze: none inside the shell (the core's own glow is drawn there), thinning out away from it

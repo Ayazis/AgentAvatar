@@ -13,7 +13,7 @@ const CORE_VERT = `
       r = aR * .5 * (.55 + .3 * min(uCore, 2.5));               // the spiral grows with the glow
       float ang = aAng + uTime * (.18 + .7 * uEnergy) / (aR * 2.5 + .3);
       p = vec3(cos(ang) * r, aY, sin(ang) * r);
-      b = pow(1. - aR, 1.3);
+      b = pow(max(1. - aR, 0.), 1.3);
     } else {
       float life = fract(aSeed * 7.31 + uTime * (.07 + .16 * uEnergy) * (.6 + aR));
       r = (.03 + life * .52) * (.55 + .3 * min(uCore, 2.5));
