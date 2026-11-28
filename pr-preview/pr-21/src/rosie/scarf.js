@@ -7,13 +7,13 @@ import { FULLSCREEN_VERT } from './rays.js';
 import { ORB_Y } from './config.js';
 
 const SCARF_FRAG = `
-  varying vec2 vUv; uniform sampler2D tDiffuse, tLit, tUnlit, tBright, tRays, tVol, tOcc, tNormal, tReach, tLight, tGlow;
+  varying vec2 vUv; uniform sampler2D tDiffuse, tLit, tUnlit, tBright, tRays, tVol, tOcc, tNormal, tShadow, tReach, tLight, tGlow;
   uniform float uLit, uRays, uLightGain, uCode, uBloomK, uShellOpacity; uniform vec2 uLightUV;
   // the view zoom (see Orb.setZoom), about the orb's place on the stage. The scarf and the background are worked out
   // on the stage (the unzoomed picture); the orb's own buffers are on screen, so they are read through V().
   uniform float uZoom; uniform vec2 uAnchor;
   vec2 V(vec2 st){ return uAnchor + (st - uAnchor) * uZoom; }
-  uniform float uShimmer, uCoreLight, uRayLight, uBloomLight, uDotLight;
+  uniform float uRelief, uShimmer, uCoreLight, uRayLight, uBloomLight, uDotLight;
   float shade(vec3 N, vec2 d, float z){ return max((dot(N, normalize(vec3(d, z))) + .15) / 1.15, 0.); }
   void main(){
     vec2 p = uAnchor + (vUv - uAnchor) / uZoom;               // where on the stage
@@ -35,7 +35,12 @@ const SCARF_FRAG = `
     //  - the particles: the orb drawn small into a light buffer (without the core's glow); a grid of spots over
     //    its lower half, each lighting the scarf from its own direction in its own colour. Shimmer: each spot
     //    also reads the buffer almost sharp, so a spark or a wisp's head passing over it flashes on the folds.
-    vec3 N = normalize(texture2D(tNormal, p).rgb * 2. - 1.);
+    // Relief: how much the normals count. 1 is the light alone; higher tilts the light more steeply over the folds and
+    // the weave, and also shades the art itself, as if lit softly from the front and above, so the relief shows
+    // even where the orb's light is faint. 0 is flat.
+    vec3 n0 = normalize(texture2D(tNormal, p).rgb * 2. - 1.);
+    vec3 N = normalize(vec3(n0.xy * uRelief, n0.z));
+    float relief = 1. + clamp(dot(n0, vec3(0., .45, .89)) - .89, -.6, .3) * 1.5 * max(uRelief - 1., 0.);
     float reach = texture2D(tReach, p).r;
     vec2 toCore = (lightUV - p) * vec2(1.5, 1.);              // in stage heights
     float dist2 = dot(toCore, toCore);
@@ -67,11 +72,14 @@ const SCARF_FRAG = `
     dots *= uDotLight * .18;
     spec *= uDotLight * .18;
 
-    vec3 light = (core + rays + glow + dots) * uLightGain * mix(.1, 1.3, reach);
-    spec *= uLightGain * mix(.2, 1., reach);
+    // ChatGPT's shadow map: dark where a fold hides the fabric behind it from the orb, so the light stops at the edge
+    float shadow = texture2D(tShadow, p).r;
+    vec3 light = (core + rays + glow + dots) * uLightGain * mix(.1, 1.3, reach) * shadow;
+    spec *= uLightGain * mix(.2, 1., reach) * shadow;
     vec3 albedo = mix(u.rgb, vec3(dot(u.rgb, vec3(.3, .59, .11))), .55) * 3. + .03;   // denim takes the light's colour, as in the painted bright version
     vec4 code = vec4(u.rgb + albedo * light + light * spec * .12, u.a);
     vec4 s = mix(painted, code, uCode);
+    s.rgb *= max(relief, 0.);
     gl_FragColor = vec4(mix(bg, s.rgb, s.a) + texture2D(tDiffuse, vUv).rgb + texture2D(tRays, vUv).rgb * uRays * (1. - mix(.8, 1., uShellOpacity) * texture2D(tOcc, vUv).a)
                         + texture2D(tVol, vUv).rgb * uRays, 1.);   // the volume rays know which plates hide them
   }`;
@@ -83,7 +91,7 @@ const scarfTexture = (name, srgb = true, onLoad) => {
   return t;
 };
 
-// The scarf art and its normals come in three sizes (tools/build_scarf_hires.py). The page starts on the base size
+// The scarf art, its normals and its shadow map come in three sizes (tools/build_scarf_hires.py). The page starts on the base size
 // and loads a bigger one only when the scarf is drawn big enough on screen to show it: its height in device pixels
 // (the canvas, times the zoom) is what the texture's height should match. Never smaller again once loaded, and
 // never bigger than the GPU takes.
@@ -102,12 +110,13 @@ function bindDetail(pass) {
     if (want <= level) return;
     level = want;
     const { suffix } = DETAIL[want];
-    let left = 2;
+    let left = 3;
     const unlit = scarfTexture('unlit' + suffix, true, () => --left || swap());
     const normal = scarfTexture('normal' + suffix, false, () => --left || swap());
+    const shadow = scarfTexture('shadow' + suffix, false, () => --left || swap());
     const swap = () => {
-      if (level !== want) { unlit.dispose(); normal.dispose(); return; }   // a bigger one was asked for meanwhile
-      for (const [k, t] of [['tUnlit', unlit], ['tNormal', normal]]) { const old = u[k].value; u[k].value = t; if (old !== t) old.dispose(); }
+      if (level !== want) { unlit.dispose(); normal.dispose(); shadow.dispose(); return; }   // a bigger one was asked for meanwhile
+      for (const [k, t] of [['tUnlit', unlit], ['tNormal', normal], ['tShadow', shadow]]) { const old = u[k].value; u[k].value = t; if (old !== t) old.dispose(); }
       pass.detail = DETAIL[want].h;
     };
   };
@@ -124,10 +133,10 @@ export function createScarfPass(rays, lightTex, glowTex) {
     uniforms: {
       tDiffuse: { value: null },
       tUnlit: { value: scarfTexture('unlit') }, tLit: { value: scarfTexture('lit') }, tBright: { value: scarfTexture('bright') },
-      tNormal: { value: scarfTexture('normal', false) }, tReach: { value: scarfTexture('reach', false) },
+      tNormal: { value: scarfTexture('normal', false) }, tShadow: { value: scarfTexture('shadow', false) }, tReach: { value: scarfTexture('reach', false) },
       tLight: { value: null }, tGlow: { value: null }, tRays: { value: null }, tVol: { value: null }, tOcc: { value: null }, uLightUV: { value: null },
       uZoom: { value: 1 }, uAnchor: { value: new THREE.Vector2(.5, 1 - ORB_Y) },
-      uShimmer: { value: 1 }, uCoreLight: { value: 1 }, uRayLight: { value: 1 }, uBloomLight: { value: 1 }, uDotLight: { value: 1 },
+      uRelief: { value: 1 }, uShimmer: { value: 1 }, uCoreLight: { value: 1 }, uRayLight: { value: 1 }, uBloomLight: { value: 1 }, uDotLight: { value: 1 },
       uLit: { value: 0 }, uLightGain: { value: 1 }, uCode: { value: 1 }, uBloomK: { value: 1 }, uShellOpacity: { value: 0 }, uRays: { value: 1 },
     },
     vertexShader: FULLSCREEN_VERT,
