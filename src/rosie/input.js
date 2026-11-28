@@ -16,7 +16,7 @@ export function bindInput(canvas, orb) {
   });
   canvas.addEventListener('pointermove', e => {
     if (!drag.active) return;
-    drag.x += (e.clientX - lastX) * PER_PX; drag.y += (e.clientY - lastY) * PER_PX;
+    drag.dx += (e.clientX - lastX) * PER_PX; drag.dy += (e.clientY - lastY) * PER_PX;   // turned about the screen's axes in Orb.frame
     lastX = e.clientX; lastY = e.clientY;
     trail.push({ t: e.timeStamp, x: e.clientX, y: e.clientY });
     while (trail.length > 2 && e.timeStamp - trail[0].t > WINDOW) trail.shift();

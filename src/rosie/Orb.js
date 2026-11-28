@@ -20,6 +20,9 @@ import { Rays } from './rays.js';
 import { LightBuffer } from './lightBuffer.js';
 import { createScarfPass } from './scarf.js';
 import { Breath, Boosts } from './motion.js';
+
+const _q = new THREE.Quaternion(), _twist = new THREE.Quaternion();
+const _up = new THREE.Vector3(0, 1, 0), _right = new THREE.Vector3(1, 0, 0);   // the screen's axes: the camera looks straight down -z
 import { Barrier } from './barrier.js';
 
 export class Orb {
@@ -94,7 +97,9 @@ export class Orb {
 
     this.breath = new Breath();
     this.boosts = new Boosts(settings.tune.flareOn);
-    this.drag = { x: 0, y: 0, vx: 0, vy: 0, active: false };   // set by the input (see input.js): turn, and spin after a throw
+    // set by the input (see input.js): dx, dy are the turns dragged since the last frame, vx, vy the spin after a throw,
+    // all in radians about the screen's axes (dx about the vertical, dy about the horizontal). q is how she's turned.
+    this.drag = { dx: 0, dy: 0, vx: 0, vy: 0, active: false, q: new THREE.Quaternion() };
 
     this.rebuildShell();
     this.resize();
@@ -158,17 +163,27 @@ export class Orb {
     this.#turn += dt * live.spin * tempo;
     const drag = this.drag;
     if (!drag.active) {
-      // after a throw she keeps spinning, slowing down over a few seconds; a flip over the top comes to rest upright
-      // at the nearest whole turn, once she has slowed down enough
-      drag.x += drag.vx * dt; drag.y += drag.vy * dt;
+      // after a throw she keeps spinning, slowing down over a few seconds
+      drag.dx += drag.vx * dt; drag.dy += drag.vy * dt;
       const friction = 1 - ease(1.4);
       drag.vx *= friction; drag.vy *= friction;
-      const upright = Math.round(drag.y / (2 * Math.PI)) * 2 * Math.PI;
-      drag.y += (upright - drag.y) * ease(1.5 * Math.exp(-Math.abs(drag.vy) * 1.5));
     }
-    this.spin.rotation.set(drag.y, this.#turn + drag.x, 0);
-    this.core.group.rotation.y = -this.#turn * .6 + drag.x;
-    this.halo.group.rotation.y = this.#turn * .3 + drag.x;
+    // Each turn is about the screen's axes, applied on top of how she's already turned, so dragging left always turns
+    // her left and dragging up always tips her up, however she's turned (Euler angles would swap them once she's over).
+    _q.setFromAxisAngle(_up, drag.dx); drag.q.premultiply(_q);
+    _q.setFromAxisAngle(_right, drag.dy); drag.q.premultiply(_q);
+    drag.dx = drag.dy = 0;
+    // her turn about her own up axis (the twist); the rest is how far she's tipped over
+    const twist = _twist.set(0, drag.q.y, 0, drag.q.w);
+    if (twist.lengthSq() < 1e-8) twist.set(0, 0, 0, 1); else twist.normalize();
+    if (!drag.active) {
+      // once she has slowed down enough she comes to rest upright, keeping the way she faces
+      drag.q.slerp(twist, ease(1.5 * Math.exp(-Math.hypot(drag.vx, drag.vy) * 1.5)));
+    }
+    const yaw = 2 * Math.atan2(twist.y, twist.w);
+    this.spin.quaternion.copy(drag.q).multiply(_q.setFromAxisAngle(_up, this.#turn));   // her own slow turn, then the drag
+    this.core.group.rotation.y = -this.#turn * .6 + yaw;
+    this.halo.group.rotation.y = this.#turn * .3 + yaw;
     this.orb.position.y = .025 * Math.sin(t * .8);
     this.orb.scale.setScalar(1 + .014 * breath + .05 * pulse);                 // the shell swells as she breathes in
     this.core.heart.quaternion.copy(this.camera.quaternion);
