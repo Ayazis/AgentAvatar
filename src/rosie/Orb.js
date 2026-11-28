@@ -69,8 +69,19 @@ export class Orb {
 
     // the orb is drawn alone on black and bloomed, then added over the scarf, so the scarf itself never blooms
     this.composer = new EffectComposer(renderer);
-    this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.composer.addPass(new RenderPass(this.scene, this.camera, null, new THREE.Color(0), 0));   // alpha starts at 0
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .45, .3, .25);
+    // What blooms: everything brighter than the threshold, plus the extra bloom the sprites write in alpha (the plate
+    // faces, which are too dim to pass the threshold, while their rims do), in the plates' blue.
+    const hp = this.bloom.materialHighPassFilter;
+    hp.fragmentShader = `
+      uniform sampler2D tDiffuse; uniform float luminosityThreshold, smoothWidth; varying vec2 vUv;
+      void main(){
+        vec4 t = texture2D(tDiffuse, vUv);
+        float l = dot(t.rgb, vec3(.299, .587, .114));
+        gl_FragColor = vec4(t.rgb * smoothstep(luminosityThreshold, luminosityThreshold + smoothWidth, l) + vec3(.3, .62, 1.3) * max(t.a, 0.), 1.);
+      }`;
+    hp.needsUpdate = true;
     this.composer.addPass(this.bloom);
     this.lightBuffer = new LightBuffer();
     this.scarf = createScarfPass(this.rays, this.lightBuffer.texture, this.bloom.renderTargetsVertical[2].texture);
@@ -165,6 +176,7 @@ export class Orb {
     su.uBloomLight.value = live.scarfBloom;
     su.uDotLight.value = live.scarfDots;
     su.uCode.value = tune.scarfMode;
+    this.shell.uniforms.uPlateBloom.value = live.plateBloom * 3;
     this.bloom.strength = .45 * Math.pow(live.bloom, 1.6) * (1 + .1 * breath);  // gentle near 1, lower ceiling
     su.uBloomK.value = this.bloom.strength;
 
