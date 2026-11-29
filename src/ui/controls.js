@@ -2,6 +2,7 @@
 // Keys are preset values (see config.js DEFAULTS) or build settings (TUNE_DEFAULTS); the panel tells them apart.
 import { SHAPES } from '../rosie/plates.js';
 import { aliveOf } from '../rosie/config.js';
+import { FLOW_MODES, FLOW_AXES, ARC_TARGETS } from '../rosie/parts/flow.js';
 
 // When a control does something: `when(p, t)` gets the preset on screen (p) and the build settings (t). A control whose
 // `when` is false would have no effect under the current settings, so the panel hides it (see Panel.#showWhen).
@@ -114,6 +115,42 @@ export const controls = tempoOf => [
     { slider: 'rib3Width', label: 'Width', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 3 },
     { slider: 'rib3Orbit', label: 'Orbit size', min: 0.5, max: 1.6, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 3 },
     { slider: 'rib3Amount', label: 'Amount share', min: 0, max: 2, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 3 },
+  ] },
+  { group: 'Flow', icon: 'flow', onoff: 'flow', items: [
+    { sub: 'The core as a vacuum' },
+    { select: 'flowMode', label: 'Mode', options: FLOW_MODES },
+    { select: 'flowAxis', label: 'Axis', options: FLOW_AXES },
+    { slider: 'flowStrength', label: 'Strength', min: 0, max: 3, step: .01, fmt: v => v < .01 ? 'still' : times(v) },
+    { slider: 'flowSwirl', label: 'Spiral', min: 0, max: 3, step: .01, fmt: v => v < .01 ? 'straight' : times(v) },
+    { slider: 'flowBreath', label: 'Breathes with her', min: 0, max: 2, step: .01, fmt: v => v < .01 ? 'steady' : times(v), when: (p, t) => +t.flowMode !== 3 },
+    { note: 'Breathe mode: the breath sets the way it goes, in on the in-breath and out on the out-breath. In the other modes, Breathes with her swells the pull on the in-breath.' },
+    { sub: 'Flow dust' },
+    { slider: 'flowAmount', label: 'Amount', min: 0, max: 4000, step: 50, fmt: particles },
+    { slider: 'flowSpeed', label: 'Speed', min: 0, max: 4, step: .01, fmt: paced, when: p => p.flowAmount > 0 },
+    { slider: 'flowBright', label: 'Brightness', min: 0, max: 3, step: .01, when: p => p.flowAmount > 0 },
+    { sub: 'What else follows it' },
+    { slider: 'flowSparks', label: 'Sparks', min: 0, max: 3, step: .01, fmt: v => v < .01 ? 'ignore it' : times(v) },
+    { slider: 'flowRibbons', label: 'Ribbons & swirl dust bend', min: 0, max: 2, step: .01, fmt: v => v < .01 ? 'ignore it' : times(v) },
+    { slider: 'flowPull', label: 'Swirls bend', min: 0, max: 2, step: .01, fmt: v => v < .01 ? 'ignore it' : times(v) },
+  ] },
+  { group: 'Hits &amp; arcs', icon: 'electric', onoff: 'electric', items: [
+    { sub: 'Hits', hint: 'flashes where particles strike a plate' },
+    { slider: 'hitGlow', label: 'Glow', min: 0, max: 4, step: .01, fmt: v => v < .01 ? 'off' : times(v) },
+    { slider: 'hitChance', label: 'Chance', min: 0, max: 1, step: .01, fmt: v => `${Math.round(v * 100)} % of hits`, when: p => p.hitGlow > 0 },
+    { slider: 'hitSize', label: 'Size', min: .2, max: 4, step: .01, fmt: times, when: p => p.hitGlow > 0 },
+    { slider: 'hitLife', label: 'Fade', min: .05, max: 2, step: .01, fmt: v => `${v.toFixed(2)} s`, when: p => p.hitGlow > 0 },
+    { select: 'hitColor', label: 'Colour', options: [[0, 'Blue-white'], [1, 'Warm']], when: p => p.hitGlow > 0 },
+    { sub: 'Arcs', hint: 'more with bloom and fresh hits' },
+    { slider: 'arcRate', label: 'How often', min: 0, max: 8, step: .05, fmt: v => v < .01 ? 'off' : `about ${v.toFixed(1)} a second` },
+    { select: 'arcTarget', label: 'Jump', options: ARC_TARGETS, when: p => p.arcRate > 0 },
+    { slider: 'arcLength', label: 'Reach', min: .05, max: 1.5, step: .01, fmt: length, when: p => p.arcRate > 0 },
+    { slider: 'arcJitter', label: 'Jaggedness', min: 0, max: 3, step: .01, fmt: times, when: p => p.arcRate > 0 },
+    { slider: 'arcBranch', label: 'Branches', min: 0, max: 1, step: .01, fmt: v => v < .01 ? 'none' : num(v), when: p => p.arcRate > 0 },
+    { slider: 'arcBright', label: 'Brightness', min: 0, max: 4, step: .01, fmt: times, when: p => p.arcRate > 0 },
+    { slider: 'arcWidth', label: 'Thickness', min: .2, max: 4, step: .01, fmt: times, when: p => p.arcRate > 0 },
+    { select: 'arcColor', label: 'Colour', options: [[0, 'Blue-white'], [1, 'Warm']], when: p => p.arcRate > 0 },
+    { slider: 'flicker', label: 'Interference', min: 0, max: 3, step: .01, fmt: v => v < .01 ? 'none' : times(v), when: p => p.arcRate > 0 },
+    { note: 'Interference: while arcs burn, the bloom, core light and floor glow stutter.', when: p => p.arcRate > 0 },
   ] },
   { group: 'Mood', icon: 'mood', onoff: 'mood', items: [
     { slider: 'power', label: 'Brightness', min: 0, max: 1.6, step: .01 },
