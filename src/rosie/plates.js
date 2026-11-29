@@ -51,12 +51,12 @@ export function shapeDist(shape, x, y) {
 
 export class PlateLayout {
   /**
-   * @param count  how many plates (2 .. MAX_PLATES)
+   * @param count  how many plates (0 .. MAX_PLATES: 0 is no shell at all, 1 a single plate)
    * @param shape  an entry of SHAPES (0: cells)
    * @param size   the shape's size: at 1 it just fits in its cell; bigger is cut off by the cell
    */
   constructor(count, shape, size) {
-    const n = Math.max(2, Math.min(MAX_PLATES, Math.round(count)));
+    const n = Math.max(0, Math.min(MAX_PLATES, Math.round(count)));
     this.count = n; this.shape = shape; this.size = size;
     this.centres = plateCentres(n);
     this.U = []; this.W = []; this.R = []; this.near = []; this.L = [];
@@ -64,7 +64,9 @@ export class PlateLayout {
       const U = new V3().crossVectors(Math.abs(c.y) > .9 ? new V3(1, 0, 0) : new V3(0, 1, 0), c).normalize();
       this.U.push(U); this.W.push(new V3().crossVectors(c, U));
       const ang = this.centres.map((d, j) => j === i ? 9 : Math.acos(Math.min(1, Math.max(-1, c.dot(d)))));
-      const nn = Math.min(...ang);
+      // a lone plate has no neighbour: size it as if one sat opposite, a hemisphere apart (a shape is a cap a
+      // quarter of the sphere across; Cells is the whole sphere, opening at one seam)
+      const nn = n === 1 ? Math.PI / 2 : Math.min(...ang);
       this.R.push(Math.tan(nn / 2) * size);                       // the shape's radius, in the tangent plane
       this.near.push(ang.map((a, j) => [a, j]).filter(([a]) => a < Math.max(nn * 2.4, 1.2)).map(([, j]) => j));   // neighbours that shape the cell
       this.L.push(this.centres.map(d => c.distanceTo(d)));

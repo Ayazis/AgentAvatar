@@ -288,28 +288,48 @@ const METAL_FRAG = `
     gl_FragColor = vec4(vCol * (1. - .4 * d) * uLightMul, vBloom * uLightMul);
   }`;
 
-// Shell opacity: a dark backing just inside each plate writes depth, so whatever is behind the plate (the core,
-// the inner wisps, the far side of the shell, ribbons passing behind) is hidden. It covers only a share of the
-// pixels, set by the opacity, like a screen door: 0 is see-through, 1 is a solid shell. Drawn before everything else.
+// Shell opacity: a backing just inside each plate. Solid (opacity 1) it is a dark layer of points that writes depth
+// and hides whatever is behind the plate (the core, the inner wisps, the far side of the shell, ribbons passing
+// behind); it is drawn before everything else.
 const backingMaterial = plateUniforms => new THREE.ShaderMaterial({
   uniforms: { ...plateUniforms, uOpacity: { value: 0 }, uBackSize: { value: 8 } },
   depthTest: true, depthWrite: true, transparent: false,
   vertexShader: `
-    attribute float aKind;
     uniform float uPx, uDist, uOpacity, uBackSize;
     void main(){
       vec4 mv = modelViewMatrix * vec4(normalize(position) * .955, 1.);
       gl_Position = projectionMatrix * mv;
       // every point of the plate, drawn big enough to overlap its neighbours, so a solid plate has no pinholes
       gl_PointSize = uBackSize * uPx * (uDist / -mv.z);
-      if (uOpacity <= .001) gl_Position = vec4(2., 2., 2., 1.);   // see-through: none at all (size 0 still draws a pixel)
+      if (uOpacity < .999) gl_Position = vec4(2., 2., 2., 1.);   // part see-through: the film below instead
+    }`,
+  fragmentShader: `void main(){ vec2 c = gl_PointCoord * 2. - 1.; if (dot(c, c) > 1.) discard; gl_FragColor = vec4(0.); }`,
+});
+
+// Part see-through, each plate is a translucent film instead (the plate's sheet, just inside it): drawn after the
+// inside of the orb and without writing depth, it lays the plate's own dark tint over what is behind it at the
+// opacity's strength, so the core, rings and particles show through, tinted, instead of as black speckle. It is one
+// sheet per plate, so nothing stacks up; only the near side's is drawn, so the core is covered once; and the plates'
+// own glow is drawn after it, on top. Alpha (the extra bloom, see sprites.js) is dimmed the same way.
+const filmMaterial = plateUniforms => new THREE.ShaderMaterial({
+  uniforms: { ...plateUniforms, uOpacity: { value: 0 }, uBackTint: { value: new THREE.Color(.02, .05, .14) } },
+  depthTest: true, depthWrite: false, transparent: true, side: THREE.DoubleSide,
+  blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
+  blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+  vertexShader: `
+    uniform float uOpacity; varying float vFace;
+    void main(){
+      vec4 mv = modelViewMatrix * vec4(position * .955, 1.);
+      vFace = dot(normalMatrix * normalize(position), -mv.xyz);   // > 0 on the near side of the shell
+      gl_Position = projectionMatrix * mv;
+      if (uOpacity <= .001 || uOpacity >= .999) gl_Position = vec4(2., 2., 2., 1.);
     }`,
   fragmentShader: `
-    uniform float uOpacity;
+    uniform float uOpacity; uniform vec3 uBackTint; varying float vFace;
     void main(){
-      vec2 c = gl_PointCoord * 2. - 1.; if (dot(c, c) > 1.) discard;
-      if (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) > uOpacity) discard;
-      gl_FragColor = vec4(0.);
+      if (vFace < 0.) discard;
+      gl_FragColor = vec4(uBackTint, uOpacity);
     }`,
 });
 
@@ -339,6 +359,7 @@ export class Shell {
     this.metalMaterial = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: PLATE_VERT, fragmentShader: METAL_FRAG,
       defines: { EXTRA_BLOOM: 1 }, blending: THREE.NoBlending, depthTest: true, depthWrite: true, transparent: false });
     this.backing = backingMaterial(this.uniforms);
+    this.film = filmMaterial(this.uniforms);
     this.occMaterial = occMaterial;
     this.group = new THREE.Group();             // the shell's tilt; the orb turns and floats it
     this.group.rotation.set(.42, 0, .28);
@@ -347,7 +368,7 @@ export class Shell {
 
   /** (Re)build the plates from the build settings: count, shape, shape size, gap and density. */
   build({ count, shape, shapeSize, gap, density }, open) {
-    for (const p of this.plates) { this.group.remove(p.obj, p.occ, p.back, p.sheet); p.obj.geometry.dispose(); p.sheet.geometry.dispose(); }
+    for (const p of this.plates) { this.group.remove(p.obj, p.occ, p.back, p.sheet, p.film); p.obj.geometry.dispose(); p.sheet.geometry.dispose(); }
     const layout = this.layout = new PlateLayout(count, +shape, shapeSize), rnd = mulberry32(11), tiltRnd = mulberry32(17);
     const inside = i => p => layout.marginAt(p, i, gap) > 0;
     this.gap = gap;
@@ -363,7 +384,10 @@ export class Shell {
       back.renderOrder = -10;
       const sheet = new THREE.Mesh(buildSheet(layout, i, gap), this.sheetMaterial);   // the plate as one metal sheet
       sheet.matrixAutoUpdate = false; sheet.frustumCulled = false; sheet.visible = this.uniforms.uSheet.value > .5;
-      this.group.add(obj, occ, back, sheet);
+      const film = new THREE.Mesh(sheet.geometry, this.film);   // part see-through: the plate as a tinted film
+      film.matrixAutoUpdate = false; film.frustumCulled = false; film.renderOrder = 5;   // after the orb's inside
+      obj.renderOrder = 6;                                                          // the plate's glow on top of it
+      this.group.add(obj, occ, back, sheet, film);
       // each plate opens like a petal: it swings out about a hinge on one of its edges
       const ang = rnd() * Math.PI * 2;
       const dir = new V3().addScaledVector(U, Math.cos(ang)).addScaledVector(W, Math.sin(ang));
@@ -372,7 +396,7 @@ export class Shell {
       // its own lean, for Angle deviation: a random axis across the plate and how much of the slider it takes
       const ta = tiltRnd() * Math.PI * 2;
       const tiltAxis = new V3().addScaledVector(U, Math.cos(ta)).addScaledVector(W, Math.sin(ta));
-      return { obj, occ, back, sheet, c, alpha, pivot, tiltAxis, tiltK: .35 + .65 * tiltRnd(), hinge: new V3().crossVectors(c, dir).normalize(),
+      return { obj, occ, back, sheet, film, c, alpha, pivot, tiltAxis, tiltK: .35 + .65 * tiltRnd(), hinge: new V3().crossVectors(c, dir).normalize(),
                k: rnd(), k2: rnd(), lag: .9 + rnd() * 1.4, open: open, phase: rnd() * 6.28 };
     });
   }
@@ -380,6 +404,8 @@ export class Shell {
   /** 0 denim, 1 steel, 2 gold, 3 copper: denim glows (additive sprites), metal is solid flakes. */
   setMaterial(id, sheet) {
     this.uniforms.uMaterial.value = id;
+    const g = PLATE_GLOW[Math.round(id)] || PLATE_GLOW[0];       // the film takes the plate's own colour, deep
+    this.film.uniforms.uBackTint.value.setRGB(g[0] * .06, g[1] * .06, g[2] * .06);
     const on = id > .5 && !!sheet;            // One sheet: metal only
     if (on !== this.uniforms.uSheet.value > .5) {
       this.uniforms.uSheet.value = on ? 1 : 0;
@@ -405,10 +431,10 @@ export class Shell {
     for (const p of this.plates) {
       p.open += (target.open - p.open) * ease(p.lag * 1.3);
       this.#place(p, t, live.power, breath, openBoost, live.tilt * Math.PI / 180);
-      p.occ.matrix.copy(p.obj.matrix); p.back.matrix.copy(p.obj.matrix); p.sheet.matrix.copy(p.obj.matrix);
+      p.occ.matrix.copy(p.obj.matrix); p.back.matrix.copy(p.obj.matrix); p.sheet.matrix.copy(p.obj.matrix); p.film.matrix.copy(p.obj.matrix);
     }
     const opacity = Math.min(1, Math.max(0, live.shellOpacity));
-    this.backing.uniforms.uOpacity.value = opacity;
+    this.backing.uniforms.uOpacity.value = opacity; this.film.uniforms.uOpacity.value = opacity;
     this.backing.uniforms.uBackSize.value = 8 / Math.sqrt(density);
     this.uniforms.uDensity.value = density;   // the stipple lines spread out at low density
     return opacity;
@@ -416,9 +442,13 @@ export class Shell {
 
   #place(p, t, power, breath, openBoost, tilt) {
     const o = p.open * openBoost;
-    const pushOut = o * (.03 + .1 * p.k) + .006 * Math.sin(t * .9 + p.phase) * power + .012 * breath;   // plates part on the in-breath
-    const flap = o * (.26 + .38 * p.k) + .02 * Math.sin(t * .7 + p.phase) * o;
-    const twirl = o * .3 * (p.k2 - .5);
+    // Opening swings each plate out on a hinge and turns it a little: that leans it, so it comes in with Angle
+    // deviation (full from 15 degrees). Aligned, the plates lift straight out along their centres instead, facing
+    // out and keeping their place among their neighbours (with Cells the plates stayed askew at 0 before this).
+    const lean = Math.min(1, Math.abs(tilt) / (15 * Math.PI / 180));
+    const pushOut = o * (.03 + .1 * p.k) * (1 + 1.2 * (1 - lean)) + .006 * Math.sin(t * .9 + p.phase) * power + .012 * breath;   // plates part on the in-breath
+    const flap = lean * (o * (.26 + .38 * p.k) + .02 * Math.sin(t * .7 + p.phase) * o);
+    const twirl = lean * o * .3 * (p.k2 - .5);
     const M = p.obj.matrix, P = p.pivot;
     M.makeRotationAxis(p.c, twirl);                                                    // turn a little in place
     if (tilt) {                                                                        // lean askew, about its centre
