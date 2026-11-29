@@ -123,7 +123,7 @@ export class FlowDust {
       flow.vel(x, y, z);
       const l = this.lean[i];
       const held = B.constrain(x, y, z, x + flow.vx * k, y + flow.vy * k, z + flow.vz * k, slide, l.x, l.y, l.z);
-      if (held && !this.held[i]) this.hits.add(B.ox, B.oy, B.oz, Math.min(1.5, Math.hypot(flow.vx, flow.vy, flow.vz) * 1.5), live);
+      if (held && !this.held[i] && B.struckOutside) this.hits.add(B.ox, B.oy, B.oz, Math.min(1.5, Math.hypot(flow.vx, flow.vy, flow.vz) * 1.5), live);
       this.held[i] = held ? 1 : 0;
       P[i * 3] = B.x; P[i * 3 + 1] = B.y; P[i * 3 + 2] = B.z;
     }
