@@ -132,12 +132,19 @@ export class Orb {
     this.camera.zoom = this.zoom;              // the view offset keeps the orb where it is
     this.camera.updateProjectionMatrix();
     this.scarf.uniforms.uZoom.value = this.rays.smear.uniforms.uZoom.value = this.zoom;
-    this.scarf.setDetail(db.y * this.zoom, this.renderer.capabilities.maxTextureSize);   // a sharper scarf on big screens
+    this.scarf.setDetail(db.y * this.zoom, this.renderer.capabilities.maxTextureSize, this.renderer);   // a sharper scarf on big screens
     this.px = this.renderer.getPixelRatio() * h / 820 * this.zoom;   // particles grow with the zoom, so it stays as dense
     for (const u of this.allUniforms) u.uPx.value = this.px;
   }
 
-  start() {
+  /**
+   * Compile the shaders first, then run. Compiling them all on the first frames made the first seconds stutter; where
+   * the browser compiles in parallel (KHR_parallel_shader_compile) this leaves the page free meanwhile.
+   */
+  async start() {
+    const { tune } = this.settings;
+    this.shell.setMaterial(+tune.shellMaterial, +tune.metalSheet);   // the material in use is the one to compile
+    try { await this.renderer.compileAsync(this.scene, this.camera); } catch (e) { console.warn('shader warm-up', e); }
     const clock = new THREE.Clock();
     this.renderer.setAnimationLoop(() => this.frame(Math.min(clock.getDelta(), .05)));
   }
