@@ -46,7 +46,7 @@ export const controls = tempoOf => [
     { slider: 'tilt', label: 'Angle deviation', min: 0, max: 45, step: .5, fmt: v => v < .25 ? 'aligned' : `up to ${v.toFixed(1)}°` },
     { slider: 'spin', label: 'Turn speed', min: 0, max: 1.2, step: .005, fmt: v => `${pace(v / .12)} · ${v.toFixed(2)}` },
     { sub: 'Geometry' },
-    { slider: 'count', stepper: true, label: 'Plate count', min: 2, max: 40, step: 1, fmt: v => `${Math.round(v)}${{ 4: ' · tetrahedron', 6: ' · cube', 8: ' · octahedron', 12: ' · dodecahedron', 20: ' · icosahedron' }[Math.round(v)] || ''}` },
+    { slider: 'count', stepper: true, label: 'Plate count', min: 0, max: 40, step: 1, fmt: v => Math.round(v) < 1 ? 'no plates' : `${Math.round(v)}${{ 4: ' · tetrahedron', 6: ' · cube', 8: ' · octahedron', 12: ' · dodecahedron', 20: ' · icosahedron' }[Math.round(v)] || ''}` },
     { select: 'shape', label: 'Plate shape', options: SHAPES },
     { slider: 'shapeSize', label: 'Shape size', min: .4, max: 1.6, step: .01, fmt: v => `× ${v.toFixed(2)}${v >= 1.25 ? ' · cut by its neighbours' : ''}`, when: (p, t) => +t.shape !== 0 },
     { select: 'solidPlates', label: 'Plates are', options: [[1, 'Solid: through the gaps only'], [0, 'Ghosts: pass straight through']] },
