@@ -39,7 +39,11 @@ const BANDS = [
 const lean = rnd => { const d = randomDir(rnd); return { bx: d.x, by: d.y, bz: d.z, seen: -9 }; };   // see Barrier.follow
 
 const SPREAD = [.15, .85, .5];   // where each ribbon sits between a range's Min and Max (before its slow drift)
-const GROW = 1.6;   // seconds for a particle that comes in to travel out from the core
+const GROW = 1.6;   // seconds for a particle to travel out from the core to its place
+const RAMP = 1.3;    // radians of orbit over which a ribbon coming in (or going) runs between the core and its orbit
+const TRAVEL = 1.8;  // extra radians per second a ribbon runs while it comes in or goes, so it never crawls (in Off)
+const smooth01 = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+const ribAOf = (L, alive) => alive ** 1.5 * .85 * L.ribBright;
 const gone = pts => { for (const p of pts) p.grow = 0; };
 
 export class Ribbons {
@@ -77,14 +81,14 @@ export class Ribbons {
   }
 
   /** Move every particle and upload the ones that show. Takes the frame (see Orb.frame). */
-  update({ dt, t, live, tempo, breath, pulse, flow }) {
+  update({ dt, t, live, target, tempo, breath, pulse, flow }) {
     this.flow = flow && live.flowRibbons > 0 ? flow : null; this.bend = live.flowRibbons * .4;   // the flow bends the paths (see parts/flow.js)
     const alive = aliveOf(live.power);   // Off: none, Idle and Working: all
     this.n = 0;
     this.dt = dt;
     this.catchUp = 1 - Math.exp(-dt * 3);
     this.slide = dt * .5 * Math.max(.3, tempo);
-    this.#ribbons(dt, t, live, tempo, breath, pulse, alive);
+    this.#ribbons(dt, t, live, target ?? live, tempo, breath, pulse, alive);
     this.#dust(dt, t, live, tempo, pulse, alive);
     const o = this.n;
     this.geometry.setDrawRange(0, o);
@@ -98,10 +102,12 @@ export class Ribbons {
 
   // move particle p's head along its path, held back by the plates, and draw its trail of `trail` points behind
   // the head, shifted with it; each point's look comes from look(k, out)
-  // A particle that has just come in (more of them, or she woke up) starts at the core and travels out to its place:
-  // p.grow runs 0 -> 1 from when it comes in. One already there keeps its place and just follows the new settings.
-  #draw(p, trail, look) {
+  // g: how far out from the core it is, 0 (at the core) .. 1 (at its place)
+  #draw(p, trail, look, g) {
     const r = this.#raw, B = this.barrier;
+    // on its way out of (or into) the core: pulled in along its path before the plates have their say, so the way
+    // out goes through the seams like everything else
+    if (g < 1) for (let k = 0; k < trail * 3; k++) r[k] *= g;
     if (this.flow) {   // shift the whole trail by the flow at its head
       const F = this.flow; F.vel(r[0], r[1], r[2]);
       const ox = F.vx * this.bend, oy = F.vy * this.bend, oz = F.vz * this.bend;
@@ -109,20 +115,18 @@ export class Ribbons {
     }
     B.follow(p, r[0], r[1], r[2], this.catchUp, this.slide);
     const dx = B.x - r[0], dy = B.y - r[1], dz = B.z - r[2];
-    p.grow = Math.min(1, (p.grow || 0) + this.dt / GROW);
-    const g = p.grow * p.grow * (3 - 2 * p.grow);
     for (let k = 0; k < trail; k++) {
       const o = this.n++;
-      this.pos[o * 3] = (r[k * 3] + dx) * g; this.pos[o * 3 + 1] = (r[k * 3 + 1] + dy) * g; this.pos[o * 3 + 2] = (r[k * 3 + 2] + dz) * g;
+      this.pos[o * 3] = r[k * 3] + dx; this.pos[o * 3 + 1] = r[k * 3 + 1] + dy; this.pos[o * 3 + 2] = r[k * 3 + 2] + dz;
       look(k, o);
     }
   }
 
   // ribbons: comets of particles on tilted orbits, wrapping in front of and behind the shell
-  #ribbons(dt, t, L, tempo, breath, pulse, alive) {
+  #ribbons(dt, t, L, T, tempo, breath, pulse, alive) {
     this.yaw += dt * .22 * (.15 + .85 * alive) * L.ribSpeed * tempo;
     const pace = .12 + .88 * alive, gy = this.yaw * .45, cgy = Math.cos(gy), sgy = Math.sin(gy);
-    const ribA = alive ** 1.5 * .85 * L.ribBright;
+    const ribA = ribAOf(L, alive);
     this.bands.forEach((rb, i) => {
       // each ribbon's own width and orbit size, somewhere between Min and Max: spread over the ribbons, drifting slowly
       const f = Math.min(1, Math.max(0, SPREAD[i] + .25 * Math.sin(t * .05 + rb.phase * 1.7)));
@@ -130,23 +134,55 @@ export class Ribbons {
       rb.width = (L.ribWidthMin + (L.ribWidthMax - L.ribWidthMin) * f) * m('Width');
       rb.S = .19 * (L.ribOrbitMin + (L.ribOrbitMax - L.ribOrbitMin) * (1 - f)) * m('Orbit');
       rb.spd = L.ribSpeed * m('Speed'); rb.bright = m('Bright'); rb.amount = m('Amount');
+      const dir = Math.sign(rb.speed);
       rb.head += dt * rb.speed * (1 + .3 * Math.sin(t * .37 + rb.phase)) * rb.spd * pace * tempo;
+      // the extra run: going, full till it is in (quick is fine); coming in, it eases off over the whole way out,
+      // so the ribbon glides down to its own pace instead of braking
+      if (rb.diedAt != null) rb.head += dt * dir * TRAVEL;
+      else if (rb.bornAt != null) {
+        const done = Math.min(1, dir * (rb.head - rb.bornAt) / (RAMP + TAU * .75));
+        rb.head += dt * dir * TRAVEL * (1 - done) ** 1.5;
+      }
       const ax = rb.tx + .16 * Math.sin(t * .13 + rb.phase), az = rb.tz + .22 * Math.sin(t * .11 + rb.phase * 1.3);
+      // A ribbon that comes in (more ribbons, or she woke up) comes out of the core head first, and one that goes is
+      // drawn back into it head first, keeping its light till it is in (see the particles). Whether it should be
+      // there is read from the preset it is heading for, so it starts going at once, not when the glide has dimmed it.
+      const mt = k => T[`rib${i + 1}${k}`] ?? 1;
+      const want = ribAOf(T, aliveOf(T.power)) > .002 && T.ribCount - i > 0 && mt('Bright') > 0 && mt('Amount') > 0;
+      if (rb.shown === undefined) rb.shown = want;   // the first frame: as it is
+      // bornAt / diedAt: where the head was on its orbit when it came in / started to go. The way in and out is a
+      // fixed stretch of the ribbon's own orbit, RAMP long, spiralling between the core and the orbit, and the
+      // ribbon runs through it like a train through a tunnel mouth: head first, the rest following.
+      if (want && (!rb.shown || rb.diedAt != null)) { if (!rb.shown) rb.bornAt = rb.head; rb.diedAt = null; rb.shown = true; }
+      else if (!want && rb.shown && rb.diedAt == null) {
+        rb.diedAt = rb.head;
+        rb.frozen = { rA: ribA * rb.bright, vis: Math.min(1, Math.max(0, L.ribCount - i)), frac: L.ribAmount / MAX_RIBBON_PARTICLES * rb.amount };
+      }
+      if (rb.bornAt != null && dir * (rb.head - rb.bornAt) > RAMP + TAU * .75) rb.bornAt = null;   // all out
+      if (rb.diedAt != null && dir * (rb.head - rb.diedAt) > RAMP + TAU * .75) { rb.diedAt = null; rb.shown = false; }   // all in
       rb.cx = Math.cos(ax); rb.sx = Math.sin(ax); rb.cz = Math.cos(az); rb.sz = Math.sin(az);
     });
-    if (ribA <= .002) { gone(this.ribPts); return; }
+    if (ribA <= .002 && !this.bands.some(rb => rb.diedAt != null)) { gone(this.ribPts); return; }
     const frac = L.ribAmount / MAX_RIBBON_PARTICLES;
     for (const p of this.ribPts) {
-      const vis = Math.min(1, Math.max(0, L.ribCount - p.i));
-      const rb = this.bands[p.i];
-      if (p.d >= frac * rb.amount || vis <= 0 || rb.bright <= 0) { p.grow = 0; continue; }
-      const S = rb.S, rA = ribA * rb.bright;
+      const rb = this.bands[p.i], F = rb.diedAt != null ? rb.frozen : null;
+      const vis = F ? F.vis : Math.min(1, Math.max(0, L.ribCount - p.i));
+      if (!rb.shown || p.d >= (F ? F.frac : frac * rb.amount) || vis <= 0 || (F ? F.rA : rb.bright) <= 0) { p.grow = 0; continue; }
+      const S = rb.S, rA = F ? F.rA : ribA * rb.bright;
       const sPos = p.s0 + rb.head * .85;
       let rel = (((rb.head - sPos) % TAU) + TAU) % TAU / TAU;
       if (rb.speed < 0) rel = 1 - rel;
       const arc = Math.pow(1 - rel, 1.1) * Math.min(1, rel / .03) * 1.5;
       if (arc * rA < .01) continue;
       const tw = .88 + .12 * Math.sin(t * 1.3 + p.k * 20);
+      // how far along the way out (or in) this particle is: where it is on the orbit, past the mouth (bornAt/diedAt).
+      // Its distance from the core follows that, so it is pulled in along a fixed spiral, not shrunk where it is. A
+      // particle added to a ribbon already out (more Amount) just fades in where it is.
+      const dir = Math.sign(rb.speed), behind = rel * TAU;
+      let e = rb.bornAt != null ? smooth01((dir * (rb.head - rb.bornAt) - behind) / RAMP) : 1;
+      if (F) e = Math.min(e, 1 - smooth01((dir * (rb.head - rb.diedAt) - behind) / RAMP));   // going: back in, head first
+      if (e <= 0) continue;
+      p.grow = Math.min(1, (p.grow || 0) + dt / .5);
       for (let k = 0; k < RIB_TRAIL; k++) {
         const sk = sPos - k * Math.sign(rb.speed) * .022 * (.4 + .6 * rb.spd);
         const r = 1.55 + .14 * Math.sin(3 * sk + t * .5 + rb.phase) + .07 * Math.sin(5 * sk - t * .35) + .04 * breath + .1 * pulse;
@@ -161,9 +197,10 @@ export class Ribbons {
         const XX = X * cgy + z1 * sgy, ZZ = -X * sgy + z1 * cgy;
         this.#raw3(k, XX * S, -Y * S, ZZ * S);
       }
+      const fade = Math.min(1, e * 3) * p.grow;
       this.#draw(p, RIB_TRAIL, (k, o) => {
-        this.size[o] = p.s * 1.9 * (1 - k * .18); this.bright[o] = 1.5 * vis * arc * rA * p.a * tw * (k ? .5 / k : 1); this.col[o] = p.c;
-      });
+        this.size[o] = p.s * 1.9 * (1 - k * .18); this.bright[o] = 1.5 * vis * arc * rA * p.a * tw * fade * (k ? .5 / k : 1); this.col[o] = p.c;
+      }, e);
     }
   }
 
@@ -188,7 +225,8 @@ export class Ribbons {
         const x = lx * cn + z1 * sn, z = -lx * sn + z1 * cn;
         this.#raw3(k, x, y1 + p.lift + .015 * Math.sin(t * .7 + p.k), z);
       }
-      this.#draw(p, DUST_TRAIL, (k, o) => { this.size[o] = p.s * 1.7 * (1 - k * .22); this.bright[o] = bright * (k ? .38 / k : 1); this.col[o] = p.c; });
+      p.grow = Math.min(1, (p.grow || 0) + dt / GROW);   // new dust spirals out from the core along its orbit
+      this.#draw(p, DUST_TRAIL, (k, o) => { this.size[o] = p.s * 1.7 * (1 - k * .22); this.bright[o] = bright * (k ? .38 / k : 1); this.col[o] = p.c; }, smooth01(p.grow));
     }
   }
 }

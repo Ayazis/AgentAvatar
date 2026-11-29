@@ -13,17 +13,36 @@ a { color: #d9b09a; }
 
 .stage { position: relative; min-width: 0; min-height: 0; display: grid; place-items: center; container-type: size;
          background: radial-gradient(ellipse at 50% 55%, #2a1110 0%, #0d060c 70%); }
-canvas { display: block; width: min(100cqw, 150cqh); height: min(66.667cqw, 100cqh); touch-action: pan-y; }
+canvas { display: block; width: min(100cqw, 150cqh); height: min(66.667cqw, 100cqh); touch-action: none; }
 
 .live { position: absolute; top: 18px; left: 26px; z-index: 1; display: flex; align-items: center; gap: 10px; color: var(--dim); font-size: 15px; }
 .live i { width: 12px; height: 12px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); animation: live 2.4s ease-in-out infinite; }
 @keyframes live { 50% { opacity: .45; } }
 
-.states { position: absolute; top: 18px; left: 50%; translate: -50% 0; z-index: 1; display: flex; gap: 2px; }
-.states button { min-width: 110px; padding: 7px 18px; border-radius: 6px; border: 1px solid var(--line); background: rgba(10,6,12,.8);
-                 color: var(--text); font: inherit; font-size: 16px; cursor: pointer; }
+.topbar { gap: 16px; }
+.states { display: flex; gap: 2px; }
+.states button { min-width: 96px; padding: 6px 16px; border-radius: 6px; border: 1px solid var(--line); background: rgba(10,6,12,.8);
+                 color: var(--text); font: inherit; font-size: 15px; cursor: pointer; }
 .states button:hover { border-color: rgba(243,154,62,.5); }
 .states button.on { background: var(--accent); border-color: var(--accent); color: #1a0a04; font-weight: 600; }
+.tools { display: flex; align-items: center; gap: 14px; }
+.iconbtn { display: flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 6px; border: 1px solid var(--line);
+           background: none; color: var(--dim); font: inherit; cursor: pointer; }
+.iconbtn svg, .fsbtn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.iconbtn[aria-pressed="true"] { color: var(--text); border-color: rgba(243,154,62,.5); }
+
+/* hide the Tune panel: the stage takes the whole width */
+.app.notune { grid-template-columns: 1fr; }
+.app.notune .panel { display: none; }
+
+/* full screen: just the stage. :fullscreen is the browser's own; .full fills the window where that isn't there */
+.stage:fullscreen { width: 100vw; height: 100vh; }
+.app.full .stage { position: fixed; inset: 0; z-index: 50; height: auto !important; }
+.fsbtn { position: absolute; right: 12px; bottom: 12px; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 18px;
+         border: 1px solid rgba(255,255,255,.12); background: rgba(20, 12, 22, .72); color: var(--text); cursor: pointer; backdrop-filter: blur(8px); }
+.fsbtn:hover { border-color: var(--accent); }
+.fsbtn .exit, .fsbtn.on .enter { display: none; } .fsbtn.on .exit { display: inline; }
+canvas.holding { filter: brightness(1.12); }
 
 /* the zoom handle, bottom left of the stage: drag up or down */
 .zoom { position: absolute; left: 12px; bottom: 12px; display: flex; align-items: center; gap: 6px; padding: 6px 10px 6px 7px;
@@ -43,6 +62,10 @@ canvas { display: block; width: min(100cqw, 150cqh); height: min(66.667cqw, 100c
   .topbar h1 { font-size: 17px; } .topbar h1 span { font-size: 15px; }
   .stage { position: sticky; top: 0; z-index: 2; height: 66.667vw; }
   .live { display: none; }
-  .states { top: 10px; }
-  .states button { min-width: 0; padding: 5px 14px; font-size: 14px; }
+  .topbar { gap: 8px; }
+  .topbar h1 span, .build .fps, .iconbtn span { display: none; }
+  .build { font-size: 11px; white-space: nowrap; }
+  .states button { min-width: 0; padding: 4px 11px; font-size: 14px; }
+  .iconbtn { padding: 4px 7px; }
+  .app.notune .stage { height: calc(100dvh - 45px); }
 }

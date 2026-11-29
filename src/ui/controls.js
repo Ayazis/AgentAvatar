@@ -59,7 +59,7 @@ export const controls = tempoOf => [
   ] },
   { group: 'Core &amp; rays', icon: 'core', onoff: 'core', items: [
     { slider: 'core', label: 'Core glow', min: 0, max: 2.5, step: .01 },
-    { lockRays: 'Core rays follow core glow' },
+    { lockRays: 'Core rays and hem rays follow core glow' },
     { sub: 'Core rays', hint: 'through the gaps' },
     { select: 'rayModel', label: 'Ray model', options: [[1, 'Volume: real shafts in 3D haze'], [0, 'Screen: smeared from the core']] },
     { slider: 'rayAmount', label: 'Shafts (screen)', min: 2, max: 14, step: 1, stepper: true, fmt: v => `${Math.round(v)} · ${v < 4 ? 'broad' : v < 9 ? 'mixed' : 'fine'}`, when: (p, t) => !+t.rayModel && p.rays > 0 },
@@ -73,6 +73,7 @@ export const controls = tempoOf => [
   { group: 'Particles &amp; glow', icon: 'particles', onoff: 'particles', items: [
     { slider: 'size', label: 'Particle size', min: .4, max: 2.5, step: .01, fmt: times },
     { slider: 'swirls', label: 'Swirls', min: 0, max: 7, step: 1, stepper: true, fmt: count('wisp', 'wisps') },
+    { slider: 'swirlReach', label: 'Swirl reach', min: .6, max: 2, step: .01, fmt: v => `× ${v.toFixed(2)}`, when: p => Math.round(p.swirls) > 0 },
     { slider: 'swirlSpeed', label: 'Swirl speed', min: 0, max: 3, step: .01, fmt: paced, when: p => Math.round(p.swirls) > 0 },
     { slider: 'bloom', label: 'Bloom', min: 0, max: 1.6, step: .005 },
     { slider: 'plateBloom', label: 'Plate bloom', min: 0, max: 3, step: .01, fmt: v => v < .01 ? 'rims only' : times(v) },

@@ -11,6 +11,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Backdrop } from './backdrop.js';
+import { splitAtShell } from './sprites.js';
 import { ORB_Y, FOV, DIST, tempoOf, GROUP_OFF } from './config.js';
 import { Shell, PLATE_GLOW, METAL_UNIFORMS } from './parts/shell.js';
 import { Core } from './parts/core.js';
@@ -25,6 +26,7 @@ import { Breath, Boosts } from './motion.js';
 import { Resolution } from './resolution.js';
 
 const _q = new THREE.Quaternion(), _twist = new THREE.Quaternion(), _inv = new THREE.Quaternion(), _a = new THREE.Vector3();
+const _shellC = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0), _right = new THREE.Vector3(1, 0, 0);   // the screen's axes: the camera looks straight down -z
 import { Barrier } from './barrier.js';
 
@@ -62,10 +64,12 @@ export class Orb {
     this.core = new Core();
     this.halo = new Halo(this.barrier);
     this.sparks = new Sparks(this.barrier);
-    this.swirls = new Swirls(this.barrier, this.spin);
+    // the wisps keep their own paths in the orb: dragging turns the plates past them, not them with the plates
+    this.swirlFrame = new THREE.Group();
+    this.swirls = new Swirls(this.barrier, this.swirlFrame);
     this.ribbons = new Ribbons(this.barrier);
     this.flow = new FlowField();
-    this.hits = new Hits();
+    this.hits = new Hits(this.barrier);
     this.sparks.hits = this.hits;
     this.flowDust = new FlowDust(this.barrier, this.hits);
     this.arcs = new Arcs(this.hits);
@@ -79,10 +83,15 @@ export class Orb {
 
     // the scene graph: orb (floats, breathes) > spin (turns, drags) > shell (tilt) > plates
     this.orb = new THREE.Group();
-    this.spin.add(this.shell.group, this.swirls.object);
-    this.orb.add(this.spin, ...this.core.objects, this.halo.group, this.sparks.object, this.ribbons.object, this.rays.light,
+    this.spin.add(this.shell.group);
+    this.swirlFrame.add(this.swirls.object);
+    this.orb.add(this.spin, this.swirlFrame, ...this.core.objects, this.halo.group, this.sparks.object, this.ribbons.object, this.rays.light,
              this.flowDust.object, this.hits.object, ...this.arcs.objects);
     this.scene.add(this.orb);
+    // the particles outside the shell are drawn after the plates, so they show in front of them (see splitAtShell)
+    for (const obj of [this.ribbons.object, this.swirls.object, this.sparks.object, this.flowDust.object, this.arcs.dots, this.halo.group.children[0]])
+      splitAtShell(obj);
+    this.hits.object.renderOrder = 7; this.arcs.lines.renderOrder = 7;   // on the outer face / jumping over the shell: always on top
     this.backdrop = new Backdrop();   // faint globe lines, to see which way the scene is turned
     this.scene.add(this.backdrop.object);
 
@@ -247,7 +256,12 @@ export class Orb {
     this.shell.group.scale.setScalar(live.shellSize); this.shell.group.updateMatrix();   // Shell size: the plates only, not the core
     this.barrier.update(this.shell, this.spin);                                // where the plates are, as walls
 
+    // where the shell is, for the sprite layers split at it (see splitAtShell)
+    this.orb.updateMatrixWorld(); this.camera.updateMatrixWorld();
+    _shellC.setFromMatrixPosition(this.orb.matrixWorld).applyMatrix4(this.camera.matrixWorldInverse);
+    const shellR = this.orb.scale.x * live.shellSize;
     for (const u of this.allUniforms) {
+      if (u.uShellC) { u.uShellC.value.copy(_shellC); u.uShellR.value = shellR; }
       u.uTime.value = t; u.uPower.value = live.power; u.uCore.value = live.core * (1 + .14 * breath);
       u.uEnergy.value = live.energy; u.uSize.value = live.size; u.uHalo.value = live.halo * (1 + .2 * breath);
     }

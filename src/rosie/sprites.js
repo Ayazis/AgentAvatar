@@ -44,6 +44,7 @@ export const ADDITIVE = {
 export const commonUniforms = () => ({
   uTime: { value: 0 }, uPower: { value: 1 }, uCore: { value: 1 }, uEnergy: { value: 0 },
   uSize: { value: 1 }, uPx: { value: 1 }, uDist: { value: DIST }, uHalo: { value: 1 }, uGain: { value: 1 }, uLightMul: { value: 1 },
+  uShellC: { value: new THREE.Vector3() }, uShellR: { value: 1e9 },   // where the shell is, in view space (see splitAtShell)
 });
 
 // A point under a few pixels is drawn as one or two whole pixels at full brightness: a hard square, and as it moves
@@ -73,6 +74,34 @@ export function shaderPointsGeometry(count, attrs) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(count * 3), 3));
   for (const [k, v] of Object.entries(attrs)) g.setAttribute(k, new THREE.Float32BufferAttribute(v, v.length / count));
   return g;
+}
+
+/**
+ * Draw a sprite layer in two halves, split at the shell: what is inside before the plates (as before, so the plates'
+ * dark sheets tint it and their solid backing hides it), and what is outside after them, on top. The particles don't
+ * write depth, so drawn in one go the sheets painted over the parts in front of the plates as well, and a ribbon in
+ * front of the orb looked as if it ran behind the denim. Adds the outside half as a child of `obj` and returns it.
+ * The layer's vertex shader must set gl_Position = projectionMatrix * mv, and its uniforms hold uShellC and uShellR.
+ */
+export function splitAtShell(obj) {
+  const m = obj.material, tag = 'gl_Position = projectionMatrix * mv;';
+  if (!m.vertexShader.includes(tag)) throw new Error('splitAtShell: no gl_Position = projectionMatrix * mv');
+  m.vertexShader = 'uniform vec3 uShellC; uniform float uShellR;\n' + m.vertexShader.replace(tag, `${tag}
+    #ifdef SHELL_SPLIT
+    #ifdef OUTSIDE
+    if (distance(mv.xyz, uShellC) < uShellR) gl_Position = vec4(2., 2., 2., 1.);
+    #else
+    if (distance(mv.xyz, uShellC) >= uShellR) gl_Position = vec4(2., 2., 2., 1.);
+    #endif
+    #endif`);
+  const out = m.clone();
+  out.uniforms = m.uniforms;                       // the same uniforms, not a copy
+  m.defines = { ...m.defines, SHELL_SPLIT: 1 }; out.defines = { ...m.defines, OUTSIDE: 1 };
+  m.needsUpdate = true;
+  const twin = new THREE.Points(obj.geometry, out);
+  twin.frustumCulled = false; twin.renderOrder = 7;   // after the plates' sheets (5) and glow (6)
+  obj.add(twin);
+  return twin;
 }
 
 /** Points that are always drawn: their real positions come from the shader, so three can't cull them. */

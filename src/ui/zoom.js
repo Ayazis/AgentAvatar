@@ -33,4 +33,5 @@ export function bindZoom(button, orb, canvas) {
   button.addEventListener('wheel', wheel, { passive: false });
   canvas?.addEventListener('wheel', wheel, { passive: false });
   button.addEventListener('dblclick', () => set(1));
+  return set;
 }

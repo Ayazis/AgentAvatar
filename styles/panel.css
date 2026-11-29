@@ -15,16 +15,16 @@
 
 /* the nav */
 #nav { overflow: auto; padding: 18px 14px 18px 8px; border-right: 1px solid var(--line); }
-#nav button { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; gap: 18px; padding: 14px 16px 14px 22px; text-align: left;
-              background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; color: var(--text);
-              font: inherit; font-size: 17px; line-height: 1.25; cursor: pointer; }
-#nav button:hover { background: rgba(255,255,255,.03); }
-#nav .navitem.on button { background: #2b1b2c; border-radius: 6px; border-bottom-color: transparent; }
-#nav .navitem.on button::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; border-radius: 3px; background: var(--accent); }
+/* each item is one box: | switch, icon, name. The box is what lights up; the switch and the name are its parts. */
+#nav .navitem { position: relative; display: flex; align-items: center; gap: 12px; padding-left: 16px;
+                border-bottom: 1px solid var(--line); border-radius: 0; }
+#nav .navitem:hover { background: rgba(255,255,255,.03); }
+#nav .navitem.on { background: #2b1b2c; border-radius: 6px; border-bottom-color: transparent; }
+#nav .navitem.on::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; border-radius: 3px; background: var(--accent); }
+#nav button { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; padding: 14px 16px 14px 0; text-align: left;
+              background: none; border: 0; color: var(--text); font: inherit; font-size: 17px; line-height: 1.25; cursor: pointer; }
 #nav svg { flex: none; width: 26px; height: 26px; fill: none; stroke: var(--dim); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 #nav .navitem.on button svg { stroke: var(--text); }
-
-#nav .navitem { display: flex; align-items: center; gap: 6px; }
 #nav .navitem.off button { color: var(--faint); }
 #nav .navitem.off svg { stroke: var(--faint); }
 /* the on/off switch left of each group */
@@ -96,8 +96,8 @@ label.check input { accent-color: var(--accent); margin: 0; }
   .tunehead h2 { font-size: 22px; } .editing { font-size: 15px; }
   .tunebody { display: block; }
   #nav { display: flex; overflow-x: auto; padding: 6px; border-right: 0; border-bottom: 1px solid var(--line); }
-  #nav .navitem { flex: none; }
-  #nav button { width: auto; flex: none; padding: 8px 12px; gap: 8px; font-size: 14px; border-bottom: 0; white-space: nowrap; }
+  #nav .navitem { flex: none; gap: 8px; padding-left: 10px; border-bottom: 0; }
+  #nav button { width: auto; flex: none; padding: 8px 12px 8px 0; gap: 8px; font-size: 14px; white-space: nowrap; }
   #nav svg { width: 20px; height: 20px; }
   #controls { overflow: visible; padding: 10px 16px; }
 }

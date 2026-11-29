@@ -117,7 +117,7 @@ export class Sparks {
       if (fk > 0 && flow) { flow.vel(x, y, z); fx = flow.vx * fk; fy = flow.vy * fk; fz = flow.vz * fk; }
       const held = B.constrain(x, y, z, x + x * out + turn * (a.y * z - a.z * y) + fx, y + y * out + turn * (a.z * x - a.x * z) + fy,
                                z + z * out + turn * (a.x * y - a.y * x) + fz, slide, sp.b.x, sp.b.y, sp.b.z);
-      if (held && !this.held[i] && this.hits) this.hits.add(B.x, B.y, B.z, .5 + sp.spd * .5, live);   // a flash where it strikes
+      if (held && !this.held[i] && B.struckOutside && this.hits) this.hits.add(B.ox, B.oy, B.oz, .5 + sp.spd * .5, live);   // a flash where it strikes
       this.held[i] = held ? 1 : 0;
       P[i * 3] = B.x; P[i * 3 + 1] = B.y; P[i * 3 + 2] = B.z;
     }

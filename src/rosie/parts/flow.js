@@ -9,6 +9,7 @@
 //    flicker of the whole glow while they burn. More bloom (and boosts of it) brings more of them.
 // Everything is in orb space: the objects hang in the orb, like the sparks.
 import * as THREE from 'three';
+import { MAX_PLATES, MARGIN_GLSL } from '../plates.js';
 import { commonUniforms, pointsMaterial, points, mulberry32, randomDir, ADDITIVE } from '../sprites.js';
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -122,7 +123,7 @@ export class FlowDust {
       flow.vel(x, y, z);
       const l = this.lean[i];
       const held = B.constrain(x, y, z, x + flow.vx * k, y + flow.vy * k, z + flow.vz * k, slide, l.x, l.y, l.z);
-      if (held && !this.held[i]) this.hits.add(B.x, B.y, B.z, Math.min(1.5, Math.hypot(flow.vx, flow.vy, flow.vz) * 1.5), live);
+      if (held && !this.held[i] && B.struckOutside) this.hits.add(B.ox, B.oy, B.oz, Math.min(1.5, Math.hypot(flow.vx, flow.vy, flow.vz) * 1.5), live);
       this.held[i] = held ? 1 : 0;
       P[i * 3] = B.x; P[i * 3 + 1] = B.y; P[i * 3 + 2] = B.z;
     }
@@ -132,19 +133,82 @@ export class FlowDust {
 }
 
 // ---------------------------------------------------------------- hits
+// A hit is a ripple lying on the plate's face, not a camera-facing dot: the sprite is unprojected onto the shell's
+// tangent plane (so it foreshortens to an ellipse towards the rim), and draws a thin, broken ring that runs outward
+// and thins as it goes, a faint wash inside it, and a pinpoint spark that is gone within the first fifth of its life.
 const HIT_VERT = `
   attribute float aAge, aE;
-  uniform float uPower, uSize, uPx, uDist, uHitGlow, uHitSize, uWarm;
-  varying vec3 vCol; varying float vHot;
+  uniform float uPower, uSize, uPx, uDist, uHitGlow, uHitSize;
+  varying float vAge, vE, vSeed, vRad;
+  varying vec3 vP, vE1, vE2; varying vec2 vS1, vS2;
   void main(){
     float a = clamp(aAge, 0., 1.), live = 1. - step(1., aAge);
-    float f = pow(1. - a, 2.) * aE * live;
-    vec3 col = mix(vec3(1., 1.4, 2.6), vec3(2.6, 1.4, .5), uWarm) * f * uHitGlow * uPower * 1.6;
     vec4 mv = modelViewMatrix * vec4(position, 1.);
     gl_Position = projectionMatrix * mv;
-    gl_PointSize = (3. + 22. * sqrt(a)) * uHitSize * live * uSize * uPx * (uDist / -mv.z);
-    vHot = (1. - a) * 1.5;
-    vCol = col;
+    // the ripple's reach, in orb units, and the sprite that holds it
+    mat3 R = mat3(modelViewMatrix); float sc = length(R[0]);
+    vRad = .16 * uHitSize * uSize;
+    gl_PointSize = 2. * vRad * sc * projectionMatrix[1][1] * 410. * uPx / -mv.z * live;
+    // a frame on the face: e1 lies flat to the screen, e2 runs into it
+    vec3 n = normalize(R * normalize(position));
+    vec3 e1 = cross(n, vec3(0., 0., 1.));
+    e1 = length(e1) > 1e-3 ? normalize(e1) : vec3(1., 0., 0.);
+    vec3 e2 = cross(n, e1);
+    vS1 = e1.xy; vS2 = e2.xy / max(length(e2.xy), 1e-4) * max(length(e2.xy), .22);
+    mat3 Ri = transpose(R) / (sc * sc);
+    vE1 = Ri * e1; vE2 = Ri * e2; vP = position;
+    vAge = a;
+    // only the half of the shell facing us: the plates don't hide what is behind them, so a hit on the far side
+    // would shine through the orb
+    vE = aE * live * uHitGlow * uPower * smoothstep(0., .25, n.z);
+    vSeed = fract(sin(dot(position, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+  }`;
+
+// Drawn only where a plate is: each pixel of the ripple is taken back onto the shell and tested against the plates'
+// shapes, so it stops at the seams and never spills into the gaps or the air.
+const HIT_FRAG = `
+  uniform float uWarm, uLightMul;
+  #define MAX_PLATES ${MAX_PLATES}
+  uniform mat4 uPlateIn[MAX_PLATES];
+  uniform vec3 uCentres[MAX_PLATES];
+  uniform vec4 uPlateShape[MAX_PLATES];
+  uniform int uPlateCount, uShape;
+  uniform float uGap, uSolid;
+  ${MARGIN_GLSL}
+  varying float vAge, vE, vSeed, vRad;
+  varying vec3 vP, vE1, vE2; varying vec2 vS1, vS2;
+  float onPlate(vec3 p){
+    float cov = 0.;
+    for (int i = 0; i < MAX_PLATES; i++) {
+      if (i >= uPlateCount) break;
+      vec3 q = normalize((uPlateIn[i] * vec4(p, 1.)).xyz);
+      if (dot(q, uCentres[i]) < .45) continue;
+      cov = max(cov, smoothstep(.004, .03, plateMargin(q, i)));
+    }
+    return cov;
+  }
+  void main(){
+    if (vE <= 0.) discard;
+    vec2 c = (gl_PointCoord * 2. - 1.) * vec2(1., -1.);
+    // the screen offset back onto the face: c = s * S1 + t * S2
+    float det = vS1.x * vS2.y - vS1.y * vS2.x;
+    vec2 q = vec2(c.x * vS2.y - c.y * vS2.x, vS1.x * c.y - vS1.y * c.x) / det;
+    float d = length(q);
+    if (d > 1.) discard;
+    float cov = onPlate(vP + vRad * (q.x * vE1 + q.y * vE2));
+    if (cov <= 0.) discard;
+    float a = vAge, ease = 1. - pow(1. - a, 3.);
+    float R = .08 + .84 * ease, w = mix(.07, .025, a);
+    float ring = exp(-pow((d - R) / w, 2.));
+    float ang = atan(q.y, q.x);
+    ring *= .55 + .45 * sin(ang * 5. + vSeed * 40. + a * 3.) * sin(ang * 3. - vSeed * 17.);
+    ring *= pow(1. - a, 1.6);
+    float R2 = R * .55, echo = exp(-pow((d - R2) / (w * 1.4), 2.)) * pow(1. - a, 2.5) * .35;
+    float wash = exp(-d * d * 9.) * pow(1. - a, 3.) * .25;
+    float spark = exp(-d * d * 260.) * pow(max(0., 1. - a * 5.), 2.) * 2.2;
+    vec3 tint = mix(vec3(.55, 1., 2.4), vec3(2.4, 1.2, .45), uWarm);
+    vec3 col = tint * (ring + echo) + mix(tint, vec3(2.), .5) * (wash + spark);
+    gl_FragColor = vec4(col * vE * cov * uLightMul * .9, 0.);
   }`;
 
 const MAX_HITS = 96;
@@ -152,14 +216,17 @@ const MAX_HITS = 96;
 export class Hits {
   #next = 0;
   #budget = 0;
-  constructor() {
+  constructor(barrier) {
     this.pos = new Float32Array(MAX_HITS * 3); this.age = new Float32Array(MAX_HITS).fill(9); this.e = new Float32Array(MAX_HITS);
     const g = this.geometry = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('aAge', new THREE.BufferAttribute(this.age, 1).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('aE', new THREE.BufferAttribute(this.e, 1).setUsage(THREE.DynamicDrawUsage));
-    this.uniforms = { ...commonUniforms(), uHitGlow: { value: 1 }, uHitSize: { value: 1 }, uWarm: { value: 0 } };
-    this.object = points(g, pointsMaterial(this.uniforms, HIT_VERT));
+    this.uniforms = { ...commonUniforms(), ...barrier.uniformsFor(null), uHitGlow: { value: 1 }, uHitSize: { value: 1 }, uWarm: { value: 0 } };
+    this.object = points(g, new THREE.ShaderMaterial({
+      uniforms: this.uniforms, vertexShader: HIT_VERT, fragmentShader: HIT_FRAG,
+      ...ADDITIVE, depthTest: true, depthWrite: false, transparent: true,
+    }));
     this.recent = 0;   // how many fresh hits there are
   }
 
