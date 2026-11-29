@@ -66,6 +66,7 @@ const VIS_FRAG = `
 const MARCH_FRAG = `
   varying vec2 vUv;
   uniform sampler2D tVis;
+  uniform sampler2D tOcc;            // the front plates as the camera sees them (the rays' core mask, see rays.js)
   uniform mat4 uClipToOrb;           // clip space -> the orb's frame
   uniform vec3 uCamOrb;              // the camera, in the orb's frame
   uniform float uGain, uLen, uOpacity, uFloor, uG;
@@ -95,10 +96,17 @@ const MARCH_FRAG = `
     if (rd.y < 0.) span.y = min(span.y, (uFloor - ro.y) / rd.y);     // stop at the scarf
     if (span.x >= span.y) { gl_FragColor = vec4(0.); return; }
 
-    // the shell as seen from the camera: what is behind the front plates, then the back ones, is hidden
+    // the shell as seen from the camera: what is behind the front plates, then the back ones, is hidden. The front
+    // plates come from the camera's own view of them (the mask), so the haze is hidden in their real shape however
+    // far they have swung open: worked out from the core instead, an open plate covers less of the sky than it
+    // covers on screen, and the haze washed over the rest of it. The mask has no depth, so the haze is hidden from
+    // where the ray comes within reach of the plates (they lift and swing out to about 1.3), or past that, from its
+    // closest point to the core; the little haze in front of a plate is in its shadow anyway.
     float tf = 1e9, tb = 1e9, Vf = 1., Vb = 1.;
-    vec2 sh = sphere(ro, rd, 1.);
-    if (sh.x <= sh.y) { Vf = crossing(ro, rd, sh.x, false, tf); Vb = crossing(ro, rd, sh.y, true, tb); }
+    vec2 sh = sphere(ro, rd, 1.), reachS = sphere(ro, rd, 1.3);
+    float front = texture2D(tOcc, vUv).a;
+    if (front > 0.) { Vf = 1. - front; tf = reachS.x <= reachS.y ? reachS.x : -dot(ro, rd); }
+    if (sh.x <= sh.y) Vb = crossing(ro, rd, sh.y, true, tb);
 
     float dt = (span.y - span.x) / float(N);
     float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));   // no banding
@@ -134,7 +142,7 @@ export class VolumeRays {
       depthTest: false, depthWrite: false, vertexShader: FULLSCREEN_VERT, fragmentShader: VIS_FRAG,
     });
     this.march = new THREE.ShaderMaterial({
-      uniforms: { tVis: { value: this.visRT.texture }, uClipToOrb: { value: new THREE.Matrix4() }, uCamOrb: { value: new THREE.Vector3() },
+      uniforms: { tVis: { value: this.visRT.texture }, tOcc: { value: null }, uClipToOrb: { value: new THREE.Matrix4() }, uCamOrb: { value: new THREE.Vector3() },
                   uGain: { value: 1 }, uLen: { value: .85 }, uOpacity: { value: 1 }, uFloor: { value: -1.15 }, uG: { value: .3 } },
       depthTest: false, depthWrite: false, vertexShader: FULLSCREEN_VERT, fragmentShader: MARCH_FRAG,
     });

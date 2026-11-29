@@ -13,6 +13,19 @@ export const num = v => v.toFixed(2);
 // tempoOf is passed in so this file stays free of the renderer
 export const controls = tempoOf => [
   { group: 'Shell', items: [
+    { select: 'shellMaterial', label: 'Material', options: [[0, 'Denim'], [1, 'Brushed steel'], [2, 'Gold'], [3, 'Copper']] },
+    { sub: 'Metal', hint: 'steel, gold and copper only' },
+    { select: 'metalSheet', label: 'Made of', options: [[0, 'Flakes'], [1, 'One sheet per plate']] },
+    { slider: 'flakeSize', label: 'Flake size', min: 1, max: 8, step: .05, fmt: times },
+    { slider: 'flakeAmount', label: 'Flake amount', min: .05, max: 1, step: .01, fmt: v => `${Math.round(v * 100)} % of the points` },
+    { slider: 'metalShine', label: 'Shine', min: 0, max: 3, step: .01, fmt: times },
+    { slider: 'metalPolish', label: 'Polish', min: .2, max: 4, step: .01, fmt: v => `${v < .6 ? 'satin' : v < 1.6 ? 'polished' : 'mirror'} · ${v.toFixed(2)}` },
+    { slider: 'metalHammer', label: 'Hammering', min: 0, max: .8, step: .01, fmt: v => v < .01 ? 'flat' : num(v) },
+    { slider: 'metalBrush', label: 'Brushed streaks', min: 0, max: .9, step: .01, fmt: v => v < .01 ? 'none' : num(v) },
+    { slider: 'metalSparkle', label: 'Sparkle', min: 0, max: 4, step: .01, fmt: times },
+    { slider: 'metalGlow', label: 'Glow', min: 0, max: 5, step: .01, fmt: v => v < .01 ? 'none' : times(v) },
+    { note: 'Fewer, bigger flakes read as scales; more, smaller ones as smooth sheet metal (Flake size and amount do nothing on One sheet). Polish sharpens the reflections, Hammering tilts each flake its own way.' },
+    { sub: 'All plates' },
     { slider: 'shellOpacity', label: 'Opacity', min: 0, max: 1, step: .01, fmt: v => v < .01 ? 'see-through' : v > .99 ? 'solid' : `${Math.round(v * 100)} % solid` },
     { slider: 'open', label: 'Opening', min: 0, max: 1.6, step: .01, fmt: v => v < .01 ? 'sealed' : `${Math.round(v * 100)} % open` },
     { slider: 'tilt', label: 'Angle deviation', min: 0, max: 45, step: .5, fmt: v => v < .25 ? 'aligned' : `up to ${v.toFixed(1)}°` },
@@ -20,6 +33,7 @@ export const controls = tempoOf => [
     { slider: 'count', label: 'Plates', min: 2, max: 40, step: 1, fmt: v => `${Math.round(v)}${{ 4: ' · tetrahedron', 6: ' · cube', 8: ' · octahedron', 12: ' · dodecahedron', 20: ' · icosahedron' }[Math.round(v)] || ''}` },
     { select: 'shape', label: 'Plate shape', options: SHAPES },
     { slider: 'shapeSize', label: 'Shape size', min: .4, max: 1.6, step: .01, fmt: v => `× ${v.toFixed(2)}${v >= 1.25 ? ' · cut by its neighbours' : ''}` },
+    { note: 'Shape size is for the drawn shapes: Cells always fill their cell, so it does nothing there.' },
     { select: 'solidPlates', label: 'Plates are', options: [[1, 'Solid: through the gaps only'], [0, 'Ghosts: pass straight through']] },
     { slider: 'gap', label: 'Plate gap', min: .005, max: .12, step: .005, fmt: v => v.toFixed(3) },
     { slider: 'density', label: 'Density', min: .3, max: 8, step: .05, fmt: times },
@@ -95,5 +109,9 @@ export const controls = tempoOf => [
     { note: 'How much the core’s flicker and passing sparks and wisps flash on the folds.' },
     { slider: 'lit', label: 'Painted light level', min: 0, max: 2, step: .01 },
     { note: 'Painted mode only: 0 unlit, 1 lit, 2 bright.' },
+  ] },
+  { group: 'Performance', items: [
+    { select: 'resolution', label: 'Resolution', options: [[0, 'Auto: fewer pixels when frames are slow'], [2, 'Sharp · 2×'], [1.5, '1.5×'], [1, '1×'], [.75, '0.75× (fastest)']] },
+    { note: 'Auto starts as sharp as the screen (up to 2×) and steps down when the frame rate drops, but only while that makes it faster. The resolution in use is shown next to the frame rate, top right.' },
   ] },
 ];
