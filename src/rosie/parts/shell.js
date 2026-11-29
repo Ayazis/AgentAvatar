@@ -1,5 +1,6 @@
 // The shell: stippled denim plates with hot rolled hems and orange double topstitching, each plate opening like a
-// petal on a hinge along one of its edges.
+// petal on a hinge along one of its edges. The plates can also be metal (steel, gold or copper): the same twill
+// points then read as brushed streaks that mirror a studio around her, and the stitches become rivets.
 import * as THREE from 'three';
 import { commonUniforms, pointsMaterial, mulberry32 } from '../sprites.js';
 import { PlateLayout } from '../plates.js';
@@ -80,7 +81,7 @@ function buildPlate(layout, i, gap, density, rnd) {
 
 const PLATE_VERT = `
   attribute float aKind, aSeed, aB, aEdge, aPhase;
-  uniform float uTime, uPower, uCore, uEnergy, uSize, uPx, uDist, uGain, uPlateBloom;
+  uniform float uTime, uPower, uCore, uEnergy, uSize, uPx, uDist, uGain, uPlateBloom, uMaterial;
   varying vec3 vCol; varying float vHot, vBloom;
   void main(){
     vec4 mv = modelViewMatrix * vec4(position, 1.);
@@ -94,7 +95,28 @@ const PLATE_VERT = `
     vec3 wn = normalize(mat3(modelMatrix) * normalize(position));
     float sheen = pow(.5 + .5 * sin(dot(wn, normalize(vec3(.55, .8, .25))) * 6. - uTime * (.5 + uEnergy * 1.5)), 7.);
     vec3 col; float size = 1.; vHot = 0.; vBloom = 0.;
-    if (aKind < .5) {                                   // cloth stipple
+    // metal: 0 denim, 1 steel, 2 gold, 3 copper
+    bool metal = uMaterial > .5;
+    vec3 tint = uMaterial < 1.5 ? vec3(.78, .8, .84) : uMaterial < 2.5 ? vec3(1., .7, .22) : vec3(.98, .45, .25);
+    if (aKind < .5 && metal) {                          // brushed metal: mirrors a dim studio with a bright softbox band
+      vec3 r = reflect(-v, n);                          // in view space, so the reflections slide as the shell turns
+      vec3 env = mix(vec3(.015), vec3(.32), smoothstep(-.5, .9, r.y));                      // dark floor, grey ceiling
+      env += vec3(2.) * pow(max(0., 1. - abs(r.y - .38) * 2.8), 4.);                      // softbox band overhead
+      env += vec3(1.1) * pow(max(0., 1. - abs(r.x + .42) * 2.2), 4.) * smoothstep(-.5, .2, r.y);   // a side strip light
+      env += vec3(1., .4, .1) * .5 * uCore * pow(max(0., -r.y), 2.);                        // the warm glow below
+      float spec = pow(max(0., dot(r, normalize(vec3(.35, .6, .72)))), 60.) * 3.;
+      vec3 F = tint + (1. - tint) * pow(1. - abs(f), 5.);  // Schlick: metals go white at grazing angles
+      float brush = mix(.55, 1.15, aB);                 // the twill ribs become brushed streaks
+      col = (env * F * brush + tint * spec * aB) * .8;
+      col += tint * sheen * .25 * aB;
+      col += vec3(1., .35, .08) * .08 * uCore * (1. - smoothstep(0., .3, aEdge));   // warmed by the hem near the edge
+      col *= f > 0. ? 1. : .3;
+      col *= .85 + .15 * tw;
+      col += vec3(1.) * glint * aB * .5;
+      vHot = .25 * aB + spec + glint;
+      size = 1.35 + .7 * aB;
+      vBloom = .4 * uPlateBloom * dot(col, vec3(.3, .59, .11)) * (1. - .7 * fres) * step(0., f);   // metal glows less
+    } else if (aKind < .5) {                            // cloth stipple
       vec3 deep = vec3(.012, .045, .19), mid = vec3(.04, .24, .9), hi = vec3(.42, .86, 1.7);
       col = mix(deep, mid, aB) * .75;
       col = mix(col, hi, fres * .75);
@@ -115,6 +137,14 @@ const PLATE_VERT = `
       col *= f > 0. ? 1. : .3;
       vHot = aB;
       size = 1.5 + 1.1 * aB;
+    } else if (metal) {                                 // rivets along the stitch rows
+      float k = fract(aPhase / .05);
+      vec3 r = reflect(-v, n);
+      float spec = pow(max(0., dot(r, normalize(vec3(.45, .7, .55)))), 30.);
+      col = k < .1 ? (tint * (.35 + .6 * fres) + vec3(1.4) * spec) * .6 : vec3(0.);
+      col *= f > 0. ? 1. : .2;
+      vHot = .3 + spec;
+      size = k < .1 ? 2.3 : 0.;
     } else {                                            // stitches, with light running along them
       float run = pow(.5 + .5 * sin(aPhase * 9. - uTime * (1.2 + 3.5 * uEnergy)), 10.);
       col = (vec3(1.25, .4, .06) * (.55 + .5 * fres) + vec3(2.2, 1.1, .4) * run * (.4 + uEnergy)) * .6;
@@ -153,6 +183,9 @@ const backingMaterial = plateUniforms => new THREE.ShaderMaterial({
     }`,
 });
 
+// The colour the plate faces glow in the bloom, for each material: denim, steel, gold, copper.
+export const PLATE_GLOW = [[.3, .62, 1.3], [.75, .8, .9], [1.1, .72, .25], [1.1, .5, .28]];
+
 const m1 = new THREE.Matrix4(), m2 = new THREE.Matrix4(), m3 = new THREE.Matrix4();
 
 export class Shell {
@@ -160,6 +193,7 @@ export class Shell {
   constructor(occMaterial) {
     this.uniforms = commonUniforms();
     this.uniforms.uPlateBloom = { value: 1 };
+    this.uniforms.uMaterial = { value: 0 };     // 0 denim, 1 steel, 2 gold, 3 copper
     this.material = pointsMaterial(this.uniforms, PLATE_VERT, true);
     this.backing = backingMaterial(this.uniforms);
     this.occMaterial = occMaterial;
