@@ -19,7 +19,7 @@ const ICONS = {
 const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ''}</svg>`;
 
 function itemHTML(it) {
-  if (it.stepper) return `<div class="row stepper"><span>${it.label}</span><div class="step"><button type="button" data-step="-1" aria-label="Fewer">−</button><input id="${it.slider}" type="number" min="${it.min}" max="${it.max}" step="${it.step}"><button type="button" data-step="1" aria-label="More">+</button></div><output id="o-${it.slider}" class="sr"></output></div>`;
+  if (it.stepper) return `<div class="row stepper"><span>${it.label}</span><div class="stepval"><output id="o-${it.slider}"></output><div class="step"><button type="button" data-step="-1" aria-label="Fewer">−</button><input id="${it.slider}" type="number" min="${it.min}" max="${it.max}" step="${it.step}"><button type="button" data-step="1" aria-label="More">+</button></div></div></div>`;
   if (it.slider) return `<label>${it.label} <output id="o-${it.slider}"></output><input id="${it.slider}" type="range" min="${it.min}" max="${it.max}" step="${it.step}"></label>`;
   if (it.select) return `<label class="row${it.bare ? ' bare' : ''}">${it.label} <select id="${it.select}">${it.options.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`;
   if (it.lockRays) return `<label class="check"><input id="lockRays" type="checkbox" checked> ${it.lockRays}</label>`;
@@ -77,7 +77,8 @@ export class Panel {
 
     for (const it of groups.flatMap(g => g.items)) {
       const id = it.slider || it.select;
-      if (id) this.#bindValue(id, $(id), $('o-' + id), it.fmt || num);
+      const fmt = it.fmt || num;   // a stepper shows its number already: its readout keeps only the words (“· cube”)
+      if (id) this.#bindValue(id, $(id), $('o-' + id), it.stepper ? v => fmt(v).replace(/^\d+\s*(·\s*)?/, '') : fmt);
     }
 
     // The core's light is what makes the rays, so by default the two sliders move together, keeping the ratio they

@@ -88,3 +88,5 @@ label.check input { accent-color: var(--accent); margin: 0; }
   #controls { overflow: visible; padding: 10px 16px; }
 }
 #controls [hidden] { display: none !important; }   /* controls that do nothing under the current settings */
+.stepval { display: flex; align-items: center; gap: 12px; }
+.stepval output { color: var(--dim); font-size: 13px; }
