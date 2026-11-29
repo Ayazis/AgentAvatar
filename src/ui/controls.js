@@ -14,6 +14,9 @@ export const num = v => v.toFixed(2);
 export const controls = tempoOf => [
   { group: 'Shell', items: [
     { select: 'shellMaterial', label: 'Material', options: [[0, 'Denim'], [1, 'Brushed steel'], [2, 'Gold'], [3, 'Copper']] },
+    { slider: 'flakeSize', label: 'Flake size', min: 1, max: 8, step: .05, fmt: times },
+    { slider: 'flakeAmount', label: 'Flake amount', min: .05, max: 1, step: .01, fmt: v => `${Math.round(v * 100)} % of the points` },
+    { note: 'Flake size and amount shape the metal materials only. Fewer, bigger flakes read as scales; more, smaller ones as smooth sheet metal.' },
     { slider: 'shellOpacity', label: 'Opacity', min: 0, max: 1, step: .01, fmt: v => v < .01 ? 'see-through' : v > .99 ? 'solid' : `${Math.round(v * 100)} % solid` },
     { slider: 'open', label: 'Opening', min: 0, max: 1.6, step: .01, fmt: v => v < .01 ? 'sealed' : `${Math.round(v * 100)} % open` },
     { slider: 'tilt', label: 'Angle deviation', min: 0, max: 45, step: .5, fmt: v => v < .25 ? 'aligned' : `up to ${v.toFixed(1)}°` },
