@@ -8,9 +8,19 @@ import { PlateLayout } from '../plates.js';
 const V3 = THREE.Vector3;
 const KIND = { cloth: 0, inner: 1, hem: 2, stitch: 3 };
 
-// How far from the plate's centre, along `pointAt(dist)`, the margin drops to `level` (bisection).
+// Points on a plate are placed by angle, not through a flat tangent plane: `expAt(c, U, W)(x, y)` is the point on the
+// unit sphere at an angle of |(x, y)| from the centre c, in the direction x U + y W. A tangent plane only reaches
+// part of the way to 90°, and big plates (few of them, or shapes bigger than their cell) reach further: their cloth
+// stopped at a square with straight sides and sharp corners, and their hem at a circle inside the plate.
+const expAt = (c, U, W) => (x, y) => {
+  const th = Math.hypot(x, y), s = th > 1e-9 ? Math.sin(th) / th : 1;
+  return new V3().copy(c).multiplyScalar(Math.cos(th)).addScaledVector(U, x * s).addScaledVector(W, y * s);
+};
+
+// How far from the plate's centre, along `pointAt(angle)`, it stays `inside` (bisection), up to just short of the
+// opposite side of the sphere.
 function reach(pointAt, inside) {
-  let lo = 0, hi = 1.6;
+  let lo = 0, hi = 3.1;
   for (let it = 0; it < 22; it++) { const mid = (lo + hi) / 2; if (inside(pointAt(mid))) lo = mid; else hi = mid; }
   return lo;
 }
@@ -20,10 +30,14 @@ function buildPlate(layout, i, gap, density, rnd) {
   const margin = p => layout.marginAt(p, i, gap);
   const pos = [], kind = [], seed = [], bri = [], edge = [], phase = [];
   const push = (p, r, k, b, e, ph) => { pos.push(p.x * r, p.y * r, p.z * r); kind.push(k); seed.push(rnd()); bri.push(b); edge.push(e); phase.push(ph); };
-  const at = (x, y) => new V3().copy(c).addScaledVector(U, x).addScaledVector(W, y).normalize();
+  const at = expAt(c, U, W);
+  // how far out the plate reaches, at its farthest: the cloth is laid over a square just that big
+  let ext = 0;
+  for (let s = 0; s < 96; s++) { const a = s / 96 * Math.PI * 2; ext = Math.max(ext, reach(r => at(Math.cos(a) * r, Math.sin(a) * r), p => margin(p) > 0)); }
+  ext = Math.min(3.1, ext * 1.04 + .02);
 
   // cloth: points laid along diagonal twill lines, with the weave's raised ribs brighter
-  const dw = .026 / Math.sqrt(density), da = .0105 / Math.sqrt(density), ext = layout.ext[i];
+  const dw = .026 / Math.sqrt(density), da = .0105 / Math.sqrt(density);
   let line = 0;
   for (let w = -ext; w <= ext; w += dw, line++) {
     let step = 0;
@@ -76,14 +90,14 @@ function buildPlate(layout, i, gap, density, rnd) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   for (const [k, v] of [['aKind', kind], ['aSeed', seed], ['aB', bri], ['aEdge', edge], ['aPhase', phase]])
     g.setAttribute(k, new THREE.Float32BufferAttribute(v, 1));
-  return { g, c, U, W };
+  return { g, c, U, W, ext };
 }
 
 // One continuous sheet for a plate (the metal's "One sheet" form): rings from the centre out to just inside the hem,
 // following the plate's own outline, so the rim sits on its edge. Uses no random numbers, so the layout stays put.
 function buildSheet(layout, i, gap) {
   const c = layout.centres[i], U = layout.U[i], W = layout.W[i];
-  const at = (x, y) => new V3().copy(c).addScaledVector(U, x).addScaledVector(W, y).normalize();
+  const at = expAt(c, U, W);
   const N = 160, K = 14, pos = [c.x, c.y, c.z], idx = [];
   for (let s = 0; s < N; s++) {
     const ang = s / N * Math.PI * 2, dx = Math.cos(ang), dy = Math.sin(ang);
@@ -338,14 +352,10 @@ export class Shell {
     const inside = i => p => layout.marginAt(p, i, gap) > 0;
     this.gap = gap;
     this.plates = layout.centres.map((_, i) => {
-      const { g, c, U, W } = buildPlate(layout, i, gap, density, rnd);
+      const { g, c, U, W, ext } = buildPlate(layout, i, gap, density, rnd);
+      const at = expAt(c, U, W);
       // how wide the plate is: the angle from its centre to its farthest corner (for the barrier, see barrier.js)
-      let alpha = 0;
-      for (let s = 0; s < 48; s++) {
-        const a = s / 48 * Math.PI * 2, dx = Math.cos(a), dy = Math.sin(a);
-        alpha = Math.max(alpha, Math.atan(reach(r => new V3().copy(c).addScaledVector(U, dx * r).addScaledVector(W, dy * r).normalize(),
-                                                 inside(i))));
-      }
+      const alpha = Math.min(Math.PI, (ext - .02) / 1.04);
       const obj = this.#plateObject(g, this.material);
       const occ = this.#plateObject(g, this.occMaterial);    // the same plate, drawn into the ray mask
       occ.layers.set(1);
@@ -357,8 +367,8 @@ export class Shell {
       // each plate opens like a petal: it swings out about a hinge on one of its edges
       const ang = rnd() * Math.PI * 2;
       const dir = new V3().addScaledVector(U, Math.cos(ang)).addScaledVector(W, Math.sin(ang));
-      const d = reach(r => new V3().copy(c).addScaledVector(dir, r).normalize(), inside(i));
-      const pivot = new V3().copy(c).addScaledVector(dir, d).normalize();
+      const d = reach(r => at(Math.cos(ang) * r, Math.sin(ang) * r), inside(i));
+      const pivot = at(Math.cos(ang) * d, Math.sin(ang) * d);
       // its own lean, for Angle deviation: a random axis across the plate and how much of the slider it takes
       const ta = tiltRnd() * Math.PI * 2;
       const tiltAxis = new V3().addScaledVector(U, Math.cos(ta)).addScaledVector(W, Math.sin(ta));
