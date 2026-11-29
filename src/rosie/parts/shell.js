@@ -99,7 +99,9 @@ const PLATE_VERT = `
     bool metal = uMaterial > .5;
     vec3 tint = uMaterial < 1.5 ? vec3(.78, .8, .84) : uMaterial < 2.5 ? vec3(1., .7, .22) : vec3(.98, .45, .25);
     if (aKind < .5 && metal) {                          // brushed metal: mirrors a dim studio with a bright softbox band
-      vec3 r = reflect(-v, n);                          // in view space, so the reflections slide as the shell turns
+      // each flake sits at its own slight angle, like hammered metal
+      vec3 jit = fract(vec3(aSeed * 91.7, aSeed * 47.3, aSeed * 13.1) * 7.13) - .5;
+      vec3 r = reflect(-v, normalize(n + jit * .22));   // in view space, so the reflections slide as the shell turns
       vec3 env = mix(vec3(.015), vec3(.32), smoothstep(-.5, .9, r.y));                      // dark floor, grey ceiling
       env += vec3(2.) * pow(max(0., 1. - abs(r.y - .38) * 2.8), 4.);                      // softbox band overhead
       env += vec3(1.1) * pow(max(0., 1. - abs(r.x + .42) * 2.2), 4.) * smoothstep(-.5, .2, r.y);   // a side strip light
@@ -107,15 +109,15 @@ const PLATE_VERT = `
       float spec = pow(max(0., dot(r, normalize(vec3(.35, .6, .72)))), 60.) * 3.;
       vec3 F = tint + (1. - tint) * pow(1. - abs(f), 5.);  // Schlick: metals go white at grazing angles
       float brush = mix(.55, 1.15, aB);                 // the twill ribs become brushed streaks
-      col = (env * F * brush + tint * spec * aB) * .8;
-      col += tint * sheen * .25 * aB;
-      col += vec3(1., .35, .08) * .08 * uCore * (1. - smoothstep(0., .3, aEdge));   // warmed by the hem near the edge
+      col = (env * F * brush + tint * spec * aB) * .42;   // solid, so no overlap adds up: keep it under the bloom
+      col += tint * sheen * .08 * aB;
+      col += vec3(1., .35, .08) * .05 * uCore * (1. - smoothstep(0., .3, aEdge));   // warmed by the hem near the edge
       col *= f > 0. ? 1. : .3;
       col *= .85 + .15 * tw;
-      col += vec3(1.) * glint * aB * .5;
-      vHot = .25 * aB + spec + glint;
-      size = 1.35 + .7 * aB;
-      vBloom = .4 * uPlateBloom * dot(col, vec3(.3, .59, .11)) * (1. - .7 * fres) * step(0., f);   // metal glows less
+      col += vec3(1.) * glint * aB * .25;
+      vHot = 0.;
+      size = aSeed < .4 ? 3.6 : 0.;                    // fewer, bigger flakes: two in five, drawn solid (METAL_FRAG)
+      vBloom = .15 * uPlateBloom * dot(col, vec3(.3, .59, .11)) * (1. - .7 * fres) * step(0., f);   // metal glows less
     } else if (aKind < .5) {                            // cloth stipple
       vec3 deep = vec3(.012, .045, .19), mid = vec3(.04, .24, .9), hi = vec3(.42, .86, 1.7);
       col = mix(deep, mid, aB) * .75;
@@ -129,6 +131,8 @@ const PLATE_VERT = `
       size = 1.35 + .7 * aB;
       // the faces glow in the bloom too: the rims already pass its threshold, so mostly where the plate faces us
       vBloom = uPlateBloom * dot(col, vec3(.3, .59, .11)) * (1. - .7 * fres) * step(0., f);
+    } else if (aKind < 1.5 && metal) {                  // the flakes cover the inner face
+      col = vec3(0.); size = 0.;
     } else if (aKind < 1.5) {                           // inner face, lit by the core
       col = vec3(1., .3, .05) * .1 * uCore * (.6 + .4 * tw) + vec3(.01, .03, .1);
       size = 1.3;
@@ -157,6 +161,17 @@ const PLATE_VERT = `
     gl_Position = projectionMatrix * mv;
     gl_PointSize = size * uSize * uPx * (uDist / -mv.z) * mix(1.25, 1., near);
     vCol = col;
+  }`;
+
+// Metal flakes: solid discs, not glowing sprites, so overlapping flakes cover each other instead of adding up into a
+// glow. Each is a little darker at its rim, like a domed scale. Alpha carries the extra bloom, as in sprites.js.
+const METAL_FRAG = `
+  uniform float uLightMul;
+  varying vec3 vCol; varying float vHot, vBloom;
+  void main(){
+    vec2 c = gl_PointCoord * 2. - 1.; float d = dot(c, c);
+    if (d > 1.) discard;
+    gl_FragColor = vec4(vCol * (1. - .4 * d) * uLightMul, vBloom * uLightMul);
   }`;
 
 // Shell opacity: a dark backing just inside each plate writes depth, so whatever is behind the plate (the core,
@@ -194,7 +209,9 @@ export class Shell {
     this.uniforms = commonUniforms();
     this.uniforms.uPlateBloom = { value: 1 };
     this.uniforms.uMaterial = { value: 0 };     // 0 denim, 1 steel, 2 gold, 3 copper
-    this.material = pointsMaterial(this.uniforms, PLATE_VERT, true);
+    this.denimMaterial = this.material = pointsMaterial(this.uniforms, PLATE_VERT, true);
+    this.metalMaterial = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: PLATE_VERT, fragmentShader: METAL_FRAG,
+      defines: { EXTRA_BLOOM: 1 }, blending: THREE.NoBlending, depthTest: true, depthWrite: true, transparent: false });
     this.backing = backingMaterial(this.uniforms);
     this.occMaterial = occMaterial;
     this.group = new THREE.Group();             // the shell's tilt; the orb turns and floats it
@@ -234,6 +251,15 @@ export class Shell {
       return { obj, occ, back, c, alpha, pivot, tiltAxis, tiltK: .35 + .65 * tiltRnd(), hinge: new V3().crossVectors(c, dir).normalize(),
                k: rnd(), k2: rnd(), lag: .9 + rnd() * 1.4, open: open, phase: rnd() * 6.28 };
     });
+  }
+
+  /** 0 denim, 1 steel, 2 gold, 3 copper: denim glows (additive sprites), metal is solid flakes. */
+  setMaterial(id) {
+    this.uniforms.uMaterial.value = id;
+    const m = id > .5 ? this.metalMaterial : this.denimMaterial;
+    if (m === this.material) return;
+    this.material = m;
+    for (const p of this.plates) p.obj.material = m;
   }
 
   #plateObject(g, material) {
