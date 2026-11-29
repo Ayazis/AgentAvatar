@@ -1,6 +1,9 @@
 /* The Tune panel. Its control groups are built by src/ui/panel.js from src/ui/controls.js. */
 /* the build number, top right above the panel */
 .build { position: fixed; top: 6px; right: 14px; z-index: 3; color: #7d7282; font: 11px/1 system-ui, sans-serif; letter-spacing: .03em; pointer-events: none; }
+.build .fps { font-variant-numeric: tabular-nums; }
+.build .fps.meh { color: #d9a441; }   /* under 45 fps */
+.build .fps.slow { color: #e2584a; }  /* under 25 fps */
 .panel { position: fixed; top: 22px; right: 12px; width: 240px; max-height: calc(100vh - 34px); overflow: auto; padding: 12px 14px; border-radius: 10px;
          background: rgba(20, 12, 22, .72); border: 1px solid rgba(255,255,255,.08); backdrop-filter: blur(8px); }
 .panel h1 { font-size: 13px; font-weight: 600; margin: 0 0 10px; letter-spacing: .02em; }

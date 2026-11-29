@@ -16,7 +16,7 @@ const FULLSCREEN_VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = 
 
 const OCC_VERT = `
   attribute float aKind, aPhase;
-  uniform float uSize, uPx, uDist, uPower, uHemPass, uHemAmount;
+  uniform float uSize, uPx, uDist, uPower, uHemPass, uHemAmount, uDensity;
   varying vec3 vCol;
   void main(){
     vec4 mv = modelViewMatrix * vec4(position, 1.);
@@ -24,17 +24,22 @@ const OCC_VERT = `
     vec3 n = normalize(normalMatrix * normalize(position));
     float f = dot(n, normalize(-mv.xyz));
     vCol = vec3(0.);
-    float size = 3.4;                                         // big enough that the stipple closes into a solid plate
+    // the plate as a black silhouette: points just big enough that the stipple closes into a solid plate. They follow
+    // the spacing of the points (Density), so a plate always closes but its edge doesn't creep into the gaps, and not
+    // the Particle size, which only changes how the plate looks
+    float size = max(1.8, 5. * inversesqrt(uDensity)) / max(uSize, .01);
     bool hem = aKind > 1.5 && aKind < 2.5;
     if (uHemPass > .5) {
       // hem pass: only the hems, and only the stretches that Amount lets through (all of it at 1, short bits near 0)
       float g = .5 + .5 * sin(aPhase * 7.3 + sin(aPhase * 2.1) * 2.);
       float on = smoothstep(1. - uHemAmount - .08, 1. - uHemAmount + .08, g);
       vCol = hem ? vec3(1., .38, .07) * 1.1 * uPower * step(0., f) * on : vec3(0.);
-      size = hem ? 2. : 0.;
-    } else if (hem) size = 2.;                                 // core pass: the hems are part of the plate, black
+      size = hem ? 2. : 0.;                                  // the hems glow as wide as they look (Particle size)
+    } else if (hem) size = 2. / max(uSize, .01);              // core pass: the hems are part of the plate, black
     if (-mv.z > uDist) size = 0.;                              // only what is in front of the core blocks its light
     gl_PointSize = size * uSize * uPx * .5 * (uDist / -mv.z);
+    // a point of size 0 is still drawn a pixel wide (GPUs clamp the size to at least 1), so move it off screen
+    if (size <= 0.) gl_Position = vec4(2., 2., 2., 1.);
   }`;
 
 // the light behind the plates: a hot centre and a wide glow, broken into slowly turning beams
@@ -75,11 +80,20 @@ export class Rays {
   /** @param barrier  where the plates are (for the volume model) */
   constructor(barrier) {
     this.volume = new VolumeRays(barrier);
-    this.uniforms = { ...commonUniforms(), uHemPass: { value: 0 }, uHemAmount: { value: 1 }, uRayAmount: { value: 1 } };
+    this.uniforms = { ...commonUniforms(), uHemPass: { value: 0 }, uHemAmount: { value: 1 }, uRayAmount: { value: 1 },
+                     uDensity: { value: 1 }, uOpacity: { value: 1 } };
     // the plates are drawn into the masks with this (black silhouettes, or just the hems)
     this.occMaterial = new THREE.ShaderMaterial({
       uniforms: this.uniforms, depthTest: false, depthWrite: false, vertexShader: OCC_VERT,
-      fragmentShader: `varying vec3 vCol; void main(){ vec2 c = gl_PointCoord * 2. - 1.; if (dot(c, c) > 1.) discard; gl_FragColor = vec4(vCol, step(dot(vCol, vec3(1.)), 0.)); }`,
+      // a see-through shell (Opacity) blocks only that share of the pixels, like a screen door, so that much of the
+      // core's light gets past the plates; the hem pass is not affected
+      fragmentShader: `
+        uniform float uHemPass, uOpacity; varying vec3 vCol;
+        void main(){
+          vec2 c = gl_PointCoord * 2. - 1.; if (dot(c, c) > 1.) discard;
+          if (uHemPass < .5 && fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) > uOpacity) discard;
+          gl_FragColor = vec4(vCol, step(dot(vCol, vec3(1.)), 0.));
+        }`,
     });
     this.light = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.3), new THREE.ShaderMaterial({
       uniforms: this.uniforms, depthTest: false, depthWrite: false,
@@ -93,6 +107,7 @@ export class Rays {
     this.occRT = new THREE.WebGLRenderTarget(1, 1, rtOpts);
     this.hemRT = new THREE.WebGLRenderTarget(1, 1, rtOpts);
     this.raysRT = new THREE.WebGLRenderTarget(1, 1, rtOpts);
+    this.volume.march.uniforms.tOcc.value = this.occRT.texture;   // the haze hides behind the front plates as seen
     this.smear = new THREE.ShaderMaterial({
       uniforms: { tOcc: { value: this.occRT.texture }, tHem: { value: this.hemRT.texture }, uLight: { value: new THREE.Vector2(.5, .7) },
                   uLen: { value: .85 }, uGain: { value: 1 }, uHemLen: { value: .85 }, uHemGain: { value: 1 }, uZoom: { value: 1 } },
@@ -103,6 +118,8 @@ export class Rays {
     this.quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     this._lightPos = new THREE.Vector3();
   }
+
+  hemScale = 1;   // set by the orb: metal plates have no hot hems, so they throw much less light off their edges
 
   /** The masks and the rays are drawn at half the drawing buffer. */
   setSize(w, h) { for (const rt of [this.occRT, this.hemRT, this.raysRT, this.volume]) rt.setSize(Math.ceil(w / 2), Math.ceil(h / 2)); }
@@ -119,9 +136,12 @@ export class Rays {
     u.uHemLen.value = live.hemLength;
     u.uGain.value = this.model ? 0 : gain;      // the volume model draws the core rays itself
     this.volume.update(this.model ? gain : 0, live.rayLength, Math.min(1, Math.max(0, live.shellOpacity)));
-    u.uHemGain.value = live.hemRays * (1 + .18 * breath);
+    // .52: until build 22, size-0 points of the fabric were drawn as black pixels over the hems and ate about half
+    // of the hem rays; the presets were tuned like that, so the hem rays keep the strength they had
+    u.uHemGain.value = live.hemRays * .52 * this.hemScale * (1 + .18 * breath);
     this.uniforms.uHemAmount.value = live.hemAmount;
     this.uniforms.uRayAmount.value = live.rayAmount;
+    this.uniforms.uOpacity.value = Math.min(1, Math.max(0, live.shellOpacity));
     this.uniforms.uCore.value = 1;              // the Intensity slider alone sets how strong the shafts are
   }
 

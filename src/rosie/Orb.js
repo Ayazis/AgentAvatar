@@ -11,7 +11,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ORB_Y, FOV, DIST, tempoOf } from './config.js';
-import { Shell } from './parts/shell.js';
+import { Shell, PLATE_GLOW, METAL_UNIFORMS } from './parts/shell.js';
 import { Core } from './parts/core.js';
 import { Halo, Sparks } from './parts/dust.js';
 import { Swirls } from './parts/swirls.js';
@@ -20,6 +20,7 @@ import { Rays } from './rays.js';
 import { LightBuffer } from './lightBuffer.js';
 import { createScarfPass } from './scarf.js';
 import { Breath, Boosts } from './motion.js';
+import { Resolution } from './resolution.js';
 
 const _q = new THREE.Quaternion(), _twist = new THREE.Quaternion();
 const _up = new THREE.Vector3(0, 1, 0), _right = new THREE.Vector3(1, 0, 0);   // the screen's axes: the camera looks straight down -z
@@ -41,7 +42,8 @@ export class Orb {
     this.settings = settings;
 
     const renderer = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.resolution = new Resolution();        // Auto: drawn at fewer pixels when the frames come too slowly
+    renderer.setPixelRatio(this.resolution.ratio);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
     this.scene = new THREE.Scene();
@@ -77,16 +79,17 @@ export class Orb {
     this.composer.addPass(new RenderPass(this.scene, this.camera, null, new THREE.Color(0), 0));   // alpha starts at 0
     this.bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .45, .3, .25);
     // What blooms: everything brighter than the threshold, plus the extra bloom the sprites write in alpha (the plate
-    // faces, which are too dim to pass the threshold, while their rims do), in the plates' blue.
+    // faces, which are too dim to pass the threshold, while their rims do), in the plates' colour (see PLATE_GLOW).
     const hp = this.bloom.materialHighPassFilter;
+    hp.uniforms.uPlateGlow = { value: new THREE.Vector3(...PLATE_GLOW[0]) };
     hp.fragmentShader = `
-      uniform sampler2D tDiffuse; uniform float luminosityThreshold, smoothWidth; varying vec2 vUv;
+      uniform sampler2D tDiffuse; uniform float luminosityThreshold, smoothWidth; uniform vec3 uPlateGlow; varying vec2 vUv;
       void main(){
         vec4 t = texture2D(tDiffuse, vUv);
         // one NaN or infinite pixel would spread through the blur into a black square: drop it
         if (any(isnan(t)) || any(isinf(t))) t = vec4(0.);
         float l = dot(t.rgb, vec3(.299, .587, .114));
-        gl_FragColor = vec4(t.rgb * smoothstep(luminosityThreshold, luminosityThreshold + smoothWidth, l) + vec3(.3, .62, 1.3) * max(t.a, 0.), 1.);
+        gl_FragColor = vec4(t.rgb * smoothstep(luminosityThreshold, luminosityThreshold + smoothWidth, l) + uPlateGlow * max(t.a, 0.), 1.);
       }`;
     hp.needsUpdate = true;
     this.composer.addPass(this.bloom);
@@ -131,14 +134,37 @@ export class Orb {
     this.camera.zoom = this.zoom;              // the view offset keeps the orb where it is
     this.camera.updateProjectionMatrix();
     this.scarf.uniforms.uZoom.value = this.rays.smear.uniforms.uZoom.value = this.zoom;
-    this.scarf.setDetail(db.y * this.zoom, this.renderer.capabilities.maxTextureSize);   // a sharper scarf on big screens
+    this.scarf.setDetail(db.y * this.zoom, this.renderer.capabilities.maxTextureSize, this.renderer);   // a sharper scarf on big screens
     this.px = this.renderer.getPixelRatio() * h / 820 * this.zoom;   // particles grow with the zoom, so it stays as dense
     for (const u of this.allUniforms) u.uPx.value = this.px;
   }
 
-  start() {
+  /**
+   * Get everything onto the GPU first, then run. Doing it in the first frames (shaders compiled and images uploaded
+   * one by one as they came up) made the first seconds stutter: 4, 16, 36 fps before it settled. So: wait for the
+   * scarf images, compile the shaders (in parallel where the browser can: KHR_parallel_shader_compile), then draw two
+   * whole frames, standing still, which compiles every pass and uploads every texture before anything moves.
+   */
+  async start() {
+    const { tune } = this.settings;
+    this.shell.setMaterial(+tune.shellMaterial, +tune.metalSheet);   // the material in use is the one to compile
+    await this.scarf.ready;
+    try { await this.renderer.compileAsync(this.scene, this.camera); } catch (e) { console.warn('shader warm-up', e); }
+    this.frame(0); this.frame(0);
     const clock = new THREE.Clock();
-    this.renderer.setAnimationLoop(() => this.frame(Math.min(clock.getDelta(), .05)));
+    this.renderer.setAnimationLoop(() => {
+      const dt = clock.getDelta();
+      this.#setRatio(+this.settings.tune.resolution || this.resolution.update(dt));
+      this.frame(Math.min(dt, .05));
+    });
+  }
+
+  /** Draw at this many pixels per CSS pixel (the Resolution setting, or Auto: see resolution.js). */
+  #setRatio(r) {
+    if (Math.abs(r - this.renderer.getPixelRatio()) < .01) return;
+    this.renderer.setPixelRatio(r);
+    this.composer.setPixelRatio(r);
+    this.resize();
   }
   stop() { this.renderer.setAnimationLoop(null); }
 
@@ -189,6 +215,8 @@ export class Orb {
     this.core.heart.quaternion.copy(this.camera.quaternion);
     this.barrier.solid = !!+tune.solidPlates;
     this.rays.model = +tune.rayModel;
+    this.rays.hemScale = +tune.shellMaterial > .5 ? .15 : 1;
+    this.rays.uniforms.uDensity.value = tune.density;
     this.barrier.update(this.shell, this.spin);                                // where the plates are, as walls
 
     for (const u of this.allUniforms) {
@@ -212,6 +240,9 @@ export class Orb {
     su.uCode.value = tune.scarfMode;
     su.uRelief.value = tune.scarfRelief;
     this.shell.uniforms.uPlateBloom.value = live.plateBloom * 3;
+    this.shell.setMaterial(+tune.shellMaterial, +tune.metalSheet);
+    for (const k in METAL_UNIFORMS) this.shell.uniforms[METAL_UNIFORMS[k][0]].value = tune[k];
+    this.bloom.materialHighPassFilter.uniforms.uPlateGlow.value.set(...(PLATE_GLOW[+tune.shellMaterial] || PLATE_GLOW[0]));
     this.bloom.strength = .45 * Math.pow(live.bloom, 1.6) * (1 + .1 * breath);  // gentle near 1, lower ceiling
     su.uBloomK.value = this.bloom.strength;
 

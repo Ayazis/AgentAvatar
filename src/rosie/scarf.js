@@ -84,9 +84,24 @@ const SCARF_FRAG = `
                         + texture2D(tVol, vUv).rgb * uRays, 1.);   // the volume rays know which plates hide them
   }`;
 
-const loader = new THREE.TextureLoader();
-const scarfTexture = (name, srgb = true, onLoad) => {
-  const t = loader.load(new URL(`../../assets/base/scarf-${name}.webp`, import.meta.url).href, onLoad);
+// The images are decoded off the main thread (createImageBitmap), so a big one doesn't freeze the page while it
+// decodes; browsers without it decode them the usual way.
+const bitmaps = typeof createImageBitmap === 'function';
+const loader = bitmaps
+  ? new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
+  : new THREE.TextureLoader();
+const baseTexture = (name, srgb = true, onLoad) => {
+  const url = new URL(`../../assets/base/scarf-${name}.webp`, import.meta.url).href;
+  let t;
+  if (bitmaps) {
+    t = new THREE.Texture();
+    t.flipY = false;                            // flipped while decoding instead
+    loader.load(url, bmp => { t.image = bmp; t.needsUpdate = true; onLoad?.(t); }, undefined, () => {
+      new THREE.TextureLoader().load(url, img => {          // this browser can't decode it that way: the usual way then
+        t.image = img.image; t.flipY = true; t.needsUpdate = true; onLoad?.(t);
+      });
+    });
+  } else t = loader.load(url, onLoad);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   return t;
 };
@@ -97,27 +112,41 @@ const scarfTexture = (name, srgb = true, onLoad) => {
 // never bigger than the GPU takes.
 const DETAIL = [{ suffix: '', h: 1024, w: 1536 }, { suffix: '@2x', h: 2048, w: 3072 }, { suffix: '@4x', h: 4096, w: 6144 }];
 
+// The bigger sizes wait until the page has settled after loading, and then go to the GPU one per frame, so the
+// first seconds stay smooth.
+const SETTLE_MS = 3500;
+
 function bindDetail(pass) {
   const u = pass.material.uniforms;
-  let level = 0;
+  let level = 0, later = null;
   /**
    * @param pixelsTall  how tall the whole stage is drawn, in device pixels (canvas height x zoom)
    * @param maxTexture  the GPU's largest texture side
+   * @param renderer    to upload the new images one at a time before they are used
    */
-  pass.setDetail = (pixelsTall, maxTexture) => {
+  pass.setDetail = (pixelsTall, maxTexture, renderer) => {
+    const wait = SETTLE_MS - performance.now();
+    if (wait > 0) { clearTimeout(later); later = setTimeout(() => pass.setDetail(pixelsTall, maxTexture, renderer), wait); return; }
     let want = 0;
     while (want + 1 < DETAIL.length && DETAIL[want].h < pixelsTall * .85 && DETAIL[want + 1].w <= maxTexture) want++;
     if (want <= level) return;
     level = want;
     const { suffix } = DETAIL[want];
     let left = 3;
-    const unlit = scarfTexture('unlit' + suffix, true, () => --left || swap());
-    const normal = scarfTexture('normal' + suffix, false, () => --left || swap());
-    const shadow = scarfTexture('shadow' + suffix, false, () => --left || swap());
+    const unlit = baseTexture('unlit' + suffix, true, () => --left || swap());
+    const normal = baseTexture('normal' + suffix, false, () => --left || swap());
+    const shadow = baseTexture('shadow' + suffix, false, () => --left || swap());
     const swap = () => {
       if (level !== want) { unlit.dispose(); normal.dispose(); shadow.dispose(); return; }   // a bigger one was asked for meanwhile
-      for (const [k, t] of [['tUnlit', unlit], ['tNormal', normal], ['tShadow', shadow]]) { const old = u[k].value; u[k].value = t; if (old !== t) old.dispose(); }
-      pass.detail = DETAIL[want].h;
+      // one upload per frame, then all three in use at once (so the art, normals and shadows always match)
+      const queue = [unlit, normal, shadow];
+      const next = () => {
+        if (level !== want) { unlit.dispose(); normal.dispose(); shadow.dispose(); return; }
+        if (queue.length) { renderer?.initTexture(queue.shift()); requestAnimationFrame(next); return; }
+        for (const [k, t] of [['tUnlit', unlit], ['tNormal', normal], ['tShadow', shadow]]) { const old = u[k].value; u[k].value = t; if (old !== t) old.dispose(); }
+        pass.detail = DETAIL[want].h;
+      };
+      requestAnimationFrame(next);
     };
   };
   pass.detail = DETAIL[0].h;
@@ -129,6 +158,11 @@ function bindDetail(pass) {
  * @param glowTex    the bloom's blurred glow, before its strength is applied
  */
 export function createScarfPass(rays, lightTex, glowTex) {
+  // ready: resolves when the six base images are in (or after a few seconds whatever happens), so the orb can wait
+  // for them instead of uploading them to the GPU one by one while it is already moving
+  let left = 6, done;
+  const ready = new Promise(r => { done = r; setTimeout(r, 4000); });
+  const scarfTexture = (name, srgb) => baseTexture(name, srgb, () => --left || done());
   const pass = new ShaderPass({
     uniforms: {
       tDiffuse: { value: null },
@@ -148,5 +182,6 @@ export function createScarfPass(rays, lightTex, glowTex) {
   u.tRays.value = rays.raysRT.texture; u.tVol.value = rays.volume.texture; u.tOcc.value = rays.occRT.texture;
   u.uLightUV.value = rays.lightUV;              // shared: follows the core every frame
   bindDetail(pass);
+  pass.ready = ready;
   return pass;
 }
