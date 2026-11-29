@@ -39,6 +39,12 @@ export const controls = tempoOf => [
     { slider: 'density', label: 'Density', min: .3, max: 8, step: .05, fmt: times },
     { note: 'More density lays more particles in each plate. Above 2 it is for big screens and zooming in; rebuilding takes a moment.' },
   ] },
+  { group: 'Mechanism', items: [
+    { slider: 'mech', label: 'Presence', min: 0, max: 1, step: .01, fmt: v => v < .01 ? 'hidden' : v > .99 ? 'solid' : `${Math.round(v * 100)} % solid` },
+    { slider: 'mechSpeed', label: 'Speed', min: 0, max: 3, step: .01, fmt: paced },
+    { slider: 'seedGlow', label: 'Seeds &amp; lenses', min: 0, max: 3, step: .01, fmt: v => v < .01 ? 'dark' : times(v) },
+    { note: 'Gears, axles and armillary bands inside the shell, and seed strands: catheters threaded with seeds, and a hot source stepping from seed to seed. Below solid, the particles show through the metal.' },
+  ] },
   { group: 'Core &amp; rays', items: [
     { slider: 'core', label: 'Core glow', min: 0, max: 2.5, step: .01 },
     { lockRays: 'Core rays follow core glow' },

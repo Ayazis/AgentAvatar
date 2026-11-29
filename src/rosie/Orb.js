@@ -1,5 +1,5 @@
-// Rosie's particle orb: a shell of stippled denim plates with glowing stitched hems around a burning particle core,
-// floating over the scarf. Everything except the scarf is particles.
+// Rosie's particle orb: a shell of stippled denim plates with glowing stitched hems around a burning particle core and
+// a semi-solid mechanism (gears, axles, bands, seed strands), floating over the scarf.
 //
 // Each frame: the live values glide towards the preset, breathing and boosts move them, the parts update, then
 //   1. the ray masks and the shafts (rays.js), or the shafts marched in 3D (volume.js)
@@ -10,12 +10,13 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { ORB_Y, FOV, DIST, tempoOf } from './config.js';
+import { ORB_Y, FOV, DIST, tempoOf, aliveOf } from './config.js';
 import { Shell, PLATE_GLOW, METAL_UNIFORMS } from './parts/shell.js';
 import { Core } from './parts/core.js';
 import { Halo, Sparks } from './parts/dust.js';
 import { Swirls } from './parts/swirls.js';
 import { Ribbons } from './parts/ribbons.js';
+import { Mechanism } from './parts/mechanism.js';
 import { Rays } from './rays.js';
 import { LightBuffer } from './lightBuffer.js';
 import { createScarfPass } from './scarf.js';
@@ -23,6 +24,7 @@ import { Breath, Boosts } from './motion.js';
 import { Resolution } from './resolution.js';
 
 const _q = new THREE.Quaternion(), _twist = new THREE.Quaternion();
+const _coreView = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0), _right = new THREE.Vector3(1, 0, 0);   // the screen's axes: the camera looks straight down -z
 import { Barrier } from './barrier.js';
 
@@ -61,16 +63,18 @@ export class Orb {
     this.sparks = new Sparks(this.barrier);
     this.swirls = new Swirls(this.barrier, this.spin);
     this.ribbons = new Ribbons(this.barrier);
+    this.mech = new Mechanism();               // gears, axles, bands and seed strands inside the shell
     this.lightLayers = [
       { uniforms: this.shell.uniforms, weight: .3 }, { uniforms: this.core.uniforms, weight: .15 },   // the core's glow lights the scarf on its own
       { uniforms: this.halo.uniforms, weight: 1.8 }, { uniforms: this.sparks.uniforms, weight: 3 },
       { uniforms: this.swirls.uniforms, weight: 3.5 }, { uniforms: this.ribbons.uniforms, weight: 2.5 },
+      { uniforms: this.mech.uniforms, weight: .35 },
     ];
     this.allUniforms = [...this.lightLayers.map(l => l.uniforms), this.rays.uniforms];
 
     // the scene graph: orb (floats, breathes) > spin (turns, drags) > shell (tilt) > plates
     this.orb = new THREE.Group();
-    this.spin.add(this.shell.group, this.swirls.object);
+    this.spin.add(this.shell.group, this.swirls.object, this.mech.object);
     this.orb.add(this.spin, ...this.core.objects, this.halo.group, this.sparks.object, this.ribbons.object, this.rays.light);
     this.scene.add(this.orb);
 
@@ -249,6 +253,9 @@ export class Orb {
     this.sparks.update(f);
     this.swirls.update(f);
     this.ribbons.update(f);
+    this.orb.updateMatrixWorld();
+    _coreView.setFromMatrixPosition(this.orb.matrixWorld).applyMatrix4(this.camera.matrixWorldInverse);   // the core, which lights the mechanism
+    this.mech.update(f, _coreView, aliveOf(live.power));
     this.rays.update(f);
 
     this.rays.render(this.renderer, this.scene, this.camera, this.orb);
