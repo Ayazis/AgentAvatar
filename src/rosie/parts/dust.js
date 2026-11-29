@@ -102,8 +102,10 @@ export class Sparks {
   }
 
   /** Move every spark one step. Takes the frame (see Orb.frame). */
-  update({ dt, live }) {
+  update({ dt, live, flow }) {
     const B = this.barrier, P = this.pos, slide = dt * (.5 + .6 * live.energy);
+    const fk = dt * live.flowSparks;   // how much the sparks ride the flow (see parts/flow.js)
+    if (!this.held) this.held = new Uint8Array(this.count);
     for (let i = 0; i < this.count; i++) {
       const sp = this.sparks[i];
       const dl = dt * (.12 + .25 * sp.spd) * (.6 + live.energy);
@@ -111,8 +113,12 @@ export class Sparks {
       if (this.life[i] >= 1) { this.life[i] %= 1; this.#start(i, sp); continue; }
       const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2], r = Math.hypot(x, y, z) || 1;
       const out = dl * (1.1 + .7 * sp.spd) / r, turn = dl * (1.2 + sp.spd), a = sp.ax;   // outward, and round the axis
-      B.constrain(x, y, z, x + x * out + turn * (a.y * z - a.z * y), y + y * out + turn * (a.z * x - a.x * z), z + z * out + turn * (a.x * y - a.y * x),
-                  slide, sp.b.x, sp.b.y, sp.b.z);
+      let fx = 0, fy = 0, fz = 0;
+      if (fk > 0 && flow) { flow.vel(x, y, z); fx = flow.vx * fk; fy = flow.vy * fk; fz = flow.vz * fk; }
+      const held = B.constrain(x, y, z, x + x * out + turn * (a.y * z - a.z * y) + fx, y + y * out + turn * (a.z * x - a.x * z) + fy,
+                               z + z * out + turn * (a.x * y - a.y * x) + fz, slide, sp.b.x, sp.b.y, sp.b.z);
+      if (held && !this.held[i] && this.hits) this.hits.add(B.x, B.y, B.z, .5 + sp.spd * .5, live);   // a flash where it strikes
+      this.held[i] = held ? 1 : 0;
       P[i * 3] = B.x; P[i * 3 + 1] = B.y; P[i * 3 + 2] = B.z;
     }
     this.geometry.attributes.position.needsUpdate = true;

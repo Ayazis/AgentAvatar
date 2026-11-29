@@ -16,6 +16,7 @@ import { Core } from './parts/core.js';
 import { Halo, Sparks } from './parts/dust.js';
 import { Swirls } from './parts/swirls.js';
 import { Ribbons } from './parts/ribbons.js';
+import { FlowField, FlowDust, Hits, Arcs } from './parts/flow.js';
 import { Rays } from './rays.js';
 import { LightBuffer } from './lightBuffer.js';
 import { createScarfPass } from './scarf.js';
@@ -62,17 +63,24 @@ export class Orb {
     this.sparks = new Sparks(this.barrier);
     this.swirls = new Swirls(this.barrier, this.spin);
     this.ribbons = new Ribbons(this.barrier);
+    this.flow = new FlowField();
+    this.hits = new Hits();
+    this.sparks.hits = this.hits;
+    this.flowDust = new FlowDust(this.barrier, this.hits);
+    this.arcs = new Arcs(this.hits);
     this.lightLayers = [
       { uniforms: this.shell.uniforms, weight: .3 }, { uniforms: this.core.uniforms, weight: .15 },   // the core's glow lights the scarf on its own
       { uniforms: this.halo.uniforms, weight: 1.8 }, { uniforms: this.sparks.uniforms, weight: 3 },
       { uniforms: this.swirls.uniforms, weight: 3.5 }, { uniforms: this.ribbons.uniforms, weight: 2.5 },
+      { uniforms: this.flowDust.uniforms, weight: 2.5 }, { uniforms: this.hits.uniforms, weight: 3 }, { uniforms: this.arcs.uniforms, weight: 3 },
     ];
     this.allUniforms = [...this.lightLayers.map(l => l.uniforms), this.rays.uniforms];
 
     // the scene graph: orb (floats, breathes) > spin (turns, drags) > shell (tilt) > plates
     this.orb = new THREE.Group();
     this.spin.add(this.shell.group, this.swirls.object);
-    this.orb.add(this.spin, ...this.core.objects, this.halo.group, this.sparks.object, this.ribbons.object, this.rays.light);
+    this.orb.add(this.spin, ...this.core.objects, this.halo.group, this.sparks.object, this.ribbons.object, this.rays.light,
+             this.flowDust.object, this.hits.object, ...this.arcs.objects);
     this.scene.add(this.orb);
 
     // the orb is drawn alone on black and bloomed, then added over the scarf, so the scarf itself never blooms
@@ -188,7 +196,8 @@ export class Orb {
     const { pulse, openBoost } = this.boosts;
     const tempo = this.tempo = tempoOf(live.energy);
     /** Everything a part needs to move this frame. */
-    const f = { dt, t, live, target, tempo, breath, pulse, openBoost, ease };
+    const f = { dt, t, live, target, tempo, breath, pulse, openBoost, ease, flow: this.flow };
+    this.flow.update(f, tune);
 
     // the shell, and how it turns and floats
     const opacity = this.shell.update(f, tune.density);
@@ -269,12 +278,20 @@ export class Orb {
     const plateS = live.plateBloom > 0 ? .45 : 0;
     const S = Math.max(this.#glowS, plateS, 1e-4);
     hp.uniforms.uGlowK.value = this.#glowS / S; hp.uniforms.uPlateK.value = plateS / S;
-    this.bloom.strength = S;
+    // electric interference: while the arcs burn, the glow and the core's light stutter
+    const zap = Math.min(2, this.arcs.zap) * live.flicker;
+    const stutter = zap > 0 ? 1 + zap * (Math.random() - .3) * .5 : 1;
+    this.bloom.strength = S * stutter;
+    su.uLit.value *= 1 + (stutter - 1) * .6;
+    su.uCoreLight.value *= stutter;
     su.uBloomK.value = this.bloom.strength;
 
     this.sparks.update(f);
     this.swirls.update(f);
     this.ribbons.update(f);
+    this.flowDust.update(f);
+    this.hits.update(f, tune);
+    this.arcs.update(f, tune);
     this.rays.update(f);
 
     this.rays.render(this.renderer, this.scene, this.camera, this.orb);
