@@ -288,23 +288,21 @@ const METAL_FRAG = `
     gl_FragColor = vec4(vCol * (1. - .4 * d) * uLightMul, vBloom * uLightMul);
   }`;
 
-// Shell opacity: a backing just inside each plate. Solid (opacity 1) it is a layer of points that writes only depth
+// Shell opacity: a backing just inside each plate. Solid (opacity 1) it is the plate's sheet, writing only depth,
 // and hides whatever is behind the plate (the core, the inner wisps, the far side of the shell, ribbons passing
 // behind); it is drawn before everything else. Its colour comes from the film (below), drawn just in front of it,
 // so 100 % looks like 99 % with nothing showing through, instead of jumping to black.
 const backingMaterial = plateUniforms => new THREE.ShaderMaterial({
   uniforms: { ...plateUniforms, uOpacity: { value: 0 }, uBackSize: { value: 8 } },
-  depthTest: true, depthWrite: true, transparent: false, colorWrite: false,
+  depthTest: true, depthWrite: true, transparent: false, colorWrite: false, side: THREE.DoubleSide,
   vertexShader: `
-    uniform float uPx, uDist, uOpacity, uBackSize;
+    uniform float uOpacity;
     void main(){
-      vec4 mv = modelViewMatrix * vec4(normalize(position) * .945, 1.);   // just behind the film
-      gl_Position = projectionMatrix * mv;
-      // every point of the plate, drawn big enough to overlap its neighbours, so a solid plate has no pinholes
-      gl_PointSize = uBackSize * uPx * (uDist / -mv.z);
-      if (uOpacity < .999) gl_Position = vec4(2., 2., 2., 1.);   // part see-through: the film below instead
+      // just behind the film, with the plate's exact edges (points here stuck out past the edges as dark scallops)
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position * .945, 1.);
+      if (uOpacity < .999) gl_Position = vec4(2., 2., 2., 1.);   // part see-through: nothing hidden
     }`,
-  fragmentShader: `void main(){ vec2 c = gl_PointCoord * 2. - 1.; if (dot(c, c) > 1.) discard; gl_FragColor = vec4(0.); }`,
+  fragmentShader: `void main(){ gl_FragColor = vec4(0.); }`,
 });
 
 // Part see-through, each plate is a translucent film instead (the plate's sheet, just inside it): drawn after the
@@ -381,9 +379,9 @@ export class Shell {
       const obj = this.#plateObject(g, this.material);
       const occ = this.#plateObject(g, this.occMaterial);    // the same plate, drawn into the ray mask
       occ.layers.set(1);
-      const back = this.#plateObject(g, this.backing);       // the same plate as a solid backing
-      back.renderOrder = -10;
       const sheet = new THREE.Mesh(buildSheet(layout, i, gap), this.sheetMaterial);   // the plate as one metal sheet
+      const back = new THREE.Mesh(sheet.geometry, this.backing);   // the plate's exact outline, as a solid backing
+      back.matrixAutoUpdate = false; back.frustumCulled = false; back.renderOrder = -10;
       sheet.matrixAutoUpdate = false; sheet.frustumCulled = false; sheet.visible = this.uniforms.uSheet.value > .5;
       const film = new THREE.Mesh(sheet.geometry, this.film);   // part see-through: the plate as a tinted film
       film.matrixAutoUpdate = false; film.frustumCulled = false; film.renderOrder = 5;   // after the orb's inside
