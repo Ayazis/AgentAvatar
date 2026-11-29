@@ -19,7 +19,7 @@ const SWIRL_VERT = `
   attribute float aT, aStrand, aSeed, aStream; attribute vec3 aN; attribute vec4 aParams;
   uniform float uTime, uPower, uEnergy, uSize, uPx, uDist, uSwirl;
   uniform sampler2D tHist;
-  uniform float uHeadK[${MAX_SWIRLS}], uHeadFrac[${MAX_SWIRLS}], uHeadU[${MAX_SWIRLS}], uOut[${MAX_SWIRLS}];
+  uniform float uHeadK[${MAX_SWIRLS}], uHeadFrac[${MAX_SWIRLS}], uHeadU[${MAX_SWIRLS}], uOut[${MAX_SWIRLS}], uVis[${MAX_SWIRLS}], uHold[${MAX_SWIRLS}];
   varying vec3 vCol; varying float vHot;
   ${BARRIER_GLSL}
   vec3 slot(int s, float k){ return texelFetch(tHist, ivec2(int(mod(k, ${HIST}.)), s), 0).xyz; }
@@ -49,11 +49,11 @@ const SWIRL_VERT = `
     p = keepSide(p, c);
     float b = pow(1. - T, 1.3) * smoothstep(0., .03, T + .01);
     b *= 1. - smoothstep(uOut[s] - .25, uOut[s], d);                        // a wisp coming in: no tail yet behind where it left the core
-    float on = smoothstep(aStream + .01, aStream + .11, uSwirl);        // wisps come in one by one as uSwirl grows
+    float on = uVis[s];                                                  // shown, coming in or being drawn back (see update)
     float tw = .75 + .25 * sin(uTime * (2. + aSeed * 6.) + aSeed * 40.);
     vec3 warm = mix(vec3(2.2, 1.3, .55), vec3(1.4, .32, .04), smoothstep(0., .5, T));
     vec3 cool = mix(vec3(.9, 1.6, 2.2), vec3(.12, .5, 1.5), smoothstep(0., .5, T));
-    vec3 col = (aParams.z > .5 ? warm : cool) * b * tw * on * uPower * .6;
+    vec3 col = (aParams.z > .5 ? warm : cool) * b * tw * on * max(uPower, uHold[s]) * .6;   // one being drawn back keeps its light till it is in
     vec4 mv = modelViewMatrix * vec4(p, 1.);
     float near = clamp(.5 - (-mv.z - uDist) * .5, 0., 1.);
     col *= mix(.45, 1., near);
@@ -97,7 +97,8 @@ export class Swirls {
     this.texture = new THREE.DataTexture(this.hist, HIST, STREAMS, THREE.RGBAFormat, THREE.FloatType);
     this.uniforms = { ...commonUniforms(), ...barrier.uniformsFor(frame), uSwirl: { value: 1 }, tHist: { value: this.texture },
                       uHeadK: { value: new Array(STREAMS).fill(0) }, uHeadFrac: { value: new Array(STREAMS).fill(0) },
-                      uHeadU: { value: new Array(STREAMS).fill(0) }, uOut: { value: new Array(STREAMS).fill(99) } };
+                      uHeadU: { value: new Array(STREAMS).fill(0) }, uOut: { value: new Array(STREAMS).fill(99) },
+                      uVis: { value: new Array(STREAMS).fill(1) }, uHold: { value: new Array(STREAMS).fill(0) } };
     this.object = points(shaderPointsGeometry(a.aT.length, a), pointsMaterial(this.uniforms, SWIRL_VERT));
     this.clock = 0;
     this.#toFrame = new THREE.Matrix4();
@@ -118,29 +119,42 @@ export class Swirls {
    * Move the wisps along (Swirl speed, relative to the tempo) and show as many as the Swirls count.
    * Call after the barrier has moved this frame.
    */
-  update({ dt, live, tempo, flow }) {
+  update({ dt, live, target, tempo, flow }) {
     this.clock += dt * .44 * tempo * live.swirlSpeed;
-    this.uniforms.uSwirl.value = live.swirls / MAX_SWIRLS;
     const B = this.barrier, M = this.#toFrame.copy(this.frame.matrix).invert();   // orb -> the turning frame
     const catchUp = 1 - Math.exp(-dt * 3), slide = dt * .45 * Math.max(.3, tempo);
     const raw = new V3(), head = new V3(), v = new V3();
     this.streams.forEach((st, s) => {
-      const u = this.clock * st.speed + st.phase, k = Math.floor(u / DU);
+      // Coming in, a wisp starts at the core: its head travels out to its path and the trail is drawn out behind it.
+      // Going, it is drawn back in: the head dives into the core and the trail follows it down, a little faster
+      // than it was going (st.extra), so it is gone in a few seconds whatever the tempo.
+      const want = (target ?? live).swirls > s + .07;
+      if (st.vis === undefined) st.vis = want;   // the first frame: as it is, no coming in
+      if (want && (!st.vis || st.going)) {
+        if (!st.vis) { st.grow = 0; st.k = null; st.fromCore = true; st.bornU = null; }
+        st.vis = true; st.going = false;
+      } else if (!want && st.vis && !st.going) { st.going = true; st.shrink = 0; st.goneU = null; st.hold = this.uniforms.uPower.value; }
+      if (st.going) st.extra = (st.extra || 0) + dt * 1.6;
+      const u = this.clock * st.speed + st.phase + (st.extra || 0), k = Math.floor(u / DU);
+      if (st.fromCore && st.bornU === null) st.bornU = u;
       this.#path(st, u, raw);
-      // a wisp that comes in starts at the core: its head travels out to its path, the trail drawn out behind it
-      const on = live.swirls > s + .07;
-      if (on && st.on === false) { st.bornU = u; st.grow = 0; st.k = null; st.fromCore = true; }
-      st.on = on;
-      if (st.fromCore) {
-        st.grow = Math.min(1, st.grow + dt / GROW);
-        const g = st.grow * st.grow * (3 - 2 * st.grow);
-        raw.multiplyScalar(g);
-        if (st.grow >= 1 && u - st.bornU > 5) st.fromCore = false;
-      }
       if (flow && live.flowPull > 0) {   // the flow bends the wisp's path (see parts/flow.js)
         flow.vel(raw.x, raw.y, raw.z);
         raw.x += flow.vx * live.flowPull * .4; raw.y += flow.vy * live.flowPull * .4; raw.z += flow.vz * live.flowPull * .4;
       }
+      if (st.fromCore) {
+        st.grow = Math.min(1, st.grow + dt / GROW);
+        raw.multiplyScalar(st.grow * st.grow * (3 - 2 * st.grow));
+        if (st.grow >= 1 && u - st.bornU > 5) st.fromCore = false;
+      }
+      if (st.going) {
+        st.shrink = Math.min(1, st.shrink + dt / GROW);
+        raw.multiplyScalar(1 - st.shrink * st.shrink * (3 - 2 * st.shrink));
+        if (st.shrink >= 1 && st.goneU === null) st.goneU = u;
+        if (st.goneU !== null && u - st.goneU > 5) { st.vis = false; st.going = false; st.fromCore = false; }   // all of it in
+      }
+      this.uniforms.uVis.value[s] = st.vis ? 1 : 0;
+      this.uniforms.uHold.value[s] = st.going ? st.hold : 0;
       if (st.k === null) st.fromCore ? this.#fromCore(st, s, k) : this.#fill(st, s, k, M);
       B.follow(st, raw.x, raw.y, raw.z, catchUp, slide);
       head.set(B.x, B.y, B.z).applyMatrix4(M);
