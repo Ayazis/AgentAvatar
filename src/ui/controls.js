@@ -72,7 +72,7 @@ export const controls = tempoOf => [
     { slider: 'swirlSpeed', label: 'Swirl speed', min: 0, max: 3, step: .01, fmt: paced, when: p => Math.round(p.swirls) > 0 },
     { slider: 'bloom', label: 'Bloom', min: 0, max: 1.6, step: .005 },
     { slider: 'plateBloom', label: 'Plate bloom', min: 0, max: 3, step: .01, fmt: v => v < .01 ? 'rims only' : times(v) },
-    { note: 'How much the plates facing you glow in the bloom. Their rims glow anyway.' },
+    { note: 'How much the plates facing you glow, also with Bloom at 0. Their rims glow with the Bloom slider.' },
   ] },
   { group: 'Ribbons &amp; swirl dust', icon: 'ribbons', items: [
     { note: 'No ribbons or swirl dust while Brightness (in Mood) is at Off’s level, 0.16 or lower: raise it to tune them.', when: p => !awake(p) },
