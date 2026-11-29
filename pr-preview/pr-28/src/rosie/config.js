@@ -30,7 +30,7 @@ export const DEFAULTS = {
 // These belong to the build, not to a state: the same in every state.
 export const FLARE_TARGETS = ['bloom', 'core', 'rays', 'hemRays', 'open', 'swirls', 'ribBright', 'dustBright', 'energy'];
 export const TUNE_DEFAULTS = {
-  scarfMode: 1, scarfRelief: 1, rayModel: 1, count: 6, shape: 0, shapeSize: 1, gap: .03, density: 1, solidPlates: 1, shellMaterial: 0, flakeSize: 3.6, flakeAmount: .4,
+  showScarf: 1, scarfMode: 1, scarfRelief: 1, rayModel: 1, count: 6, shape: 0, shapeSize: 1, gap: .03, density: 1, solidPlates: 1, shellMaterial: 0, flakeSize: 3.6, flakeAmount: .4,
   resolution: 0, metalSheet: 0, metalShine: 1, metalPolish: 1, metalHammer: .22, metalBrush: .45, metalSparkle: 1, metalGlow: 1,
   flareOn: { bloom: true, core: true, rays: true, hemRays: true, open: false, swirls: true, ribBright: true, dustBright: true, energy: false },
 };

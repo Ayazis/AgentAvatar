@@ -242,6 +242,7 @@ export class Orb {
     su.uBloomLight.value = live.scarfBloom;
     su.uDotLight.value = live.scarfDots;
     su.uCode.value = tune.scarfMode;
+    su.uShowScarf.value = +tune.showScarf;
     su.uRelief.value = tune.scarfRelief;
     this.shell.uniforms.uPlateBloom.value = live.plateBloom * 3;
     this.shell.setMaterial(+tune.shellMaterial, +tune.metalSheet);

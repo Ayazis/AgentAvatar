@@ -8,7 +8,7 @@ import { ORB_Y } from './config.js';
 
 const SCARF_FRAG = `
   varying vec2 vUv; uniform sampler2D tDiffuse, tLit, tUnlit, tBright, tRays, tVol, tOcc, tNormal, tShadow, tReach, tLight, tGlow;
-  uniform float uLit, uRays, uLightGain, uCode, uBloomK, uShellOpacity; uniform vec2 uLightUV;
+  uniform float uLit, uRays, uLightGain, uCode, uBloomK, uShellOpacity, uShowScarf; uniform vec2 uLightUV;
   // the view zoom (see Orb.setZoom), about the orb's place on the stage. The scarf and the background are worked out
   // on the stage (the unzoomed picture); the orb's own buffers are on screen, so they are read through V().
   uniform float uZoom; uniform vec2 uAnchor;
@@ -80,6 +80,7 @@ const SCARF_FRAG = `
     vec4 code = vec4(u.rgb + albedo * light + light * spec * .12, u.a);
     vec4 s = mix(painted, code, uCode);
     s.rgb *= max(relief, 0.);
+    s.a *= uShowScarf;                                         // Show scarf: off leaves the orb over the background alone
     gl_FragColor = vec4(mix(bg, s.rgb, s.a) + texture2D(tDiffuse, vUv).rgb + texture2D(tRays, vUv).rgb * uRays * (1. - mix(.8, 1., uShellOpacity) * texture2D(tOcc, vUv).a)
                         + texture2D(tVol, vUv).rgb * uRays, 1.);   // the volume rays know which plates hide them
   }`;
@@ -171,7 +172,7 @@ export function createScarfPass(rays, lightTex, glowTex) {
       tLight: { value: null }, tGlow: { value: null }, tRays: { value: null }, tVol: { value: null }, tOcc: { value: null }, uLightUV: { value: null },
       uZoom: { value: 1 }, uAnchor: { value: new THREE.Vector2(.5, 1 - ORB_Y) },
       uRelief: { value: 1 }, uShimmer: { value: 1 }, uCoreLight: { value: 1 }, uRayLight: { value: 1 }, uBloomLight: { value: 1 }, uDotLight: { value: 1 },
-      uLit: { value: 0 }, uLightGain: { value: 1 }, uCode: { value: 1 }, uBloomK: { value: 1 }, uShellOpacity: { value: 0 }, uRays: { value: 1 },
+      uLit: { value: 0 }, uLightGain: { value: 1 }, uCode: { value: 1 }, uBloomK: { value: 1 }, uShellOpacity: { value: 0 }, uRays: { value: 1 }, uShowScarf: { value: 1 },
     },
     vertexShader: FULLSCREEN_VERT,
     fragmentShader: SCARF_FRAG,
