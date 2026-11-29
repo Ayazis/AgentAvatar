@@ -130,6 +130,7 @@ export const controls = tempoOf => [
     { slider: 'flowBright', label: 'Brightness', min: 0, max: 3, step: .01, when: p => p.flowAmount > 0 },
     { sub: 'What else follows it' },
     { slider: 'flowSparks', label: 'Sparks', min: 0, max: 3, step: .01, fmt: v => v < .01 ? 'ignore it' : times(v) },
+    { slider: 'flowRibbons', label: 'Ribbons & swirl dust bend', min: 0, max: 2, step: .01, fmt: v => v < .01 ? 'ignore it' : times(v) },
     { slider: 'flowPull', label: 'Swirls bend', min: 0, max: 2, step: .01, fmt: v => v < .01 ? 'ignore it' : times(v) },
   ] },
   { group: 'Hits &amp; arcs', icon: 'electric', onoff: 'electric', items: [

@@ -77,7 +77,8 @@ export class Ribbons {
   }
 
   /** Move every particle and upload the ones that show. Takes the frame (see Orb.frame). */
-  update({ dt, t, live, tempo, breath, pulse }) {
+  update({ dt, t, live, tempo, breath, pulse, flow }) {
+    this.flow = flow && live.flowRibbons > 0 ? flow : null; this.bend = live.flowRibbons * .4;   // the flow bends the paths (see parts/flow.js)
     const alive = aliveOf(live.power);   // Off: none, Idle and Working: all
     this.n = 0;
     this.dt = dt;
@@ -101,6 +102,11 @@ export class Ribbons {
   // p.grow runs 0 -> 1 from when it comes in. One already there keeps its place and just follows the new settings.
   #draw(p, trail, look) {
     const r = this.#raw, B = this.barrier;
+    if (this.flow) {   // shift the whole trail by the flow at its head
+      const F = this.flow; F.vel(r[0], r[1], r[2]);
+      const ox = F.vx * this.bend, oy = F.vy * this.bend, oz = F.vz * this.bend;
+      for (let k = 0; k < trail; k++) { r[k * 3] += ox; r[k * 3 + 1] += oy; r[k * 3 + 2] += oz; }
+    }
     B.follow(p, r[0], r[1], r[2], this.catchUp, this.slide);
     const dx = B.x - r[0], dy = B.y - r[1], dz = B.z - r[2];
     p.grow = Math.min(1, (p.grow || 0) + this.dt / GROW);

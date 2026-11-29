@@ -21,7 +21,7 @@ const SHARED = {
   rib2Bright: 1, rib2Speed: 1, rib2Width: 1, rib2Orbit: 1, rib2Amount: 1,   // per ribbon: × the shared values
   rib3Bright: 1, rib3Speed: 1, rib3Width: 1, rib3Orbit: 1, rib3Amount: 1,   // per ribbon: × the shared values
   // the flow (the core as a vacuum), the hits on the plates and the arcs: see parts/flow.js
-  flowStrength: .6, flowAmount: 1200, flowSpeed: 1, flowSwirl: .5, flowBreath: .6, flowBright: 1, flowSparks: .5, flowPull: .3,
+  flowStrength: .6, flowAmount: 1200, flowSpeed: 1, flowSwirl: .5, flowBreath: .6, flowBright: 1, flowSparks: .5, flowPull: .3, flowRibbons: .3,
   hitChance: .35, hitGlow: 1, hitSize: 1, hitLife: .5,
   arcRate: .8, arcLength: .5, arcJitter: 1, arcBranch: .4, arcBright: 1, arcWidth: 1, flicker: .5,
 };
@@ -48,7 +48,7 @@ export const TUNE_DEFAULTS = {
 export const GROUP_OFF = {
   shell: [], core: ['core', 'rays', 'hemRays'], particles: ['swirls', 'bloom', 'plateBloom'], ribbons: ['ribBright', 'dustBright'],
   mood: ['halo', 'breathDepth'], pulse: ['pulse', 'flareEvery'], scarf: [],
-  flow: ['flowStrength', 'flowAmount', 'flowSparks', 'flowPull'], electric: ['hitGlow', 'arcRate', 'flicker'],
+  flow: ['flowStrength', 'flowAmount', 'flowSparks', 'flowPull', 'flowRibbons'], electric: ['hitGlow', 'arcRate', 'flicker'],
 };
 export const REBUILDS_SHELL = ['gap', 'density', 'count', 'shape', 'shapeSize'];
 
