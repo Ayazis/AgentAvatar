@@ -32,6 +32,7 @@ export class Orb {
   zoom = 1;
   tempo = 1;
   #turn = 0;
+  #glowS = -1;   // the bloom strength as eased (see frame)
 
   /**
    * @param canvas    the canvas to draw into; the orb follows its size
@@ -82,14 +83,15 @@ export class Orb {
     // faces, which are too dim to pass the threshold, while their rims do), in the plates' colour (see PLATE_GLOW).
     const hp = this.bloom.materialHighPassFilter;
     hp.uniforms.uPlateGlow = { value: new THREE.Vector3(...PLATE_GLOW[0]) };
+    hp.uniforms.uGlowK = { value: 1 }; hp.uniforms.uPlateK = { value: 1 };   // each one's share of the bloom strength
     hp.fragmentShader = `
-      uniform sampler2D tDiffuse; uniform float luminosityThreshold, smoothWidth; uniform vec3 uPlateGlow; varying vec2 vUv;
+      uniform sampler2D tDiffuse; uniform float luminosityThreshold, smoothWidth; uniform vec3 uPlateGlow; uniform float uGlowK, uPlateK; varying vec2 vUv;
       void main(){
         vec4 t = texture2D(tDiffuse, vUv);
         // one NaN or infinite pixel would spread through the blur into a black square: drop it
         if (any(isnan(t)) || any(isinf(t))) t = vec4(0.);
         float l = dot(t.rgb, vec3(.299, .587, .114));
-        gl_FragColor = vec4(t.rgb * smoothstep(luminosityThreshold, luminosityThreshold + smoothWidth, l) + uPlateGlow * max(t.a, 0.), 1.);
+        gl_FragColor = vec4(uGlowK * t.rgb * smoothstep(luminosityThreshold, luminosityThreshold + smoothWidth, l) + uPlateK * uPlateGlow * max(t.a, 0.), 1.);
       }`;
     hp.needsUpdate = true;
     this.composer.addPass(this.bloom);
@@ -234,14 +236,14 @@ export class Orb {
     }
 
     // the scarf and the glow
-    const flick = .96 + .04 * Math.sin(t * 6.7) * Math.sin(t * 2.3 + 1);
+    const flick = .96 + .04 * Math.sin(t * 2.1) * Math.sin(t * .73 + 1);
     const su = this.scarf.uniforms;
     su.uLit.value = Math.min(2, live.lit) * flick;
     su.uLightGain.value = 1.1 * live.scarfLight;
     // what lights the scarf, each source as strong as it is in the orb right now (see scarf.js). The core's light
     // flickers with its heart; Scarf shimmer deepens that and the flashes of passing sparks.
     su.uShimmer.value = live.scarfShimmer;
-    const heart = 1 + live.scarfShimmer * 1.5 * (.08 * Math.sin(t * 6.7) * Math.sin(t * 2.3 + 1));
+    const heart = 1 + live.scarfShimmer * 1.5 * (.08 * Math.sin(t * 2.1) * Math.sin(t * .73 + 1));
     su.uCoreLight.value = live.core * live.power * (1 + .14 * breath) * heart * live.scarfCore * 2.1;
     su.uRayLight.value = live.scarfRays;
     su.uBloomLight.value = live.scarfBloom;
@@ -252,8 +254,18 @@ export class Orb {
     this.shell.uniforms.uPlateBloom.value = live.plateBloom * 3;
     this.shell.setMaterial(+tune.shellMaterial, +tune.metalSheet);
     for (const k in METAL_UNIFORMS) this.shell.uniforms[METAL_UNIFORMS[k][0]].value = tune[k];
-    this.bloom.materialHighPassFilter.uniforms.uPlateGlow.value.set(...(PLATE_GLOW[+tune.shellMaterial] || PLATE_GLOW[0]));
-    this.bloom.strength = .45 * Math.pow(live.bloom, 1.6) * (1 + .1 * breath);  // gentle near 1, lower ceiling
+    const hp = this.bloom.materialHighPassFilter;
+    hp.uniforms.uPlateGlow.value.set(...(PLATE_GLOW[+tune.shellMaterial] || PLATE_GLOW[0]));
+    // Bloom and Plate bloom are separate: the pass runs at the stronger of the two, and the high pass weighs each
+    // source by its own share, so Plate bloom still makes the plate faces glow with Bloom at 0. (The plate share is
+    // what it was at Bloom 1; how much the plates glow is Plate bloom, already in the sprites' alpha.)
+    // The strength follows its target slowly, so boosts and breathing swell the glow calmly instead of jumping.
+    const glowS = .45 * Math.pow(Math.max(live.bloom, 0), 1.6) * (1 + .06 * breath);   // gentle near 1, lower ceiling
+    this.#glowS = this.#glowS < 0 ? glowS : this.#glowS + (glowS - this.#glowS) * ease(1.5);
+    const plateS = live.plateBloom > 0 ? .45 : 0;
+    const S = Math.max(this.#glowS, plateS, 1e-4);
+    hp.uniforms.uGlowK.value = this.#glowS / S; hp.uniforms.uPlateK.value = plateS / S;
+    this.bloom.strength = S;
     su.uBloomK.value = this.bloom.strength;
 
     this.sparks.update(f);
