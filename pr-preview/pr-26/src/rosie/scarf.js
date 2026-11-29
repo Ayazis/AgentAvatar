@@ -90,7 +90,7 @@ const bitmaps = typeof createImageBitmap === 'function';
 const loader = bitmaps
   ? new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
   : new THREE.TextureLoader();
-const scarfTexture = (name, srgb = true, onLoad) => {
+const baseTexture = (name, srgb = true, onLoad) => {
   const url = new URL(`../../assets/base/scarf-${name}.webp`, import.meta.url).href;
   let t;
   if (bitmaps) {
@@ -133,9 +133,9 @@ function bindDetail(pass) {
     level = want;
     const { suffix } = DETAIL[want];
     let left = 3;
-    const unlit = scarfTexture('unlit' + suffix, true, () => --left || swap());
-    const normal = scarfTexture('normal' + suffix, false, () => --left || swap());
-    const shadow = scarfTexture('shadow' + suffix, false, () => --left || swap());
+    const unlit = baseTexture('unlit' + suffix, true, () => --left || swap());
+    const normal = baseTexture('normal' + suffix, false, () => --left || swap());
+    const shadow = baseTexture('shadow' + suffix, false, () => --left || swap());
     const swap = () => {
       if (level !== want) { unlit.dispose(); normal.dispose(); shadow.dispose(); return; }   // a bigger one was asked for meanwhile
       // one upload per frame, then all three in use at once (so the art, normals and shadows always match)
@@ -158,6 +158,11 @@ function bindDetail(pass) {
  * @param glowTex    the bloom's blurred glow, before its strength is applied
  */
 export function createScarfPass(rays, lightTex, glowTex) {
+  // ready: resolves when the six base images are in (or after a few seconds whatever happens), so the orb can wait
+  // for them instead of uploading them to the GPU one by one while it is already moving
+  let left = 6, done;
+  const ready = new Promise(r => { done = r; setTimeout(r, 4000); });
+  const scarfTexture = (name, srgb) => baseTexture(name, srgb, () => --left || done());
   const pass = new ShaderPass({
     uniforms: {
       tDiffuse: { value: null },
@@ -177,5 +182,6 @@ export function createScarfPass(rays, lightTex, glowTex) {
   u.tRays.value = rays.raysRT.texture; u.tVol.value = rays.volume.texture; u.tOcc.value = rays.occRT.texture;
   u.uLightUV.value = rays.lightUV;              // shared: follows the core every frame
   bindDetail(pass);
+  pass.ready = ready;
   return pass;
 }
