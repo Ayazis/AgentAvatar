@@ -20,6 +20,7 @@ import { Rays } from './rays.js';
 import { LightBuffer } from './lightBuffer.js';
 import { createScarfPass } from './scarf.js';
 import { Breath, Boosts } from './motion.js';
+import { Resolution } from './resolution.js';
 
 const _q = new THREE.Quaternion(), _twist = new THREE.Quaternion();
 const _up = new THREE.Vector3(0, 1, 0), _right = new THREE.Vector3(1, 0, 0);   // the screen's axes: the camera looks straight down -z
@@ -41,7 +42,8 @@ export class Orb {
     this.settings = settings;
 
     const renderer = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.resolution = new Resolution();        // Auto: drawn at fewer pixels when the frames come too slowly
+    renderer.setPixelRatio(this.resolution.ratio);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.05;
     this.scene = new THREE.Scene();
@@ -150,7 +152,19 @@ export class Orb {
     try { await this.renderer.compileAsync(this.scene, this.camera); } catch (e) { console.warn('shader warm-up', e); }
     this.frame(0); this.frame(0);
     const clock = new THREE.Clock();
-    this.renderer.setAnimationLoop(() => this.frame(Math.min(clock.getDelta(), .05)));
+    this.renderer.setAnimationLoop(() => {
+      const dt = clock.getDelta();
+      this.#setRatio(+this.settings.tune.resolution || this.resolution.update(dt));
+      this.frame(Math.min(dt, .05));
+    });
+  }
+
+  /** Draw at this many pixels per CSS pixel (the Resolution setting, or Auto: see resolution.js). */
+  #setRatio(r) {
+    if (Math.abs(r - this.renderer.getPixelRatio()) < .01) return;
+    this.renderer.setPixelRatio(r);
+    this.composer.setPixelRatio(r);
+    this.resize();
   }
   stop() { this.renderer.setAnimationLoop(null); }
 

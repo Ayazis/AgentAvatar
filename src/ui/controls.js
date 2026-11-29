@@ -110,4 +110,8 @@ export const controls = tempoOf => [
     { slider: 'lit', label: 'Painted light level', min: 0, max: 2, step: .01 },
     { note: 'Painted mode only: 0 unlit, 1 lit, 2 bright.' },
   ] },
+  { group: 'Performance', items: [
+    { select: 'resolution', label: 'Resolution', options: [[0, 'Auto: fewer pixels when frames are slow'], [2, 'Sharp · 2×'], [1.5, '1.5×'], [1, '1×'], [.75, '0.75× (fastest)']] },
+    { note: 'Auto starts as sharp as the screen (up to 2×) and steps down when the frame rate drops, but only while that makes it faster. The resolution in use is shown next to the frame rate, top right.' },
+  ] },
 ];

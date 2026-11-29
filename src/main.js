@@ -11,12 +11,12 @@ import { BUILD } from './build.js';
 const buildTag = document.getElementById('build');
 buildTag.innerHTML = `<span class="fps"></span> · build ${BUILD}`;
 const fpsTag = buildTag.querySelector('.fps');
-let frames = 0, since = performance.now(), last = since, worst = 0;
+let orb, frames = 0, since = performance.now(), last = since, worst = 0;
 requestAnimationFrame(function count(now) {
   frames++; worst = Math.max(worst, now - last); last = now;
   if (now - since >= 500) {
     const fps = frames * 1000 / (now - since);
-    fpsTag.textContent = `${Math.round(fps)} fps · worst ${Math.round(worst)} ms`;
+    fpsTag.textContent = `${Math.round(fps)} fps · worst ${Math.round(worst)} ms · ${+orb.renderer.getPixelRatio().toFixed(2)}×`;
     fpsTag.className = 'fps' + (fps < 25 ? ' slow' : fps < 45 ? ' meh' : '');
     frames = 0; since = now; worst = 0;
   }
@@ -24,7 +24,7 @@ requestAnimationFrame(function count(now) {
 });
 const canvas = document.getElementById('c');
 const settings = new Settings();
-const orb = new Orb(canvas, settings);
+orb = new Orb(canvas, settings);
 bindInput(canvas, orb);
 bindZoom(document.getElementById('zoom'), orb);
 const panel = new Panel(document.querySelector('.panel'), settings, orb);
@@ -32,7 +32,7 @@ orb.start();
 
 // for capture and testing: step the animation by hand (a hidden tab gets no animation frames)
 window.rosieOrb = {
-  orb, settings,
+  orb, settings, resolution: orb.resolution,
   setState: s => panel.setState(s),
   tap: () => orb.tap(),
   boost: () => orb.boost(),
