@@ -6,13 +6,14 @@
 // is held at the plate's face, flows along it to a seam and catches up with the path on the far side.
 import * as THREE from 'three';
 import { ORB_R, aliveOf } from '../config.js';
-import { commonUniforms, pointsMaterial, mulberry32, randomDir } from '../sprites.js';
+import { commonUniforms, pointsMaterial, mulberry32, randomDir, EMERGE_GLSL } from '../sprites.js';
 
 export const MAX_RIBBON_PARTICLES = 9000;   // per ribbon
 export const MAX_DUST_PARTICLES = 5000;
 const RIB_TRAIL = 3, DUST_TRAIL = 2, TAU = 6.2832;
 
 const EXTRAS_VERT = `
+  ${EMERGE_GLSL}
   attribute float aSize, aBright, aCol;
   uniform float uSize, uPx, uDist, uPower;
   varying vec3 vCol; varying float vHot;
@@ -21,7 +22,7 @@ const EXTRAS_VERT = `
          : c < 4.5 ? vec3(.35, .75, 1.25) : c < 5.5 ? vec3(.3, .5, 1.25) : vec3(.65, .92, 1.25);
   }
   void main(){
-    vec4 mv = modelViewMatrix * vec4(position, 1.);
+    vec4 mv = modelViewMatrix * vec4(emerge(position), 1.);
     float near = clamp(.5 - (-mv.z - uDist) * .45, 0., 1.);
     vCol = pal(aCol) * aBright * uPower * mix(.4, 1., near) * .5;
     vHot = min(aBright, 1.) * .6;
