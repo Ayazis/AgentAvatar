@@ -2,11 +2,10 @@
 // gaps. The halo is computed in its shader and flows over the plates where they lift into it; the sparks are moved
 // on the CPU, so a spark that hits a plate from inside can slide along it and escape through a seam.
 import * as THREE from 'three';
-import { commonUniforms, pointsMaterial, shaderPointsGeometry, points, mulberry32, randomDir, EMERGE_GLSL } from '../sprites.js';
+import { commonUniforms, pointsMaterial, shaderPointsGeometry, points, mulberry32, randomDir } from '../sprites.js';
 import { BARRIER_GLSL } from '../barrier.js';
 
 const HALO_VERT = `
-  ${EMERGE_GLSL}
   attribute float aR, aAng, aY, aSeed, aWarm, aBig;
   uniform float uTime, uPower, uEnergy, uSize, uPx, uDist, uHalo;
   varying vec3 vCol; varying float vHot;
@@ -16,7 +15,7 @@ const HALO_VERT = `
     float s = sqrt(1. - aY * aY);
     vec3 p = vec3(cos(ang) * s, aY, sin(ang) * s) * aR;
     p = keepSide(p, p);                                  // a plate swinging out pushes the dust ahead of it
-    vec4 mv = modelViewMatrix * vec4(emerge(p), 1.);
+    vec4 mv = modelViewMatrix * vec4(p, 1.);
     float near = clamp(.5 - (-mv.z - uDist) * .4, 0., 1.);
     float tw = pow(.5 + .5 * sin(uTime * (1.5 + aSeed * 4.) + aSeed * 90.), 3.);
     vec3 col = aWarm > .5 ? vec3(1.5, .48, .08) : vec3(.3, .72, 1.6);
@@ -31,7 +30,6 @@ const HALO_VERT = `
   }`;
 
 const SPARK_VERT = `
-  ${EMERGE_GLSL}
   attribute float aSeed, aLife;
   uniform float uPower, uEnergy, uCore, uSize, uPx, uDist;
   varying vec3 vCol; varying float vHot;
@@ -41,7 +39,7 @@ const SPARK_VERT = `
     float b = pow(max(sin(life * 3.1416), 0.), 1.5) * on;   // 3.1416 > pi: near the end of life the sine dips below 0, and pow() of that is NaN (a black square in the bloom)
     vec3 col = aSeed < .2 ? vec3(.4, .9, 1.8) : mix(vec3(2.2, 1.4, .6), vec3(1.4, .35, .05), life);
     col *= b * uPower * min(1., uCore) * .7;
-    vec4 mv = modelViewMatrix * vec4(emerge(position), 1.);
+    vec4 mv = modelViewMatrix * vec4(position, 1.);
     gl_Position = projectionMatrix * mv;
     gl_PointSize = (1.4 + 1.6 * (1. - life)) * uSize * uPx * (uDist / -mv.z);
     vHot = b;

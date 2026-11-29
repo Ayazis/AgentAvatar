@@ -32,8 +32,6 @@ export class Orb {
   zoom = 1;
   tempo = 1;
   #turn = 0;
-  /** 0 -> 1 after a change of state: the particles pour out of the core (see EMERGE_GLSL in sprites.js). */
-  emergeT = 1;
 
   /**
    * @param canvas    the canvas to draw into; the orb follows its size
@@ -118,9 +116,6 @@ export class Orb {
 
   /** Zoom the view in (> 1) or out (< 1), about the orb: the orb, its particles and the scarf all scale together. */
   setZoom(z) { this.zoom = z; this.resize(); }
-
-  /** She changes state: every particle is drawn back into the core and pours out again from there. */
-  emerge() { this.emergeT = 0; }
 
   /** Greet her: a pulse through everything. */
   tap() { this.boosts.tap(); }
@@ -227,7 +222,6 @@ export class Orb {
     _q.setFromAxisAngle(_right, view.dy); this.orb.quaternion.premultiply(_q);
     view.dx = view.dy = 0;
     this.core.heart.quaternion.copy(this.orb.quaternion).invert().multiply(this.camera.quaternion);   // still facing the camera
-    this.emergeT = Math.min(1, this.emergeT + dt / 1.8);
     this.barrier.solid = !!+tune.solidPlates;
     this.rays.model = +tune.rayModel;
     this.rays.hemScale = +tune.shellMaterial > .5 ? .15 : 1;
@@ -236,7 +230,6 @@ export class Orb {
 
     for (const u of this.allUniforms) {
       u.uTime.value = t; u.uPower.value = live.power; u.uCore.value = live.core * (1 + .14 * breath);
-      u.uEmerge.value = this.emergeT;
       u.uEnergy.value = live.energy; u.uSize.value = live.size; u.uHalo.value = live.halo * (1 + .2 * breath);
     }
 
