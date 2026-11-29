@@ -42,6 +42,8 @@ export const controls = tempoOf => [
     { sub: 'Plates' },
     { slider: 'shellOpacity', label: 'Opacity', min: 0, max: 1, step: .01, fmt: v => v < .01 ? 'see-through' : v > .99 ? 'solid' : `${Math.round(v * 100)} % solid` },
     { slider: 'open', label: 'Opening', min: 0, max: 1.6, step: .01, fmt: v => v < .01 ? 'sealed' : `${Math.round(v * 100)} % open` },
+    { slider: 'petal', label: 'Petal opening', min: 0, max: 1, step: .01, fmt: v => v < .01 ? 'straight out' : `${Math.round(v * 100)} % petal`, when: p => p.open > 0 },
+    { note: 'How the plates open: straight out along their centres at 0, swinging out on a hinge like petals at 100 %. Angle deviation adds the swing as well.', when: p => p.open > 0 },
     { slider: 'tilt', label: 'Angle deviation', min: 0, max: 45, step: .5, fmt: v => v < .25 ? 'aligned' : `up to ${v.toFixed(1)}°` },
     { slider: 'spin', label: 'Turn speed', min: 0, max: 1.2, step: .005, fmt: v => `${pace(v / .12)} · ${v.toFixed(2)}` },
     { sub: 'Geometry' },

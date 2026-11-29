@@ -430,7 +430,7 @@ export class Shell {
   update({ t, live, target, breath, openBoost, ease }, density) {
     for (const p of this.plates) {
       p.open += (target.open - p.open) * ease(p.lag * 1.3);
-      this.#place(p, t, live.power, breath, openBoost, live.tilt * Math.PI / 180);
+      this.#place(p, t, live.power, breath, openBoost, live.tilt * Math.PI / 180, live.petal);
       p.occ.matrix.copy(p.obj.matrix); p.back.matrix.copy(p.obj.matrix); p.sheet.matrix.copy(p.obj.matrix); p.film.matrix.copy(p.obj.matrix);
     }
     const opacity = Math.min(1, Math.max(0, live.shellOpacity));
@@ -440,12 +440,12 @@ export class Shell {
     return opacity;
   }
 
-  #place(p, t, power, breath, openBoost, tilt) {
+  #place(p, t, power, breath, openBoost, tilt, petal) {
     const o = p.open * openBoost;
-    // Opening swings each plate out on a hinge and turns it a little: that leans it, so it comes in with Angle
-    // deviation (full from 15 degrees). Aligned, the plates lift straight out along their centres instead, facing
-    // out and keeping their place among their neighbours (with Cells the plates stayed askew at 0 before this).
-    const lean = Math.min(1, Math.abs(tilt) / (15 * Math.PI / 180));
+    // Petals (0 .. 1): how much opening swings each plate out on a hinge and turns it a little, like a flower.
+    // At 0 the plates lift straight out along their centres, facing out and keeping their place among their
+    // neighbours. Angle deviation brings the swing in too (full from 15 degrees): either one is enough.
+    const lean = Math.min(1, Math.max(petal, Math.abs(tilt) / (15 * Math.PI / 180)));
     const pushOut = o * (.03 + .1 * p.k) * (1 + 1.2 * (1 - lean)) + .006 * Math.sin(t * .9 + p.phase) * power + .012 * breath;   // plates part on the in-breath
     const flap = lean * (o * (.26 + .38 * p.k) + .02 * Math.sin(t * .7 + p.phase) * o);
     const twirl = lean * o * .3 * (p.k2 - .5);
