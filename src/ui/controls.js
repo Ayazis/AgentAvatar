@@ -156,6 +156,10 @@ export const controls = tempoOf => [
     { note: 'The warm glow on the floor; on the painted scarf also which image: 0 unlit, 1 lit, 2 bright.', when: (p, t) => scarfOn(p, t) && !scarfCode(p, t) },
     { note: 'The warm glow on the floor behind her.', when: (p, t) => !scarfOn(p, t) || scarfCode(p, t) },
   ] },
+  { group: 'Background', icon: 'backdrop', onoff: 'backdrop', items: [
+    { slider: 'backdrop', label: 'Globe lines', min: 0, max: 3, step: .01, fmt: v => v < .01 ? 'hidden' : times(v) },
+    { note: 'Faint lines of latitude and longitude around her that turn with the whole orb (right-drag), so you can see which way the scene is turned. The brighter ring is level with the floor; the spike marks up.' },
+  ] },
   { group: 'Performance', icon: 'performance', items: [
     { select: 'resolution', label: 'Resolution', options: [[0, 'Auto: fewer pixels when frames are slow'], [2, 'Sharp · 2×'], [1.5, '1.5×'], [1, '1×'], [.75, '0.75× (fastest)']] },
     { note: 'Auto starts as sharp as the screen (up to 2×) and steps down when the frame rate drops, but only while that makes it faster. The resolution in use is shown next to the frame rate, top right.' },
