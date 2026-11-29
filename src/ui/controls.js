@@ -101,6 +101,7 @@ export const controls = tempoOf => [
     { button: 'boostNow', label: 'Boost now' },
   ] },
   { group: 'Scarf', items: [
+    { select: 'showScarf', label: 'Scarf', options: [[1, 'Shown'], [0, 'Hidden']] },
     { select: 'scarfMode', label: 'Scarf light', options: [[1, 'Code: lit by the orb'], [0, 'Painted: lit / bright images']] },
     { slider: 'scarfLight', label: 'Scarf light strength', min: 0, max: 2.5, step: .01 },
     { slider: 'scarfRelief', label: 'Relief', min: 0, max: 4, step: .01, fmt: v => v < .01 ? 'flat' : times(v) },
