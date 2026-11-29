@@ -81,7 +81,7 @@ function buildPlate(layout, i, gap, density, rnd) {
 
 const PLATE_VERT = `
   attribute float aKind, aSeed, aB, aEdge, aPhase;
-  uniform float uTime, uPower, uCore, uEnergy, uSize, uPx, uDist, uGain, uPlateBloom, uMaterial;
+  uniform float uTime, uPower, uCore, uEnergy, uSize, uPx, uDist, uGain, uPlateBloom, uMaterial, uFlakeSize, uFlakeKeep;
   varying vec3 vCol; varying float vHot, vBloom;
   void main(){
     vec4 mv = modelViewMatrix * vec4(position, 1.);
@@ -116,7 +116,7 @@ const PLATE_VERT = `
       col *= .85 + .15 * tw;
       col += vec3(1.) * glint * aB * .25;
       vHot = 0.;
-      size = aSeed < .4 ? 3.6 : 0.;                    // fewer, bigger flakes: two in five, drawn solid (METAL_FRAG)
+      size = aSeed < uFlakeKeep ? uFlakeSize : 0.;     // fewer, bigger flakes (Flake amount, Flake size), drawn solid (METAL_FRAG)
       vBloom = .15 * uPlateBloom * dot(col, vec3(.3, .59, .11)) * (1. - .7 * fres) * step(0., f);   // metal glows less
     } else if (aKind < .5) {                            // cloth stipple
       vec3 deep = vec3(.012, .045, .19), mid = vec3(.04, .24, .9), hi = vec3(.42, .86, 1.7);
@@ -209,6 +209,8 @@ export class Shell {
     this.uniforms = commonUniforms();
     this.uniforms.uPlateBloom = { value: 1 };
     this.uniforms.uMaterial = { value: 0 };     // 0 denim, 1 steel, 2 gold, 3 copper
+    this.uniforms.uFlakeSize = { value: 3.6 };  // metal only: how big each flake is
+    this.uniforms.uFlakeKeep = { value: .4 };   // metal only: the share of the cloth points drawn as flakes
     this.denimMaterial = this.material = pointsMaterial(this.uniforms, PLATE_VERT, true);
     this.metalMaterial = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: PLATE_VERT, fragmentShader: METAL_FRAG,
       defines: { EXTRA_BLOOM: 1 }, blending: THREE.NoBlending, depthTest: true, depthWrite: true, transparent: false });

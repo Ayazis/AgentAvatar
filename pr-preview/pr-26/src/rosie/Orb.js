@@ -214,6 +214,8 @@ export class Orb {
     su.uRelief.value = tune.scarfRelief;
     this.shell.uniforms.uPlateBloom.value = live.plateBloom * 3;
     this.shell.setMaterial(+tune.shellMaterial);
+    this.shell.uniforms.uFlakeSize.value = tune.flakeSize;
+    this.shell.uniforms.uFlakeKeep.value = tune.flakeAmount;
     this.bloom.materialHighPassFilter.uniforms.uPlateGlow.value.set(...(PLATE_GLOW[+tune.shellMaterial] || PLATE_GLOW[0]));
     this.bloom.strength = .45 * Math.pow(live.bloom, 1.6) * (1 + .1 * breath);  // gentle near 1, lower ceiling
     su.uBloomK.value = this.bloom.strength;
