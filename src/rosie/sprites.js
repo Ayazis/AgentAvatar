@@ -41,7 +41,6 @@ export const ADDITIVE = {
 export const commonUniforms = () => ({
   uTime: { value: 0 }, uPower: { value: 1 }, uCore: { value: 1 }, uEnergy: { value: 0 },
   uSize: { value: 1 }, uPx: { value: 1 }, uDist: { value: DIST }, uHalo: { value: 1 }, uGain: { value: 1 }, uLightMul: { value: 1 },
-  uEmerge: { value: 1 },
 });
 
 /**
@@ -70,16 +69,3 @@ export function points(geometry, material) {
   return obj;
 }
 
-/**
- * GLSL: emerge(p) pulls a particle's position (in the orb's frame, the core at its origin) in to the core while she
- * changes state, and lets it stream back out to its place: uEmerge runs 0 -> 1 after a change (see Orb.emerge). Each
- * particle leaves at its own moment, so they pour out of the core instead of all swelling at once.
- */
-export const EMERGE_GLSL = `
-  uniform float uEmerge;
-  vec3 emerge(vec3 p){
-    if (uEmerge >= 1.) return p;
-    float s = fract(sin(float(gl_VertexID) * 12.9898 + 4.1) * 43758.5453);
-    float k = clamp((uEmerge - s * .5) / .5, 0., 1.);
-    return p * (k * k * (3. - 2. * k));
-  }`;
