@@ -6,7 +6,22 @@ import { Panel } from './ui/panel.js';
 import { bindZoom } from './ui/zoom.js';
 import { BUILD } from './build.js';
 
-document.getElementById('build').textContent = `build ${BUILD}`;
+// the build number, and the frame rate in front of it: frames per second over the last half second, and the slowest
+// frame in that time (a steady 60 fps with an occasional 200 ms frame still feels like stutter)
+const buildTag = document.getElementById('build');
+buildTag.innerHTML = `<span class="fps"></span> · build ${BUILD}`;
+const fpsTag = buildTag.querySelector('.fps');
+let frames = 0, since = performance.now(), last = since, worst = 0;
+requestAnimationFrame(function count(now) {
+  frames++; worst = Math.max(worst, now - last); last = now;
+  if (now - since >= 500) {
+    const fps = frames * 1000 / (now - since);
+    fpsTag.textContent = `${Math.round(fps)} fps · worst ${Math.round(worst)} ms`;
+    fpsTag.className = 'fps' + (fps < 25 ? ' slow' : fps < 45 ? ' meh' : '');
+    frames = 0; since = now; worst = 0;
+  }
+  requestAnimationFrame(count);
+});
 const canvas = document.getElementById('c');
 const settings = new Settings();
 const orb = new Orb(canvas, settings);
