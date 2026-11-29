@@ -56,6 +56,10 @@ export class Barrier {
   solid = true;
   /** Where constrain() and follow() leave the particle. */
   x = 0; y = 0; z = 0;
+  /** Where the last plate that held a particle shows it on its outer, denim face (for the hit flashes). */
+  ox = 0; oy = 0; oz = 0;
+  /** Whether that plate was struck from outside: only those count as hits. */
+  struckOutside = false;
   #frame = 0;
   /** Counts the frames, for follow(). */
   get frameNo() { return this.#frame; }
@@ -176,10 +180,41 @@ export class Barrier {
       qx = ux * r; qy = uy * r; qz = uz * r;
       const o = this.toOrb[i];
       nx = o[0] * qx + o[4] * qy + o[8] * qz + o[12]; ny = o[1] * qx + o[5] * qy + o[9] * qz + o[13]; nz = o[2] * qx + o[6] * qy + o[10] * qz + o[14];
-      if (cov > .05) held = true;
+      if (cov > .05) {
+        held = true; this.struckOutside = outside;
+        // the same spot on the outer face: a particle striking from inside still shows on the denim
+        const ex = ux * R_OUT, ey = uy * R_OUT, ez = uz * R_OUT;
+        this.ox = o[0] * ex + o[4] * ey + o[8] * ez + o[12]; this.oy = o[1] * ex + o[5] * ey + o[9] * ez + o[13]; this.oz = o[2] * ex + o[6] * ey + o[10] * ez + o[14];
+      }
     }
     this.x = nx; this.y = ny; this.z = nz;
     return held;
+  }
+
+  /**
+   * A point that may be inside a plate (because the plate moved onto it), pushed out to the nearer face. The result
+   * is left in x, y, z; returns true if it moved.
+   */
+  pushOut(x, y, z) {
+    let moved = false;
+    if (this.solid) for (let i = 0; i < this.count; i++) {
+      const b = this.bounds[i];
+      if ((x - b.x) ** 2 + (y - b.y) ** 2 + (z - b.z) ** 2 > b.r2) continue;
+      const e = this.fromOrb[i];
+      const qx = e[0] * x + e[4] * y + e[8] * z + e[12], qy = e[1] * x + e[5] * y + e[9] * z + e[13], qz = e[2] * x + e[6] * y + e[10] * z + e[14];
+      const r = Math.hypot(qx, qy, qz);
+      if (r <= R_IN || r >= R_OUT) continue;
+      const ux = qx / r, uy = qy / r, uz = qz / r, c = this.centres[i];
+      if (ux * c.x + uy * c.y + uz * c.z < FACING) continue;
+      const cov = smooth(EDGE_LO, EDGE_HI, this.layout.margin(ux, uy, uz, i, this.gap));
+      if (cov <= 0) continue;
+      const surf = r >= (R_IN + R_OUT) / 2 ? R_OUT : R_IN, rr = r + (surf - r) * cov;
+      const ex = ux * rr, ey = uy * rr, ez = uz * rr, o = this.toOrb[i];
+      x = o[0] * ex + o[4] * ey + o[8] * ez + o[12]; y = o[1] * ex + o[5] * ey + o[9] * ez + o[13]; z = o[2] * ex + o[6] * ey + o[10] * ez + o[14];
+      moved = true;
+    }
+    this.x = x; this.y = y; this.z = z;
+    return moved;
   }
 
   /**

@@ -48,6 +48,30 @@ The latest version is the particle orb over the scarf, in `index.html` + `src/` 
 | `src/rosie/motion.js` | Breathing, the tap pulse and random boosts |
 | `src/rosie/input.js` | Drag to turn, tap to greet |
 
+### What's in front of what
+
+The particles are additive sprites that **don't write depth**, so what hides what is set by the draw order
+(`renderOrder`, low first) and by the few things that do write depth. Within one frame of the main pass:
+
+| Order | What | Writes depth | Why |
+|---|---|---|---|
+| -20 | Backdrop globe lines (`backdrop.js`) | no | behind everything |
+| -10 | Plate backing (`shell.js`), at Opacity 100 % only | yes | hides what is behind a plate: the core, inner particles, the far side |
+| 0 | Core, rays light, and the **inside half** of every particle layer | no | drawn before the plates' sheets, so the sheets tint it and the backing hides it |
+| 5 | Plate sheets ("film", `shell.js`) | no | lays the plate's dark tint over everything drawn so far that's behind it… and over anything else drawn so far |
+| 6 | Plate glow sprites (the denim) | yes | on top of their sheet |
+| 7 | The **outside half** of every particle layer, hits, arc lines | no | after the plates, so particles in front of the denim show in front of it |
+
+The split into halves is `splitAtShell` in `sprites.js`: each layer gets a twin, and the vertex shader drops a point
+from one of the two depending on whether it is inside or outside the shell (`uShellC`, `uShellR`, set every frame in
+`Orb.frame`). **A new particle layer that can be outside the shell must go through `splitAtShell`** (or, if it is
+always outside, get `renderOrder = 7`); drawn in one go at 0, the plate sheets paint over its front half and it looks
+as if it runs behind the denim. Its vertex shader must set `gl_Position = projectionMatrix * mv;` for the split to hook in.
+
+The plates are also solid walls for the particles (`barrier.js`): moving particles slide to a seam (`constrain`,
+`follow`), shader-placed ones keep to their side (`keepSide`), and the swirls' trails are pushed back out when a
+moving plate sweeps over them (`pushOut`).
+
 To add a slider: add its default to `DEFAULTS` (per state) or `TUNE_DEFAULTS` (shared) in `config.js`, add a line to `src/ui/controls.js`, and read it from `live` (or `tune`) where it's used. If it only does something under some settings (a metal-only slider, say), give it a `when(preset, tune)`: the panel hides it whenever that is false, so every slider shown has an effect.
 
 ## Using the presence console in an app

@@ -4,6 +4,7 @@ import { Orb } from './rosie/Orb.js';
 import { bindInput } from './rosie/input.js';
 import { Panel } from './ui/panel.js';
 import { bindZoom } from './ui/zoom.js';
+import { bindView } from './ui/view.js';
 import { BUILD } from './build.js';
 
 // the build number, and the frame rate in front of it: frames per second over the last half second, and the slowest
@@ -25,8 +26,9 @@ requestAnimationFrame(function count(now) {
 const canvas = document.getElementById('c');
 const settings = new Settings();
 orb = new Orb(canvas, settings);
-bindInput(canvas, orb);
-bindZoom(document.getElementById('zoom'), orb, canvas);
+const setZoom = bindZoom(document.getElementById('zoom'), orb, canvas);
+bindInput(canvas, orb, setZoom);
+bindView(document.querySelector('.app'));
 const panel = new Panel(document.querySelector('.app'), settings, orb);
 orb.start();
 

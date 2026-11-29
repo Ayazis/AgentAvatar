@@ -33,9 +33,11 @@ function itemHTML(it) {
   throw new Error(`Unknown control: ${JSON.stringify(it)}`);
 }
 
+const LINKED = ['core', 'rays', 'hemRays'];   // the sliders the ray lock keeps together
+
 export class Panel {
   #sliders = {};     // id → { el, show }
-  #rayRatio = 1;
+  #ratios = {};      // with the lock on: each linked slider's value over the core's
   #conditional = [];  // { el, when }: controls that do something only under some settings (see controls.js)
 
   /**
@@ -144,7 +146,7 @@ export class Panel {
         if (REBUILDS_SHELL.includes(id)) { clearTimeout(rebuild); rebuild = setTimeout(() => this.orb.rebuildShell(), 120); }
       } else {                                                     // the state on screen: change it now, no glide
         settings.set(id, v);
-        if (this.lockRays.checked && (id === 'core' || id === 'rays')) this.#linkRays(id);
+        if (this.lockRays.checked && LINKED.includes(id)) this.#linkRays(id);
       }
       settings.save();
       this.#showWhen();
@@ -166,12 +168,22 @@ export class Panel {
     for (const { el, when } of this.#conditional) el.hidden = !when(target, tune);
   }
 
-  #keepRayRatio() { const p = this.settings.target; this.#rayRatio = p.rays / Math.max(p.core, .01); }
+  #keepRayRatio() {
+    const p = this.settings.target, core = Math.max(p.core, .01);
+    for (const id of LINKED) this.#ratios[id] = p[id] / core;
+  }
 
+  // the core's light makes the rays and the hem rays: with the lock on, moving any of them moves the others with it
   #linkRays(changed) {
     const p = this.settings.target, { live } = this.settings;
     const maxOf = id => +this.#sliders[id].el.max;
-    if (changed === 'core') { p.rays = live.rays = Math.min(maxOf('rays'), p.core * this.#rayRatio); this.#set('rays', p.rays); }
-    else { p.core = live.core = Math.min(maxOf('core'), p.rays / Math.max(this.#rayRatio, .01)); this.#set('core', p.core); }
+    // one that was at nothing has no ratio to keep: it just takes its new one
+    if (changed !== 'core' && this.#ratios[changed] < .01) { this.#keepRayRatio(); return; }
+    const core = changed === 'core' ? p.core : p[changed] / Math.max(this.#ratios[changed], .01);
+    for (const id of LINKED) {
+      if (id === changed) continue;
+      p[id] = live[id] = Math.min(maxOf(id), core * this.#ratios[id]);
+      this.#set(id, p[id]);
+    }
   }
 }
