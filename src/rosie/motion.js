@@ -33,6 +33,7 @@ export class Boosts {
   openBoost = 1;      // how much further the plates open than the preset says
   #flares = [];
   #nextFlare = 3;
+  #every = 0;         // How often, as the next boost was planned with
   #saved = {};
   #applied = {};
 
@@ -61,6 +62,11 @@ export class Boosts {
     const a = this.tapAge;
     this.#level = a < TAP_RISE ? smoother(a / TAP_RISE) : 1 - smoother(Math.min(1, (a - TAP_RISE) / TAP_FALL));
     this.pulse = this.#level * live.pulse;
+    // How often changed: plan the next boost at the new pace, so a shorter wait doesn't sit out the old long one
+    if (Math.abs(live.flareEvery - this.#every) > .01) {
+      if (live.flareEvery > 0 && this.#nextFlare > t + live.flareEvery) this.#nextFlare = t + live.flareEvery * Math.random();
+      this.#every = live.flareEvery;
+    }
     if (live.flareEvery > 0 && t >= this.#nextFlare) {
       this.flare(t, live);
       this.#nextFlare = t + Math.max(.6, live.flareEvery * -Math.log(1 - Math.random() * .98));

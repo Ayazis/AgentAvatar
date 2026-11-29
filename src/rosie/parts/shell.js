@@ -152,7 +152,7 @@ const SHEET_FRAG = `
 const PLATE_VERT = `
   attribute float aKind, aSeed, aB, aEdge, aPhase;
   uniform float uTime, uPower, uCore, uEnergy, uSize, uPx, uDist, uGain, uPlateBloom, uMaterial, uFlakeSize, uFlakeKeep,
-    uShine, uPolish, uHammer, uBrush, uSparkle, uMetalGlow, uSheet;
+    uShine, uPolish, uHammer, uBrush, uSparkle, uMetalGlow, uSheet, uDensity;
   varying vec3 vCol; varying float vHot, vBloom;
   void main(){
     vec4 mv = modelViewMatrix * vec4(position, 1.);
@@ -240,7 +240,17 @@ const PLATE_VERT = `
     col *= uGain * uPower * mix(.38, 1., near);
     vBloom *= uGain * uPower * mix(.38, 1., near);
     gl_Position = projectionMatrix * mv;
-    gl_PointSize = size * uSize * uPx * (uDist / -mv.z) * mix(1.25, 1., near);
+    // Density lays more points, closer together, so the plate keeps its look: the face points (cloth, inner face,
+    // flakes) shrink as they pack in, and the edge lines (hem, stitches), which only get more points along their
+    // length, dim instead, since glowing points add up. Metal is solid, so its lines don't add up and stay as they are.
+    float px = size * uSize * uPx * (uDist / -mv.z) * mix(1.25, 1., near);   // on screen, before Density
+    if (aKind < 1.5) {
+      float s = px * inversesqrt(uDensity);
+      // a point smaller than a pixel still lights a whole one, so once they shrink that far, dim them to match
+      if (!metal) { float k = max(px, 1.) * max(px, 1.) / (uDensity * max(s, 1.) * max(s, 1.)); col *= k; vBloom *= k; }
+      px = s;
+    } else if (!metal) col *= inversesqrt(uDensity);
+    gl_PointSize = px;
     vCol = col;
   }`;
 
@@ -297,7 +307,8 @@ export class Shell {
     // metal only, set from the Tune panel (see METAL_UNIFORMS): flake size and share, reflection brightness, how sharp
     // the reflections are, how much each flake leans its own way, the brushed streaks, the sparkle, and the bloom
     for (const [u] of Object.values(METAL_UNIFORMS)) this.uniforms[u] = { value: 1 };
-    this.uniforms.uSheet = { value: 0 };        // metal as one sheet per plate instead of flakes
+    this.uniforms.uSheet = { value: 0 };
+    this.uniforms.uDensity = { value: 1 };      // the Density build setting (see PLATE_VERT)        // metal as one sheet per plate instead of flakes
     this.sheetMaterial = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: SHEET_VERT, fragmentShader: SHEET_FRAG,
       side: THREE.DoubleSide, blending: THREE.NoBlending, depthTest: true, depthWrite: true, transparent: false });
     this.denimMaterial = this.material = pointsMaterial(this.uniforms, PLATE_VERT, true);
@@ -378,7 +389,8 @@ export class Shell {
     }
     const opacity = Math.min(1, Math.max(0, live.shellOpacity));
     this.backing.uniforms.uOpacity.value = opacity;
-    this.backing.uniforms.uBackSize.value = 8 / Math.sqrt(density);   // the stipple lines spread out at low density
+    this.backing.uniforms.uBackSize.value = 8 / Math.sqrt(density);
+    this.uniforms.uDensity.value = density;   // the stipple lines spread out at low density
     return opacity;
   }
 
