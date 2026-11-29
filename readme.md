@@ -48,7 +48,7 @@ The latest version is the particle orb over the scarf, in `index.html` + `src/` 
 | `src/rosie/motion.js` | Breathing, the tap pulse and random boosts |
 | `src/rosie/input.js` | Drag to turn, tap to greet |
 
-To add a slider: add its default to `DEFAULTS` (per state) or `TUNE_DEFAULTS` (shared) in `config.js`, add a line to `src/ui/controls.js`, and read it from `live` (or `tune`) where it's used.
+To add a slider: add its default to `DEFAULTS` (per state) or `TUNE_DEFAULTS` (shared) in `config.js`, add a line to `src/ui/controls.js`, and read it from `live` (or `tune`) where it's used. If it only does something under some settings (a metal-only slider, say), give it a `when(preset, tune)`: the panel hides it whenever that is false, so every slider shown has an effect.
 
 ## Using the presence console in an app
 

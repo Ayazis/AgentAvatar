@@ -19,6 +19,7 @@ function itemHTML(it) {
 export class Panel {
   #sliders = {};     // id → { el, show }
   #rayRatio = 1;
+  #conditional = [];  // { el, when }: controls that do something only under some settings (see controls.js)
 
   /**
    * @param root      the .panel element: it holds .states buttons, #editing, #controls and the reset / copy buttons
@@ -31,6 +32,11 @@ export class Panel {
     root.querySelector('#controls').innerHTML = groups.map(g =>
       `<details class="group"><summary>${g.group}</summary>${g.items.map(itemHTML).join('')}</details>`).join('');
     const $ = id => root.querySelector('#' + id);
+    // each item is one element after its group's summary: keep the ones that only work under some settings
+    root.querySelectorAll('#controls details').forEach((d, gi) => [...d.children].slice(1).forEach((el, i) => {
+      const { when } = groups[gi].items[i];
+      if (when) this.#conditional.push({ el, when });
+    }));
 
     for (const it of groups.flatMap(g => g.items)) {
       const id = it.slider || it.select;
@@ -45,7 +51,7 @@ export class Panel {
     // the boost targets: ticks, shared by all states
     for (const box of root.querySelectorAll('[data-flare]')) {
       box.checked = !!settings.tune.flareOn[box.dataset.flare];
-      box.addEventListener('change', () => { settings.tune.flareOn[box.dataset.flare] = box.checked; settings.save(); });
+      box.addEventListener('change', () => { settings.tune.flareOn[box.dataset.flare] = box.checked; settings.save(); this.#showWhen(); });
     }
     $('boostNow').onclick = () => orb.boost();
 
@@ -84,6 +90,7 @@ export class Panel {
         if (this.lockRays.checked && (id === 'core' || id === 'rays')) this.#linkRays(id);
       }
       settings.save();
+      this.#showWhen();
     });
   }
 
@@ -93,6 +100,13 @@ export class Panel {
     const { tune, target } = this.settings;
     for (const id in this.#sliders) this.#set(id, id in tune ? tune[id] : target[id]);
     this.#keepRayRatio();
+    this.#showWhen();
+  }
+
+  /** Hide every control that would do nothing under the current settings, and show it again once it would. */
+  #showWhen() {
+    const { tune, target } = this.settings;
+    for (const { el, when } of this.#conditional) el.hidden = !when(target, tune);
   }
 
   #keepRayRatio() { const p = this.settings.target; this.#rayRatio = p.rays / Math.max(p.core, .01); }
