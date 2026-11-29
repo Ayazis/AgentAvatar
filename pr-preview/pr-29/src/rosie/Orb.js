@@ -22,7 +22,7 @@ import { createScarfPass } from './scarf.js';
 import { Breath, Boosts } from './motion.js';
 import { Resolution } from './resolution.js';
 
-const _q = new THREE.Quaternion(), _twist = new THREE.Quaternion();
+const _q = new THREE.Quaternion(), _twist = new THREE.Quaternion(), _inv = new THREE.Quaternion(), _a = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0), _right = new THREE.Vector3(1, 0, 0);   // the screen's axes: the camera looks straight down -z
 import { Barrier } from './barrier.js';
 
@@ -103,6 +103,8 @@ export class Orb {
     // set by the input (see input.js): dx, dy are the turns dragged since the last frame, vx, vy the spin after a throw,
     // all in radians about the screen's axes (dx about the vertical, dy about the horizontal). q is how she's turned.
     this.drag = { dx: 0, dy: 0, vx: 0, vy: 0, active: false, q: new THREE.Quaternion() };
+    // right-drag turns the whole orb (core, particles, ribbons and all), and it stays where it is put: dx, dy as above
+    this.view = { dx: 0, dy: 0 };
 
     this.rebuildShell();
     this.resize();
@@ -196,8 +198,10 @@ export class Orb {
     }
     // Each turn is about the screen's axes, applied on top of how she's already turned, so dragging left always turns
     // her left and dragging up always tips her up, however she's turned (Euler angles would swap them once she's over).
-    _q.setFromAxisAngle(_up, drag.dx); drag.q.premultiply(_q);
-    _q.setFromAxisAngle(_right, drag.dy); drag.q.premultiply(_q);
+    // (the screen's axes as seen inside the orb, however the right button has turned it)
+    _inv.copy(this.orb.quaternion).invert();
+    _q.setFromAxisAngle(_a.copy(_up).applyQuaternion(_inv), drag.dx); drag.q.premultiply(_q);
+    _q.setFromAxisAngle(_a.copy(_right).applyQuaternion(_inv), drag.dy); drag.q.premultiply(_q);
     drag.dx = drag.dy = 0;
     // her turn about her own up axis (the twist); the rest is how far she's tipped over
     const twist = _twist.set(0, drag.q.y, 0, drag.q.w);
@@ -212,7 +216,12 @@ export class Orb {
     this.halo.group.rotation.y = this.#turn * .3 + yaw;
     this.orb.position.y = .025 * Math.sin(t * .8);
     this.orb.scale.setScalar(1 + .014 * breath + .05 * pulse);                 // the shell swells as she breathes in
-    this.core.heart.quaternion.copy(this.camera.quaternion);
+    // the whole orb, as turned with the right button
+    const view = this.view;
+    _q.setFromAxisAngle(_up, view.dx); this.orb.quaternion.premultiply(_q);
+    _q.setFromAxisAngle(_right, view.dy); this.orb.quaternion.premultiply(_q);
+    view.dx = view.dy = 0;
+    this.core.heart.quaternion.copy(this.orb.quaternion).invert().multiply(this.camera.quaternion);   // still facing the camera
     this.barrier.solid = !!+tune.solidPlates;
     this.rays.model = +tune.rayModel;
     this.rays.hemScale = +tune.shellMaterial > .5 ? .15 : 1;
@@ -238,6 +247,7 @@ export class Orb {
     su.uBloomLight.value = live.scarfBloom;
     su.uDotLight.value = live.scarfDots;
     su.uCode.value = tune.scarfMode;
+    su.uShowScarf.value = +tune.showScarf;
     su.uRelief.value = tune.scarfRelief;
     this.shell.uniforms.uPlateBloom.value = live.plateBloom * 3;
     this.shell.setMaterial(+tune.shellMaterial, +tune.metalSheet);

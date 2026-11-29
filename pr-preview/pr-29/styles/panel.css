@@ -87,3 +87,4 @@ label.check input { accent-color: var(--accent); margin: 0; }
   #nav svg { width: 20px; height: 20px; }
   #controls { overflow: visible; padding: 10px 16px; }
 }
+#controls [hidden] { display: none !important; }   /* controls that do nothing under the current settings */
