@@ -116,7 +116,7 @@ export class Swirls {
    * Move the wisps along (Swirl speed, relative to the tempo) and show as many as the Swirls count.
    * Call after the barrier has moved this frame.
    */
-  update({ dt, live, tempo }) {
+  update({ dt, live, tempo, flow }) {
     this.clock += dt * .44 * tempo * live.swirlSpeed;
     this.uniforms.uSwirl.value = live.swirls / MAX_SWIRLS;
     const B = this.barrier, M = this.#toFrame.copy(this.frame.matrix).invert();   // orb -> the turning frame
@@ -125,6 +125,10 @@ export class Swirls {
     this.streams.forEach((st, s) => {
       const u = this.clock * st.speed + st.phase, k = Math.floor(u / DU);
       this.#path(st, u, raw);
+      if (flow && live.flowPull > 0) {   // the flow bends the wisp's path (see parts/flow.js)
+        flow.vel(raw.x, raw.y, raw.z);
+        raw.x += flow.vx * live.flowPull * .4; raw.y += flow.vy * live.flowPull * .4; raw.z += flow.vz * live.flowPull * .4;
+      }
       if (st.k === null) this.#fill(st, s, k, M);
       B.follow(st, raw.x, raw.y, raw.z, catchUp, slide);
       head.set(B.x, B.y, B.z).applyMatrix4(M);
