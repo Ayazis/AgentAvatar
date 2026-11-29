@@ -24,8 +24,9 @@ export const num = v => v.toFixed(2);
 
 // tempoOf is passed in so this file stays free of the renderer
 export const controls = tempoOf => [
-  { group: 'Shell', items: [
-    { select: 'shellMaterial', label: 'Material', options: [[0, 'Denim'], [1, 'Brushed steel'], [2, 'Gold'], [3, 'Copper']] },
+  { group: 'Shell', icon: 'shell', items: [
+    { sub: 'Material' },
+    { select: 'shellMaterial', label: '', bare: true, options: [[0, 'Denim'], [1, 'Brushed steel'], [2, 'Gold'], [3, 'Copper']] },
     { sub: 'Metal', when: metal },
     { select: 'metalSheet', label: 'Made of', options: [[0, 'Flakes'], [1, 'One sheet per plate']], when: metal },
     { slider: 'flakeSize', label: 'Flake size', min: 1, max: 8, step: .05, fmt: times, when: flakes },
@@ -38,12 +39,13 @@ export const controls = tempoOf => [
     { slider: 'metalGlow', label: 'Glow', min: 0, max: 5, step: .01, fmt: v => v < .01 ? 'none' : times(v), when: metal },
     { note: 'Fewer, bigger flakes read as scales; more, smaller ones as smooth sheet metal. Polish sharpens the reflections, Hammering tilts each flake its own way.', when: flakes },
     { note: 'Polish sharpens the reflections, Hammering ripples the sheet.', when: sheet },
-    { sub: 'All plates' },
+    { sub: 'Plates' },
     { slider: 'shellOpacity', label: 'Opacity', min: 0, max: 1, step: .01, fmt: v => v < .01 ? 'see-through' : v > .99 ? 'solid' : `${Math.round(v * 100)} % solid` },
     { slider: 'open', label: 'Opening', min: 0, max: 1.6, step: .01, fmt: v => v < .01 ? 'sealed' : `${Math.round(v * 100)} % open` },
     { slider: 'tilt', label: 'Angle deviation', min: 0, max: 45, step: .5, fmt: v => v < .25 ? 'aligned' : `up to ${v.toFixed(1)}°` },
     { slider: 'spin', label: 'Turn speed', min: 0, max: 1.2, step: .005, fmt: v => `${pace(v / .12)} · ${v.toFixed(2)}` },
-    { slider: 'count', label: 'Plates', min: 2, max: 40, step: 1, fmt: v => `${Math.round(v)}${{ 4: ' · tetrahedron', 6: ' · cube', 8: ' · octahedron', 12: ' · dodecahedron', 20: ' · icosahedron' }[Math.round(v)] || ''}` },
+    { sub: 'Geometry' },
+    { slider: 'count', stepper: true, label: 'Plate count', min: 2, max: 40, step: 1, fmt: v => `${Math.round(v)}${{ 4: ' · tetrahedron', 6: ' · cube', 8: ' · octahedron', 12: ' · dodecahedron', 20: ' · icosahedron' }[Math.round(v)] || ''}` },
     { select: 'shape', label: 'Plate shape', options: SHAPES },
     { slider: 'shapeSize', label: 'Shape size', min: .4, max: 1.6, step: .01, fmt: v => `× ${v.toFixed(2)}${v >= 1.25 ? ' · cut by its neighbours' : ''}`, when: (p, t) => +t.shape !== 0 },
     { select: 'solidPlates', label: 'Plates are', options: [[1, 'Solid: through the gaps only'], [0, 'Ghosts: pass straight through']] },
@@ -51,7 +53,7 @@ export const controls = tempoOf => [
     { slider: 'density', label: 'Density', min: .3, max: 8, step: .05, fmt: times },
     { note: 'More density lays more particles in each plate. Above 2 it is for big screens and zooming in; rebuilding takes a moment.' },
   ] },
-  { group: 'Core &amp; rays', items: [
+  { group: 'Core &amp; rays', icon: 'core', items: [
     { slider: 'core', label: 'Core glow', min: 0, max: 2.5, step: .01 },
     { lockRays: 'Core rays follow core glow' },
     { sub: 'Core rays', hint: 'through the gaps' },
@@ -64,7 +66,7 @@ export const controls = tempoOf => [
     { slider: 'hemRays', label: 'Intensity', min: 0, max: 3, step: .01 },
     { slider: 'hemLength', label: 'Length', min: .1, max: 1, step: .01, fmt: length, when: p => p.hemRays > 0 },
   ] },
-  { group: 'Particles &amp; glow', items: [
+  { group: 'Particles &amp; glow', icon: 'particles', items: [
     { slider: 'size', label: 'Particle size', min: .4, max: 2.5, step: .01, fmt: times },
     { slider: 'swirls', label: 'Swirls', min: 0, max: 7, step: 1, fmt: count('wisp', 'wisps') },
     { slider: 'swirlSpeed', label: 'Swirl speed', min: 0, max: 3, step: .01, fmt: paced, when: p => Math.round(p.swirls) > 0 },
@@ -72,7 +74,7 @@ export const controls = tempoOf => [
     { slider: 'plateBloom', label: 'Plate bloom', min: 0, max: 3, step: .01, fmt: v => v < .01 ? 'rims only' : times(v) },
     { note: 'How much the plates facing you glow in the bloom. Their rims glow anyway.' },
   ] },
-  { group: 'Ribbons &amp; swirl dust', items: [
+  { group: 'Ribbons &amp; swirl dust', icon: 'ribbons', items: [
     { note: 'No ribbons or swirl dust while Brightness (in Mood) is at Off’s level, 0.16 or lower: raise it to tune them.', when: p => !awake(p) },
     { sub: 'Ribbons', hint: 'from the main console', when: awake },
     { slider: 'ribCount', label: 'Count', min: 0, max: 3, step: 1, fmt: count('ribbon', 'ribbons'), when: awake },
@@ -86,7 +88,7 @@ export const controls = tempoOf => [
     { slider: 'dustBright', label: 'Brightness', min: 0, max: 3, step: .01, when: p => awake(p) && p.dustAmount > 0 },
     { slider: 'dustSpeed', label: 'Speed', min: 0, max: 4, step: .01, fmt: paced, when: p => awake(p) && p.dustAmount > 0 },
   ] },
-  { group: 'Mood', items: [
+  { group: 'Mood', icon: 'mood', items: [
     { slider: 'power', label: 'Brightness', min: 0, max: 1.6, step: .01 },
     { slider: 'energy', label: 'Energy', min: 0, max: 1.5, step: .01,
       fmt: v => `${v < .1 ? 'asleep' : v < .4 ? 'calm' : v < .8 ? 'lively' : v < 1.2 ? 'busy' : 'frantic'} · tempo ×${tempoOf(v).toFixed(2)}` },
@@ -96,7 +98,7 @@ export const controls = tempoOf => [
     { slider: 'breathDepth', label: 'Breathing depth', min: 0, max: 3, step: .01 },
     { note: 'One breath takes about 5 seconds at rate 1. Depth sets how much the shell, core, dust, rays, ribbons and scarf light swell with it.' },
   ] },
-  { group: 'Pulse &amp; random boosts', items: [
+  { group: 'Pulse &amp; random boosts', icon: 'pulse', items: [
     { slider: 'pulse', label: 'Tap pulse', min: 0, max: 3, step: .01 },
     { note: 'Tap the orb (without dragging) to greet her.' },
     { sub: 'Random boosts', hint: 'a value rises for a moment' },
@@ -107,7 +109,7 @@ export const controls = tempoOf => [
                 ribBright: 'Ribbons', dustBright: 'Swirl dust', energy: 'Energy' } },
     { button: 'boostNow', label: 'Boost now', when: boosting },
   ] },
-  { group: 'Scarf', items: [
+  { group: 'Scarf', icon: 'scarf', items: [
     { select: 'showScarf', label: 'Scarf', options: [[1, 'Shown'], [0, 'Hidden']] },
     { select: 'scarfMode', label: 'Scarf light', options: [[1, 'Code: lit by the orb'], [0, 'Painted: lit / bright images']], when: scarfOn },
     { slider: 'scarfLight', label: 'Scarf light strength', min: 0, max: 2.5, step: .01, when: scarfCode },
@@ -125,7 +127,7 @@ export const controls = tempoOf => [
     { slider: 'lit', label: 'Light level', min: 0, max: 2, step: .01 },
     { note: 'The warm glow on the floor; on the painted scarf also which image: 0 unlit, 1 lit, 2 bright.' },
   ] },
-  { group: 'Performance', items: [
+  { group: 'Performance', icon: 'performance', items: [
     { select: 'resolution', label: 'Resolution', options: [[0, 'Auto: fewer pixels when frames are slow'], [2, 'Sharp · 2×'], [1.5, '1.5×'], [1, '1×'], [.75, '0.75× (fastest)']] },
     { note: 'Auto starts as sharp as the screen (up to 2×) and steps down when the frame rate drops, but only while that makes it faster. The resolution in use is shown next to the frame rate, top right.' },
   ] },

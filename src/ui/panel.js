@@ -5,9 +5,23 @@ import { controls, num } from './controls.js';
 
 const title = s => s[0].toUpperCase() + s.slice(1);
 
+// the nav icons, one per group (24×24, stroked)
+const ICONS = {
+  shell: '<path d="M12 4 3 8.5l9 4.5 9-4.5z"/><path d="m3 12.5 9 4.5 9-4.5M3 16.5l9 4.5 9-4.5"/>',
+  core: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
+  particles: '<circle cx="12" cy="4" r="1.3"/><circle cx="6" cy="10" r="1.3"/><circle cx="18" cy="10" r="1.3"/><circle cx="12" cy="13" r="1.3"/><circle cx="4" cy="17" r="1.3"/><circle cx="20" cy="17" r="1.3"/><circle cx="12" cy="20" r="1.3"/>',
+  ribbons: '<path d="M3 10c3-3 6-3 9 0s6 3 9 0M3 15c3-3 6-3 9 0s6 3 9 0"/>',
+  mood: '<path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 1.5-2.2-.6-1.4.3-2.8 1.8-2.8H18a3 3 0 0 0 3-3c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>',
+  pulse: '<path d="M2 12h5l2.5-6 4 13 3-7H22"/>',
+  scarf: '<path d="M3 9c3-3 5 1 9-1s6-3 9 0v6c-3-3-5-2-9 0s-6-2-9 1z"/>',
+  performance: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 14H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 10h.1a2 2 0 1 1 0 4z"/>',
+};
+const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ''}</svg>`;
+
 function itemHTML(it) {
+  if (it.stepper) return `<div class="row stepper"><span>${it.label}</span><div class="step"><button type="button" data-step="-1" aria-label="Fewer">−</button><input id="${it.slider}" type="number" min="${it.min}" max="${it.max}" step="${it.step}"><button type="button" data-step="1" aria-label="More">+</button></div><output id="o-${it.slider}" class="sr"></output></div>`;
   if (it.slider) return `<label>${it.label} <output id="o-${it.slider}"></output><input id="${it.slider}" type="range" min="${it.min}" max="${it.max}" step="${it.step}"></label>`;
-  if (it.select) return `<label>${it.label} <select id="${it.select}">${it.options.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`;
+  if (it.select) return `<label class="row${it.bare ? ' bare' : ''}">${it.label} <select id="${it.select}">${it.options.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`;
   if (it.lockRays) return `<label class="check"><input id="lockRays" type="checkbox" checked> ${it.lockRays}</label>`;
   if (it.sub) return `<div class="sub">${it.sub}${it.hint ? ` <span>${it.hint}</span>` : ''}</div>`;
   if (it.note) return `<div class="note">${it.note}</div>`;
@@ -22,21 +36,44 @@ export class Panel {
   #conditional = [];  // { el, when }: controls that do something only under some settings (see controls.js)
 
   /**
-   * @param root      the .panel element: it holds .states buttons, #editing, #controls and the reset / copy buttons
+   * @param root      the .app element: it holds the .states buttons, #nav, #editing, #controls and the reset / copy buttons
    * @param settings  a Settings
    * @param orb       the Orb, rebuilt when a build setting changes and boosted by Boost now
    */
   constructor(root, settings, orb) {
     this.root = root; this.settings = settings; this.orb = orb;
     const groups = controls(tempoOf);
-    root.querySelector('#controls').innerHTML = groups.map(g =>
-      `<details class="group"><summary>${g.group}</summary>${g.items.map(itemHTML).join('')}</details>`).join('');
+    root.querySelector('#nav').innerHTML = groups.map((g, i) =>
+      `<button type="button" role="tab" data-page="${i}">${icon(g.icon)}<span>${g.group}</span></button>`).join('');
+    root.querySelector('#controls').innerHTML = groups.map((g, i) =>
+      `<section class="page" data-page="${i}" role="tabpanel">${g.items[0].sub ? '' : `<div class="sub">${g.group}</div>`}${g.items.map(itemHTML).join('')}</section>`).join('');
     const $ = id => root.querySelector('#' + id);
-    // each item is one element after its group's summary: keep the ones that only work under some settings
-    root.querySelectorAll('#controls details').forEach((d, gi) => [...d.children].slice(1).forEach((el, i) => {
+    // each item is one element of its page (after the group-name heading, when the page has one): keep the ones that
+    // only work under some settings
+    root.querySelectorAll('#controls .page').forEach((d, gi) => [...d.children].slice(groups[gi].items[0].sub ? 0 : 1).forEach((el, i) => {
       const { when } = groups[gi].items[i];
       if (when) this.#conditional.push({ el, when });
     }));
+
+    // one group at a time, picked from the nav; remembered between visits
+    const showPage = i => {
+      root.querySelectorAll('[data-page]').forEach(el => el.classList.toggle('on', el.dataset.page === String(i)));
+      root.querySelector('#controls').scrollTop = 0;
+      try { localStorage.setItem('rosie.tunePage', i); } catch {}
+    };
+    root.querySelectorAll('#nav button').forEach(b => b.onclick = () => showPage(b.dataset.page));
+    let page = 0; try { page = +localStorage.getItem('rosie.tunePage') || 0; } catch {}
+    showPage(Math.min(page, groups.length - 1));
+
+    // steppers: − and + nudge the number by one step
+    root.querySelectorAll('.step').forEach(box => {
+      const input = box.querySelector('input');
+      box.querySelectorAll('button').forEach(b => b.onclick = () => {
+        const v = Math.min(+input.max, Math.max(+input.min, +input.value + b.dataset.step * +input.step));
+        if (v !== +input.value) { input.value = v; input.dispatchEvent(new Event('input')); }
+      });
+      input.addEventListener('change', () => { input.value = Math.min(+input.max, Math.max(+input.min, Math.round(+input.value) || +input.min)); input.dispatchEvent(new Event('input')); });
+    });
 
     for (const it of groups.flatMap(g => g.items)) {
       const id = it.slider || it.select;
@@ -77,7 +114,10 @@ export class Panel {
 
   #bindValue(id, el, out, fmt) {
     const { settings } = this;
-    const show = () => { if (out) out.textContent = fmt(+el.value); };
+    const show = () => {
+      if (out) out.textContent = fmt(+el.value);
+      if (el.type === 'range') el.style.setProperty('--fill', `${(el.value - el.min) / (el.max - el.min) * 100}%`);
+    };
     this.#sliders[id] = { el, show };
     let rebuild;
     el.addEventListener('input', () => {
