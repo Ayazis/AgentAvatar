@@ -38,6 +38,9 @@ const BANDS = [
 
 const lean = rnd => { const d = randomDir(rnd); return { bx: d.x, by: d.y, bz: d.z, seen: -9 }; };   // see Barrier.follow
 
+const GROW = 1.6;   // seconds for a particle that comes in to travel out from the core
+const gone = pts => { for (const p of pts) p.grow = 0; };
+
 export class Ribbons {
   #raw = new Float64Array(3 * Math.max(RIB_TRAIL, DUST_TRAIL));
 
@@ -76,6 +79,7 @@ export class Ribbons {
   update({ dt, t, live, tempo, breath, pulse }) {
     const alive = aliveOf(live.power);   // Off: none, Idle and Working: all
     this.n = 0;
+    this.dt = dt;
     this.catchUp = 1 - Math.exp(-dt * 3);
     this.slide = dt * .5 * Math.max(.3, tempo);
     this.#ribbons(dt, t, live, tempo, breath, pulse, alive);
@@ -92,13 +96,17 @@ export class Ribbons {
 
   // move particle p's head along its path, held back by the plates, and draw its trail of `trail` points behind
   // the head, shifted with it; each point's look comes from look(k, out)
+  // A particle that has just come in (more of them, or she woke up) starts at the core and travels out to its place:
+  // p.grow runs 0 -> 1 from when it comes in. One already there keeps its place and just follows the new settings.
   #draw(p, trail, look) {
     const r = this.#raw, B = this.barrier;
     B.follow(p, r[0], r[1], r[2], this.catchUp, this.slide);
     const dx = B.x - r[0], dy = B.y - r[1], dz = B.z - r[2];
+    p.grow = Math.min(1, (p.grow || 0) + this.dt / GROW);
+    const g = p.grow * p.grow * (3 - 2 * p.grow);
     for (let k = 0; k < trail; k++) {
       const o = this.n++;
-      this.pos[o * 3] = r[k * 3] + dx; this.pos[o * 3 + 1] = r[k * 3 + 1] + dy; this.pos[o * 3 + 2] = r[k * 3 + 2] + dz;
+      this.pos[o * 3] = (r[k * 3] + dx) * g; this.pos[o * 3 + 1] = (r[k * 3 + 1] + dy) * g; this.pos[o * 3 + 2] = (r[k * 3 + 2] + dz) * g;
       look(k, o);
     }
   }
@@ -113,11 +121,11 @@ export class Ribbons {
       const ax = rb.tx + .16 * Math.sin(t * .13 + rb.phase), az = rb.tz + .22 * Math.sin(t * .11 + rb.phase * 1.3);
       rb.cx = Math.cos(ax); rb.sx = Math.sin(ax); rb.cz = Math.cos(az); rb.sz = Math.sin(az);
     }
-    if (ribA <= .002) return;
+    if (ribA <= .002) { gone(this.ribPts); return; }
     const frac = L.ribAmount / MAX_RIBBON_PARTICLES;
     for (const p of this.ribPts) {
       const vis = Math.min(1, Math.max(0, L.ribCount - p.i));
-      if (p.d >= frac || vis <= 0) continue;
+      if (p.d >= frac || vis <= 0) { p.grow = 0; continue; }
       const rb = this.bands[p.i];
       const sPos = p.s0 + rb.head * .85;
       let rel = (((rb.head - sPos) % TAU) + TAU) % TAU / TAU;
@@ -148,10 +156,10 @@ export class Ribbons {
   // swirl dust: loose particles on tilted orbits, some breathing in and out of the orb, each with a short trail
   #dust(dt, t, L, tempo, pulse, alive) {
     this.dustClock += dt * L.dustSpeed * (.1 + .9 * alive) * tempo;
-    if (alive <= .002) return;
+    if (alive <= .002) { gone(this.dustPts); return; }
     const dfrac = L.dustAmount / MAX_DUST_PARTICLES;
     for (const p of this.dustPts) {
-      if (p.d >= dfrac) continue;
+      if (p.d >= dfrac) { p.grow = 0; continue; }
       let r = p.r;
       if (p.breathe) r *= .25 + .75 * (.5 + .5 * Math.cos(t * .45 + p.bph));
       r *= 1 + .5 * pulse;                                              // the tap pushes the dust out

@@ -3,7 +3,8 @@
 const KEY = 'rosie-view-zoom';
 const MIN = .5, MAX = 4;
 
-export function bindZoom(button, orb) {
+/** @param canvas  the stage: the wheel over it zooms too */
+export function bindZoom(button, orb, canvas) {
   const label = button.querySelector('output');
   const set = z => {
     z = Math.min(MAX, Math.max(MIN, z));
@@ -28,6 +29,8 @@ export function bindZoom(button, orb) {
   const end = e => { if (button.hasPointerCapture(e.pointerId)) button.releasePointerCapture(e.pointerId); button.classList.remove('dragging'); };
   button.addEventListener('pointerup', end);
   button.addEventListener('pointercancel', end);
-  button.addEventListener('wheel', e => { e.preventDefault(); set(orb.zoom * Math.exp(-e.deltaY / 500)); }, { passive: false });
+  const wheel = e => { e.preventDefault(); set(orb.zoom * Math.exp(-e.deltaY / 500)); };
+  button.addEventListener('wheel', wheel, { passive: false });
+  canvas?.addEventListener('wheel', wheel, { passive: false });
   button.addEventListener('dblclick', () => set(1));
 }
