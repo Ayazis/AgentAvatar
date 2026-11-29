@@ -4,7 +4,7 @@
 // The plates are walls (see barrier.js). Each head follows a looping path through and around the shell, but where
 // the path runs into a plate the head is held at its face, flows along it to a seam and slips through there. The
 // wisp's centre line is where its head has really been: the last HIST points, one every DU of path, kept in a
-// small texture in the shell's turning frame, so the smoke turns with the plates and stays on its side of them.
+// small texture in the wisps' own frame (fixed in the orb: dragging turns the plates past the wisps, not them).
 // In the shader each strand keeps to the same side of every plate as the centre line, and the bundle narrows where
 // it crosses the shell, to squeeze through a seam.
 import * as THREE from 'three';
@@ -68,7 +68,7 @@ const V3 = THREE.Vector3;
 export class Swirls {
   /**
    * @param barrier the plates as walls (see barrier.js)
-   * @param frame   the group the wisps are drawn in: the shell's turning frame (Orb's spin), a child of the orb
+   * @param frame   the group the wisps are drawn in, a child of the orb (not the shell's turning frame)
    */
   constructor(barrier, frame) {
     const STREAMS = MAX_SWIRLS, STRANDS = 9, PER = 460, rnd = mulberry32(41);
@@ -100,15 +100,16 @@ export class Swirls {
                       uHeadU: { value: new Array(STREAMS).fill(0) }, uOut: { value: new Array(STREAMS).fill(99) },
                       uVis: { value: new Array(STREAMS).fill(1) }, uHold: { value: new Array(STREAMS).fill(0) } };
     this.object = points(shaderPointsGeometry(a.aT.length, a), pointsMaterial(this.uniforms, SWIRL_VERT));
-    this.clock = 0;
+    this.clock = 0; this.reach = 1;
     this.#toFrame = new THREE.Matrix4();
   }
   #toFrame;
 
   // the head's own path: a loop round the stream's axis, dipping inside the shell and back out (orb space)
   #path(st, u, out) {
-    const r = .85 + .49 * Math.sin(u * .63 + st.shape * 6.28);
-    const h = .38 * Math.sin(u * 1.37 + st.shape * 9) + .12 * Math.sin(u * 3.1);
+    // Swirl reach widens the loop (and its rise and fall with it), so more of it runs outside the shell
+    const R = this.reach, r = (.85 + .49 * Math.sin(u * .63 + st.shape * 6.28)) * R;
+    const h = (.38 * Math.sin(u * 1.37 + st.shape * 9) + .12 * Math.sin(u * 3.1)) * R;
     const c = Math.cos(u) * r, s = Math.sin(u) * r;
     return out.set(st.e1.x * c + st.e2.x * s + st.n.x * h, st.e1.y * c + st.e2.y * s + st.n.y * h, st.e1.z * c + st.e2.z * s + st.n.z * h);
   }
@@ -121,6 +122,7 @@ export class Swirls {
    */
   update({ dt, live, target, tempo, flow }) {
     this.clock += dt * .44 * tempo * live.swirlSpeed;
+    this.reach = live.swirlReach ?? 1;
     const B = this.barrier, M = this.#toFrame.copy(this.frame.matrix).invert();   // orb -> the turning frame
     const catchUp = 1 - Math.exp(-dt * 3), slide = dt * .45 * Math.max(.3, tempo);
     const raw = new V3(), head = new V3(), v = new V3();
