@@ -154,6 +154,7 @@ const PLATE_VERT = `
   uniform float uTime, uPower, uCore, uEnergy, uSize, uPx, uDist, uGain, uPlateBloom, uMaterial, uFlakeSize, uFlakeKeep,
     uShine, uPolish, uHammer, uBrush, uSparkle, uMetalGlow, uSheet, uDensity;
   varying vec3 vCol; varying float vHot, vBloom;
+  const float MIN_PX = 2.5;   // the smallest glowing point drawn, in device pixels (see the end)
   void main(){
     vec4 mv = modelViewMatrix * vec4(position, 1.);
     vec3 n = normalize(normalMatrix * normalize(position));
@@ -250,6 +251,11 @@ const PLATE_VERT = `
       if (!metal) { float k = max(px, 1.) * max(px, 1.) / (uDensity * max(s, 1.) * max(s, 1.)); col *= k; vBloom *= k; }
       px = s;
     } else if (!metal) col *= inversesqrt(uDensity);
+    // Glowing points smaller than about 2.5 pixels flicker as they move: each frame one lands a little differently on
+    // the pixel grid, and a soft dot that small is lit on one, two or four pixels by turns. At 2x they are big enough;
+    // at lower resolutions they weren't. So draw them at least that big, dimmed by the area they grew by (a sprite's
+    // light goes with its area), which keeps the same light, spread smoothly over the pixels it falls on.
+    if (!metal && px > 0. && px < MIN_PX) { float k = max(px, 1.) / MIN_PX; col *= k * k; vBloom *= k * k; px = MIN_PX; }
     gl_PointSize = px;
     // a point of size 0 is still drawn a pixel wide (GPUs clamp the size to at least 1): hidden flakes and rivets would
     // leave solid dots, so move them off screen instead
