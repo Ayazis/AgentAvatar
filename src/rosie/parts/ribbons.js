@@ -39,7 +39,10 @@ const BANDS = [
 const lean = rnd => { const d = randomDir(rnd); return { bx: d.x, by: d.y, bz: d.z, seen: -9 }; };   // see Barrier.follow
 
 const SPREAD = [.15, .85, .5];   // where each ribbon sits between a range's Min and Max (before its slow drift)
-const GROW = 1.6;   // seconds for a particle that comes in to travel out from the core
+const GROW = 1.6;   // seconds for a particle to travel out from the core to its place
+const UNSPOOL = 1.4; // seconds between a ribbon's head and its tail leaving the core, when the ribbon comes in
+const smooth01 = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+const ribAOf = (L, alive) => alive ** 1.5 * .85 * L.ribBright;
 const gone = pts => { for (const p of pts) p.grow = 0; };
 
 export class Ribbons {
@@ -98,9 +101,8 @@ export class Ribbons {
 
   // move particle p's head along its path, held back by the plates, and draw its trail of `trail` points behind
   // the head, shifted with it; each point's look comes from look(k, out)
-  // A particle that has just come in (more of them, or she woke up) starts at the core and travels out to its place:
-  // p.grow runs 0 -> 1 from when it comes in. One already there keeps its place and just follows the new settings.
-  #draw(p, trail, look) {
+  // g: how far out from the core it is, 0 (at the core) .. 1 (at its place)
+  #draw(p, trail, look, g) {
     const r = this.#raw, B = this.barrier;
     if (this.flow) {   // shift the whole trail by the flow at its head
       const F = this.flow; F.vel(r[0], r[1], r[2]);
@@ -109,8 +111,6 @@ export class Ribbons {
     }
     B.follow(p, r[0], r[1], r[2], this.catchUp, this.slide);
     const dx = B.x - r[0], dy = B.y - r[1], dz = B.z - r[2];
-    p.grow = Math.min(1, (p.grow || 0) + this.dt / GROW);
-    const g = p.grow * p.grow * (3 - 2 * p.grow);
     for (let k = 0; k < trail; k++) {
       const o = this.n++;
       this.pos[o * 3] = (r[k * 3] + dx) * g; this.pos[o * 3 + 1] = (r[k * 3 + 1] + dy) * g; this.pos[o * 3 + 2] = (r[k * 3 + 2] + dz) * g;
@@ -122,7 +122,7 @@ export class Ribbons {
   #ribbons(dt, t, L, tempo, breath, pulse, alive) {
     this.yaw += dt * .22 * (.15 + .85 * alive) * L.ribSpeed * tempo;
     const pace = .12 + .88 * alive, gy = this.yaw * .45, cgy = Math.cos(gy), sgy = Math.sin(gy);
-    const ribA = alive ** 1.5 * .85 * L.ribBright;
+    const ribA = ribAOf(L, alive);
     this.bands.forEach((rb, i) => {
       // each ribbon's own width and orbit size, somewhere between Min and Max: spread over the ribbons, drifting slowly
       const f = Math.min(1, Math.max(0, SPREAD[i] + .25 * Math.sin(t * .05 + rb.phase * 1.7)));
@@ -132,6 +132,10 @@ export class Ribbons {
       rb.spd = L.ribSpeed * m('Speed'); rb.bright = m('Bright'); rb.amount = m('Amount');
       rb.head += dt * rb.speed * (1 + .3 * Math.sin(t * .37 + rb.phase)) * rb.spd * pace * tempo;
       const ax = rb.tx + .16 * Math.sin(t * .13 + rb.phase), az = rb.tz + .22 * Math.sin(t * .11 + rb.phase * 1.3);
+      // a ribbon that comes in (more ribbons, or she woke up) comes out of the core head first (see the particles)
+      const shown = ribAOf(L, alive) > .002 && L.ribCount - i > 0 && rb.bright > 0 && rb.amount > 0;
+      if (shown && !rb.shown) rb.born = t;
+      rb.shown = shown;
       rb.cx = Math.cos(ax); rb.sx = Math.sin(ax); rb.cz = Math.cos(az); rb.sz = Math.sin(az);
     });
     if (ribA <= .002) { gone(this.ribPts); return; }
@@ -147,6 +151,12 @@ export class Ribbons {
       const arc = Math.pow(1 - rel, 1.1) * Math.min(1, rel / .03) * 1.5;
       if (arc * rA < .01) continue;
       const tw = .88 + .12 * Math.sin(t * 1.3 + p.k * 20);
+      // coming out of the core: the head leaves first and the rest streams out behind it, each particle carrying on
+      // along its orbit while it travels out, so the ribbon unspools from the core in a spiral. A particle added to a
+      // ribbon already out (more Amount) just fades in where it is.
+      const e = smooth01((t - (rb.born ?? -99) - rel * UNSPOOL) / GROW);
+      if (e <= 0) continue;
+      p.grow = Math.min(1, (p.grow || 0) + dt / .5);
       for (let k = 0; k < RIB_TRAIL; k++) {
         const sk = sPos - k * Math.sign(rb.speed) * .022 * (.4 + .6 * rb.spd);
         const r = 1.55 + .14 * Math.sin(3 * sk + t * .5 + rb.phase) + .07 * Math.sin(5 * sk - t * .35) + .04 * breath + .1 * pulse;
@@ -161,9 +171,10 @@ export class Ribbons {
         const XX = X * cgy + z1 * sgy, ZZ = -X * sgy + z1 * cgy;
         this.#raw3(k, XX * S, -Y * S, ZZ * S);
       }
+      const fade = Math.min(1, e * 3) * p.grow;
       this.#draw(p, RIB_TRAIL, (k, o) => {
-        this.size[o] = p.s * 1.9 * (1 - k * .18); this.bright[o] = 1.5 * vis * arc * rA * p.a * tw * (k ? .5 / k : 1); this.col[o] = p.c;
-      });
+        this.size[o] = p.s * 1.9 * (1 - k * .18); this.bright[o] = 1.5 * vis * arc * rA * p.a * tw * fade * (k ? .5 / k : 1); this.col[o] = p.c;
+      }, e);
     }
   }
 
@@ -188,7 +199,8 @@ export class Ribbons {
         const x = lx * cn + z1 * sn, z = -lx * sn + z1 * cn;
         this.#raw3(k, x, y1 + p.lift + .015 * Math.sin(t * .7 + p.k), z);
       }
-      this.#draw(p, DUST_TRAIL, (k, o) => { this.size[o] = p.s * 1.7 * (1 - k * .22); this.bright[o] = bright * (k ? .38 / k : 1); this.col[o] = p.c; });
+      p.grow = Math.min(1, (p.grow || 0) + dt / GROW);   // new dust spirals out from the core along its orbit
+      this.#draw(p, DUST_TRAIL, (k, o) => { this.size[o] = p.s * 1.7 * (1 - k * .22); this.bright[o] = bright * (k ? .38 / k : 1); this.col[o] = p.c; }, smooth01(p.grow));
     }
   }
 }

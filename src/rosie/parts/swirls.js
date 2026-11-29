@@ -12,13 +12,14 @@ import { commonUniforms, pointsMaterial, shaderPointsGeometry, points, mulberry3
 import { BARRIER_GLSL } from '../barrier.js';
 
 export const MAX_SWIRLS = 7;
-const HIST = 256, DU = .02;   // a trail is at most 4.8 radians of path long: 240 points
+const HIST = 256, DU = .02;
+const GROW = 1.6;              // seconds for a wisp coming in to travel out from the core to its path   // a trail is at most 4.8 radians of path long: 240 points
 
 const SWIRL_VERT = `
   attribute float aT, aStrand, aSeed, aStream; attribute vec3 aN; attribute vec4 aParams;
   uniform float uTime, uPower, uEnergy, uSize, uPx, uDist, uSwirl;
   uniform sampler2D tHist;
-  uniform float uHeadK[${MAX_SWIRLS}], uHeadFrac[${MAX_SWIRLS}], uHeadU[${MAX_SWIRLS}];
+  uniform float uHeadK[${MAX_SWIRLS}], uHeadFrac[${MAX_SWIRLS}], uHeadU[${MAX_SWIRLS}], uOut[${MAX_SWIRLS}];
   varying vec3 vCol; varying float vHot;
   ${BARRIER_GLSL}
   vec3 slot(int s, float k){ return texelFetch(tHist, ivec2(int(mod(k, ${HIST}.)), s), 0).xyz; }
@@ -47,12 +48,13 @@ const SWIRL_VERT = `
     p += (vec3(fract(aSeed * 71.3), fract(aSeed * 13.7), fract(aSeed * 37.1)) - .5) * spread * .35;
     p = keepSide(p, c);
     float b = pow(1. - T, 1.3) * smoothstep(0., .03, T + .01);
+    b *= 1. - smoothstep(uOut[s] - .25, uOut[s], d);                        // a wisp coming in: no tail yet behind where it left the core
     float on = smoothstep(aStream + .01, aStream + .11, uSwirl);        // wisps come in one by one as uSwirl grows
     float tw = .75 + .25 * sin(uTime * (2. + aSeed * 6.) + aSeed * 40.);
     vec3 warm = mix(vec3(2.2, 1.3, .55), vec3(1.4, .32, .04), smoothstep(0., .5, T));
     vec3 cool = mix(vec3(.9, 1.6, 2.2), vec3(.12, .5, 1.5), smoothstep(0., .5, T));
     vec3 col = (aParams.z > .5 ? warm : cool) * b * tw * on * uPower * .6;
-    vec4 mv = modelViewMatrix * vec4(p * on * on * (3. - 2. * on), 1.);   // a wisp coming in pours out of the core
+    vec4 mv = modelViewMatrix * vec4(p, 1.);
     float near = clamp(.5 - (-mv.z - uDist) * .5, 0., 1.);
     col *= mix(.45, 1., near);
     gl_Position = projectionMatrix * mv;
@@ -95,7 +97,7 @@ export class Swirls {
     this.texture = new THREE.DataTexture(this.hist, HIST, STREAMS, THREE.RGBAFormat, THREE.FloatType);
     this.uniforms = { ...commonUniforms(), ...barrier.uniformsFor(frame), uSwirl: { value: 1 }, tHist: { value: this.texture },
                       uHeadK: { value: new Array(STREAMS).fill(0) }, uHeadFrac: { value: new Array(STREAMS).fill(0) },
-                      uHeadU: { value: new Array(STREAMS).fill(0) } };
+                      uHeadU: { value: new Array(STREAMS).fill(0) }, uOut: { value: new Array(STREAMS).fill(99) } };
     this.object = points(shaderPointsGeometry(a.aT.length, a), pointsMaterial(this.uniforms, SWIRL_VERT));
     this.clock = 0;
     this.#toFrame = new THREE.Matrix4();
@@ -125,11 +127,21 @@ export class Swirls {
     this.streams.forEach((st, s) => {
       const u = this.clock * st.speed + st.phase, k = Math.floor(u / DU);
       this.#path(st, u, raw);
+      // a wisp that comes in starts at the core: its head travels out to its path, the trail drawn out behind it
+      const on = live.swirls > s + .07;
+      if (on && st.on === false) { st.bornU = u; st.grow = 0; st.k = null; st.fromCore = true; }
+      st.on = on;
+      if (st.fromCore) {
+        st.grow = Math.min(1, st.grow + dt / GROW);
+        const g = st.grow * st.grow * (3 - 2 * st.grow);
+        raw.multiplyScalar(g);
+        if (st.grow >= 1 && u - st.bornU > 5) st.fromCore = false;
+      }
       if (flow && live.flowPull > 0) {   // the flow bends the wisp's path (see parts/flow.js)
         flow.vel(raw.x, raw.y, raw.z);
         raw.x += flow.vx * live.flowPull * .4; raw.y += flow.vy * live.flowPull * .4; raw.z += flow.vz * live.flowPull * .4;
       }
-      if (st.k === null) this.#fill(st, s, k, M);
+      if (st.k === null) st.fromCore ? this.#fromCore(st, s, k) : this.#fill(st, s, k, M);
       B.follow(st, raw.x, raw.y, raw.z, catchUp, slide);
       head.set(B.x, B.y, B.z).applyMatrix4(M);
       // the points of path the head passed since last frame, on the line from where it was to where it is
@@ -140,8 +152,17 @@ export class Swirls {
       this.uniforms.uHeadK.value[s] = ((k % HIST) + HIST) % HIST;
       this.uniforms.uHeadFrac.value[s] = u / DU - k;
       this.uniforms.uHeadU.value[s] = u;
+      this.uniforms.uOut.value[s] = st.fromCore ? u - st.bornU : 99;
     });
     this.texture.needsUpdate = true;
+  }
+
+  // a wisp coming in: the whole trail starts at the core
+  #fromCore(st, s, k) {
+    const zero = new V3();
+    for (let kk = k - HIST + 2; kk <= k + 1; kk++) this.#write(s, kk, zero);
+    st.k = k; st.u = k * DU; st.h.set(0, 0, 0);
+    st.seen = -9;                                        // follow() starts again where the path is now
   }
 
   // the first time: walk the head along the last stretch of its path, held back by the plates as they are now
