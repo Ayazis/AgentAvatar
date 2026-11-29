@@ -157,7 +157,10 @@ const HIT_VERT = `
     vS1 = e1.xy; vS2 = e2.xy / max(length(e2.xy), 1e-4) * max(length(e2.xy), .22);
     mat3 Ri = transpose(R) / (sc * sc);
     vE1 = Ri * e1; vE2 = Ri * e2; vP = position;
-    vAge = a; vE = aE * live * uHitGlow * uPower;
+    vAge = a;
+    // only the half of the shell facing us: the plates don't hide what is behind them, so a hit on the far side
+    // would shine through the orb
+    vE = aE * live * uHitGlow * uPower * smoothstep(0., .25, n.z);
     vSeed = fract(sin(dot(position, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
   }`;
 
