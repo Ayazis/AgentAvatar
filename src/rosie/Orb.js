@@ -10,6 +10,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { Backdrop } from './backdrop.js';
 import { ORB_Y, FOV, DIST, tempoOf, GROUP_OFF } from './config.js';
 import { Shell, PLATE_GLOW, METAL_UNIFORMS } from './parts/shell.js';
 import { Core } from './parts/core.js';
@@ -82,6 +83,8 @@ export class Orb {
     this.orb.add(this.spin, ...this.core.objects, this.halo.group, this.sparks.object, this.ribbons.object, this.rays.light,
              this.flowDust.object, this.hits.object, ...this.arcs.objects);
     this.scene.add(this.orb);
+    this.backdrop = new Backdrop();   // faint globe lines, to see which way the scene is turned
+    this.scene.add(this.backdrop.object);
 
     // the orb is drawn alone on black and bloomed, then added over the scarf, so the scarf itself never blooms
     this.composer = new EffectComposer(renderer);
@@ -235,6 +238,7 @@ export class Orb {
     _q.setFromAxisAngle(_up, view.dx); this.orb.quaternion.premultiply(_q);
     _q.setFromAxisAngle(_right, view.dy); this.orb.quaternion.premultiply(_q);
     view.dx = view.dy = 0;
+    this.backdrop.update(this.orb, tune.groupOn.backdrop ? +tune.backdrop : 0);
     this.core.heart.quaternion.copy(this.orb.quaternion).invert().multiply(this.camera.quaternion);   // still facing the camera
     this.barrier.solid = !!+tune.solidPlates;
     this.rays.model = +tune.rayModel;
