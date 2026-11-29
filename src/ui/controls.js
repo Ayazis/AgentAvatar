@@ -73,6 +73,7 @@ export const controls = tempoOf => [
   { group: 'Particles &amp; glow', icon: 'particles', onoff: 'particles', items: [
     { slider: 'size', label: 'Particle size', min: .4, max: 2.5, step: .01, fmt: times },
     { slider: 'swirls', label: 'Swirls', min: 0, max: 7, step: 1, stepper: true, fmt: count('wisp', 'wisps') },
+    { slider: 'swirlReach', label: 'Swirl reach', min: .6, max: 2, step: .01, fmt: v => `× ${v.toFixed(2)}`, when: p => Math.round(p.swirls) > 0 },
     { slider: 'swirlSpeed', label: 'Swirl speed', min: 0, max: 3, step: .01, fmt: paced, when: p => Math.round(p.swirls) > 0 },
     { slider: 'bloom', label: 'Bloom', min: 0, max: 1.6, step: .005 },
     { slider: 'plateBloom', label: 'Plate bloom', min: 0, max: 3, step: .01, fmt: v => v < .01 ? 'rims only' : times(v) },

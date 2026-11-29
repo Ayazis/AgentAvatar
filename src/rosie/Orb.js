@@ -62,7 +62,9 @@ export class Orb {
     this.core = new Core();
     this.halo = new Halo(this.barrier);
     this.sparks = new Sparks(this.barrier);
-    this.swirls = new Swirls(this.barrier, this.spin);
+    // the wisps keep their own paths in the orb: dragging turns the plates past them, not them with the plates
+    this.swirlFrame = new THREE.Group();
+    this.swirls = new Swirls(this.barrier, this.swirlFrame);
     this.ribbons = new Ribbons(this.barrier);
     this.flow = new FlowField();
     this.hits = new Hits(this.barrier);
@@ -79,8 +81,9 @@ export class Orb {
 
     // the scene graph: orb (floats, breathes) > spin (turns, drags) > shell (tilt) > plates
     this.orb = new THREE.Group();
-    this.spin.add(this.shell.group, this.swirls.object);
-    this.orb.add(this.spin, ...this.core.objects, this.halo.group, this.sparks.object, this.ribbons.object, this.rays.light,
+    this.spin.add(this.shell.group);
+    this.swirlFrame.add(this.swirls.object);
+    this.orb.add(this.spin, this.swirlFrame, ...this.core.objects, this.halo.group, this.sparks.object, this.ribbons.object, this.rays.light,
              this.flowDust.object, this.hits.object, ...this.arcs.objects);
     this.scene.add(this.orb);
     this.backdrop = new Backdrop();   // faint globe lines, to see which way the scene is turned
