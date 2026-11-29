@@ -15,6 +15,7 @@ export const controls = tempoOf => [
   { group: 'Shell', items: [
     { select: 'shellMaterial', label: 'Material', options: [[0, 'Denim'], [1, 'Brushed steel'], [2, 'Gold'], [3, 'Copper']] },
     { sub: 'Metal', hint: 'steel, gold and copper only' },
+    { select: 'metalSheet', label: 'Made of', options: [[0, 'Flakes'], [1, 'One sheet per plate']] },
     { slider: 'flakeSize', label: 'Flake size', min: 1, max: 8, step: .05, fmt: times },
     { slider: 'flakeAmount', label: 'Flake amount', min: .05, max: 1, step: .01, fmt: v => `${Math.round(v * 100)} % of the points` },
     { slider: 'metalShine', label: 'Shine', min: 0, max: 3, step: .01, fmt: times },
@@ -23,7 +24,7 @@ export const controls = tempoOf => [
     { slider: 'metalBrush', label: 'Brushed streaks', min: 0, max: .9, step: .01, fmt: v => v < .01 ? 'none' : num(v) },
     { slider: 'metalSparkle', label: 'Sparkle', min: 0, max: 4, step: .01, fmt: times },
     { slider: 'metalGlow', label: 'Glow', min: 0, max: 5, step: .01, fmt: v => v < .01 ? 'none' : times(v) },
-    { note: 'Fewer, bigger flakes read as scales; more, smaller ones as smooth sheet metal. Polish sharpens the reflections, Hammering tilts each flake its own way.' },
+    { note: 'Fewer, bigger flakes read as scales; more, smaller ones as smooth sheet metal (Flake size and amount do nothing on One sheet). Polish sharpens the reflections, Hammering tilts each flake its own way.' },
     { sub: 'All plates' },
     { slider: 'shellOpacity', label: 'Opacity', min: 0, max: 1, step: .01, fmt: v => v < .01 ? 'see-through' : v > .99 ? 'solid' : `${Math.round(v * 100)} % solid` },
     { slider: 'open', label: 'Opening', min: 0, max: 1.6, step: .01, fmt: v => v < .01 ? 'sealed' : `${Math.round(v * 100)} % open` },
