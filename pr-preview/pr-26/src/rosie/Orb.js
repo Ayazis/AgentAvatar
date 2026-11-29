@@ -190,6 +190,7 @@ export class Orb {
     this.core.heart.quaternion.copy(this.camera.quaternion);
     this.barrier.solid = !!+tune.solidPlates;
     this.rays.model = +tune.rayModel;
+    this.rays.hemScale = +tune.shellMaterial > .5 ? .15 : 1;
     this.barrier.update(this.shell, this.spin);                                // where the plates are, as walls
 
     for (const u of this.allUniforms) {

@@ -104,6 +104,8 @@ export class Rays {
     this._lightPos = new THREE.Vector3();
   }
 
+  hemScale = 1;   // set by the orb: metal plates have no hot hems, so they throw much less light off their edges
+
   /** The masks and the rays are drawn at half the drawing buffer. */
   setSize(w, h) { for (const rt of [this.occRT, this.hemRT, this.raysRT, this.volume]) rt.setSize(Math.ceil(w / 2), Math.ceil(h / 2)); }
 
@@ -119,7 +121,7 @@ export class Rays {
     u.uHemLen.value = live.hemLength;
     u.uGain.value = this.model ? 0 : gain;      // the volume model draws the core rays itself
     this.volume.update(this.model ? gain : 0, live.rayLength, Math.min(1, Math.max(0, live.shellOpacity)));
-    u.uHemGain.value = live.hemRays * (1 + .18 * breath);
+    u.uHemGain.value = live.hemRays * this.hemScale * (1 + .18 * breath);
     this.uniforms.uHemAmount.value = live.hemAmount;
     this.uniforms.uRayAmount.value = live.rayAmount;
     this.uniforms.uCore.value = 1;              // the Intensity slider alone sets how strong the shafts are
