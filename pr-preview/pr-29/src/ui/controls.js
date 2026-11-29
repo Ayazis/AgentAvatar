@@ -15,16 +15,16 @@ const scarfCode = (p, t) => scarfOn(p, t) && !!+t.scarfMode;
 const boosting = (p, t) => p.flareAmount > 0 && Object.values(t.flareOn).some(Boolean);
 
 const pace = v => v < .05 ? 'still' : v < .45 ? 'very slow' : v < .8 ? 'slow' : v < 1.3 ? 'normal' : v < 2.2 ? 'fast' : 'very fast';
+const times = v => `× ${v.toFixed(2)}`;
 const paced = v => `${pace(v)} · ${v.toFixed(2)}`;
 const length = v => `${v < .35 ? 'short' : v < .7 ? 'medium' : 'long'} · ${Math.round(v * 100)} %`;
 const count = (one, many) => v => `${Math.round(v)} ${Math.round(v) === 1 ? one : many}`;
 const particles = v => `${Math.round(v)} particles`;
-const times = v => `× ${v.toFixed(2)}`;
 export const num = v => v.toFixed(2);
 
 // tempoOf is passed in so this file stays free of the renderer
 export const controls = tempoOf => [
-  { group: 'Shell', icon: 'shell', items: [
+  { group: 'Shell', icon: 'shell', onoff: 'shell', items: [
     { sub: 'Material' },
     { select: 'shellMaterial', label: '', bare: true, options: [[0, 'Denim'], [1, 'Brushed steel'], [2, 'Gold'], [3, 'Copper']] },
     { sub: 'Metal', when: metal },
@@ -45,7 +45,7 @@ export const controls = tempoOf => [
     { slider: 'tilt', label: 'Angle deviation', min: 0, max: 45, step: .5, fmt: v => v < .25 ? 'aligned' : `up to ${v.toFixed(1)}°` },
     { slider: 'spin', label: 'Turn speed', min: 0, max: 1.2, step: .005, fmt: v => `${pace(v / .12)} · ${v.toFixed(2)}` },
     { sub: 'Geometry' },
-    { slider: 'count', stepper: true, label: 'Plate count', min: 2, max: 40, step: 1, fmt: v => `${Math.round(v)}${{ 4: ' · tetrahedron', 6: ' · cube', 8: ' · octahedron', 12: ' · dodecahedron', 20: ' · icosahedron' }[Math.round(v)] || ''}` },
+    { slider: 'count', stepper: true, label: 'Plate count', min: 0, max: 40, step: 1, fmt: v => Math.round(v) < 1 ? 'no plates' : `${Math.round(v)}${{ 4: ' · tetrahedron', 6: ' · cube', 8: ' · octahedron', 12: ' · dodecahedron', 20: ' · icosahedron' }[Math.round(v)] || ''}` },
     { select: 'shape', label: 'Plate shape', options: SHAPES },
     { slider: 'shapeSize', label: 'Shape size', min: .4, max: 1.6, step: .01, fmt: v => `× ${v.toFixed(2)}${v >= 1.25 ? ' · cut by its neighbours' : ''}`, when: (p, t) => +t.shape !== 0 },
     { select: 'solidPlates', label: 'Plates are', options: [[1, 'Solid: through the gaps only'], [0, 'Ghosts: pass straight through']] },
@@ -53,12 +53,12 @@ export const controls = tempoOf => [
     { slider: 'density', label: 'Density', min: .3, max: 8, step: .05, fmt: times },
     { note: 'More density lays more particles in each plate. Above 2 it is for big screens and zooming in; rebuilding takes a moment.' },
   ] },
-  { group: 'Core &amp; rays', icon: 'core', items: [
+  { group: 'Core &amp; rays', icon: 'core', onoff: 'core', items: [
     { slider: 'core', label: 'Core glow', min: 0, max: 2.5, step: .01 },
     { lockRays: 'Core rays follow core glow' },
     { sub: 'Core rays', hint: 'through the gaps' },
     { select: 'rayModel', label: 'Ray model', options: [[1, 'Volume: real shafts in 3D haze'], [0, 'Screen: smeared from the core']] },
-    { slider: 'rayAmount', label: 'Shafts (screen)', min: 2, max: 14, step: 1, fmt: v => `${Math.round(v)} · ${v < 4 ? 'broad' : v < 9 ? 'mixed' : 'fine'}`, when: (p, t) => !+t.rayModel && p.rays > 0 },
+    { slider: 'rayAmount', label: 'Shafts (screen)', min: 2, max: 14, step: 1, stepper: true, fmt: v => `${Math.round(v)} · ${v < 4 ? 'broad' : v < 9 ? 'mixed' : 'fine'}`, when: (p, t) => !+t.rayModel && p.rays > 0 },
     { slider: 'rays', label: 'Intensity', min: 0, max: 3, step: .01 },
     { slider: 'rayLength', label: 'Length', min: .1, max: 1, step: .01, fmt: length, when: p => p.rays > 0 },
     { sub: 'Hem rays', hint: 'from the plate edges' },
@@ -66,41 +66,66 @@ export const controls = tempoOf => [
     { slider: 'hemRays', label: 'Intensity', min: 0, max: 3, step: .01 },
     { slider: 'hemLength', label: 'Length', min: .1, max: 1, step: .01, fmt: length, when: p => p.hemRays > 0 },
   ] },
-  { group: 'Particles &amp; glow', icon: 'particles', items: [
+  { group: 'Particles &amp; glow', icon: 'particles', onoff: 'particles', items: [
     { slider: 'size', label: 'Particle size', min: .4, max: 2.5, step: .01, fmt: times },
-    { slider: 'swirls', label: 'Swirls', min: 0, max: 7, step: 1, fmt: count('wisp', 'wisps') },
+    { slider: 'swirls', label: 'Swirls', min: 0, max: 7, step: 1, stepper: true, fmt: count('wisp', 'wisps') },
     { slider: 'swirlSpeed', label: 'Swirl speed', min: 0, max: 3, step: .01, fmt: paced, when: p => Math.round(p.swirls) > 0 },
     { slider: 'bloom', label: 'Bloom', min: 0, max: 1.6, step: .005 },
     { slider: 'plateBloom', label: 'Plate bloom', min: 0, max: 3, step: .01, fmt: v => v < .01 ? 'rims only' : times(v) },
-    { note: 'How much the plates facing you glow in the bloom. Their rims glow anyway.' },
+    { note: 'How much the plates facing you glow, also with Bloom at 0. Their rims glow with the Bloom slider.' },
   ] },
-  { group: 'Ribbons &amp; swirl dust', icon: 'ribbons', items: [
+  { group: 'Ribbons &amp; swirl dust', icon: 'ribbons', onoff: 'ribbons', items: [
     { note: 'No ribbons or swirl dust while Brightness (in Mood) is at Off’s level, 0.16 or lower: raise it to tune them.', when: p => !awake(p) },
     { sub: 'Ribbons', hint: 'from the main console', when: awake },
-    { slider: 'ribCount', label: 'Count', min: 0, max: 3, step: 1, fmt: count('ribbon', 'ribbons'), when: awake },
+    { slider: 'ribCount', label: 'Count', min: 0, max: 3, step: 1, stepper: true, fmt: count('ribbon', 'ribbons'), when: awake },
     { slider: 'ribAmount', label: 'Amount', min: 0, max: 4000, step: 50, fmt: particles, when: ribbonsOn },
     { slider: 'ribBright', label: 'Brightness', min: 0, max: 3, step: .01, when: p => ribbonsOn(p) && p.ribAmount > 0 },
     { slider: 'ribSpeed', label: 'Speed', min: 0, max: 4, step: .01, fmt: paced, when: p => ribbonsOn(p) && p.ribAmount > 0 },
-    { slider: 'ribWidth', label: 'Width', min: 0, max: 3, step: .01, when: p => ribbonsOn(p) && p.ribAmount > 0 },
-    { slider: 'ribOrbit', label: 'Orbit size', min: .5, max: 1.8, step: .01, when: p => ribbonsOn(p) && p.ribAmount > 0 },
+    { slider: 'ribWidthMin', label: 'Width min', min: 0, max: 3, step: .01, when: p => ribbonsOn(p) && p.ribAmount > 0 },
+    { slider: 'ribWidthMax', label: 'Width max', min: 0, max: 3, step: .01, when: p => ribbonsOn(p) && p.ribAmount > 0 },
+    { slider: 'ribOrbitMin', label: 'Orbit size min', min: .5, max: 1.8, step: .01, when: p => ribbonsOn(p) && p.ribAmount > 0 },
+    { slider: 'ribOrbitMax', label: 'Orbit size max', min: .5, max: 1.8, step: .01, when: p => ribbonsOn(p) && p.ribAmount > 0 },
     { sub: 'Swirl dust', when: awake },
     { slider: 'dustAmount', label: 'Amount', min: 0, max: 3000, step: 50, fmt: particles, when: awake },
     { slider: 'dustBright', label: 'Brightness', min: 0, max: 3, step: .01, when: p => awake(p) && p.dustAmount > 0 },
     { slider: 'dustSpeed', label: 'Speed', min: 0, max: 4, step: .01, fmt: paced, when: p => awake(p) && p.dustAmount > 0 },
   ] },
-  { group: 'Mood', icon: 'mood', items: [
+  { group: 'Ribbon details', icon: 'ribbons', items: [
+    { note: 'No ribbons to tune: raise Brightness (in Mood) above Off’s level and set Ribbons above 0.', when: p => !(ribbonsOn(p) && p.ribAmount > 0) },
+    { note: 'Each ribbon on its own: every value multiplies the shared one under Ribbons & swirl dust (1 = as shared).' },
+    { sub: 'Ribbon 1', when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 1 },
+    { slider: 'rib1Bright', label: 'Brightness', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 1 },
+    { slider: 'rib1Speed', label: 'Speed', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 1 },
+    { slider: 'rib1Width', label: 'Width', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 1 },
+    { slider: 'rib1Orbit', label: 'Orbit size', min: 0.5, max: 1.6, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 1 },
+    { slider: 'rib1Amount', label: 'Amount share', min: 0, max: 2, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 1 },
+    { sub: 'Ribbon 2', when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 2 },
+    { slider: 'rib2Bright', label: 'Brightness', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 2 },
+    { slider: 'rib2Speed', label: 'Speed', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 2 },
+    { slider: 'rib2Width', label: 'Width', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 2 },
+    { slider: 'rib2Orbit', label: 'Orbit size', min: 0.5, max: 1.6, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 2 },
+    { slider: 'rib2Amount', label: 'Amount share', min: 0, max: 2, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 2 },
+    { sub: 'Ribbon 3', when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 3 },
+    { slider: 'rib3Bright', label: 'Brightness', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 3 },
+    { slider: 'rib3Speed', label: 'Speed', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 3 },
+    { slider: 'rib3Width', label: 'Width', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 3 },
+    { slider: 'rib3Orbit', label: 'Orbit size', min: 0.5, max: 1.6, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 3 },
+    { slider: 'rib3Amount', label: 'Amount share', min: 0, max: 2, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 3 },
+  ] },
+  { group: 'Mood', icon: 'mood', onoff: 'mood', items: [
     { slider: 'power', label: 'Brightness', min: 0, max: 1.6, step: .01 },
     { slider: 'energy', label: 'Energy', min: 0, max: 1.5, step: .01,
       fmt: v => `${v < .1 ? 'asleep' : v < .4 ? 'calm' : v < .8 ? 'lively' : v < 1.2 ? 'busy' : 'frantic'} · tempo ×${tempoOf(v).toFixed(2)}` },
     { note: 'The tempo of everything that moves: the turning shell, swirls, ribbons, dust, core spiral, sparks, sheen and stitch light. Higher also brings more sparks. The other speed sliders are relative to it.' },
-    { slider: 'halo', label: 'Dust', min: 0, max: 2, step: .01 },
+    { slider: 'halo', label: 'Halo dust', min: 0, max: 5, step: .01 },
+    { note: 'The fine dust orbiting the shell. Swirl dust (under Ribbons) is the loose dust the ribbons sweep along.' },
     { slider: 'breathRate', label: 'Breathing rate', min: 0, max: 3, step: .01, fmt: v => v < .02 ? 'held' : `${(5.2 / v).toFixed(1)} s per breath`, when: p => p.breathDepth > 0 },
     { slider: 'breathDepth', label: 'Breathing depth', min: 0, max: 3, step: .01 },
     { note: 'One breath takes about 5 seconds at rate 1. Depth sets how much the shell, core, dust, rays, ribbons and scarf light swell with it.' },
   ] },
-  { group: 'Pulse &amp; random boosts', icon: 'pulse', items: [
-    { slider: 'pulse', label: 'Tap pulse', min: 0, max: 3, step: .01 },
-    { note: 'Tap the orb (without dragging) to greet her.' },
+  { group: 'Pulse &amp; random boosts', icon: 'pulse', onoff: 'pulse', items: [
+    { slider: 'pulse', label: 'Tap pulse', min: 0, max: 3, step: .01, fmt: v => v < .01 ? 'off' : times(v) },
+    { note: 'How strongly she swells in greeting when you tap the orb (without dragging): core, rays, bloom, dust and ribbons rise for a moment, and the shell opens a little.' },
     { sub: 'Random boosts', hint: 'a value rises for a moment' },
     { slider: 'flareEvery', label: 'How often', min: 0, max: 30, step: .5, fmt: v => v <= 0 ? 'off' : `about every ${v} s` },
     { slider: 'flareLen', label: 'Length', min: .2, max: 4, step: .05, fmt: v => `${v.toFixed(1)} s`, when: boosting },
@@ -109,7 +134,7 @@ export const controls = tempoOf => [
                 ribBright: 'Ribbons', dustBright: 'Swirl dust', energy: 'Energy' } },
     { button: 'boostNow', label: 'Boost now', when: boosting },
   ] },
-  { group: 'Scarf', icon: 'scarf', items: [
+  { group: 'Scarf', icon: 'scarf', onoff: 'scarf', items: [
     { select: 'showScarf', label: 'Scarf', options: [[1, 'Shown'], [0, 'Hidden']] },
     { select: 'scarfMode', label: 'Scarf light', options: [[1, 'Code: lit by the orb'], [0, 'Painted: lit / bright images']], when: scarfOn },
     { slider: 'scarfLight', label: 'Scarf light strength', min: 0, max: 2.5, step: .01, when: scarfCode },
@@ -125,7 +150,8 @@ export const controls = tempoOf => [
     { slider: 'scarfShimmer', label: 'Scarf shimmer', min: 0, max: 3, step: .01, fmt: v => v < .01 ? 'steady' : num(v), when: scarfCode },
     { note: 'How much the core’s flicker and passing sparks and wisps flash on the folds.', when: scarfCode },
     { slider: 'lit', label: 'Light level', min: 0, max: 2, step: .01 },
-    { note: 'The warm glow on the floor; on the painted scarf also which image: 0 unlit, 1 lit, 2 bright.' },
+    { note: 'The warm glow on the floor; on the painted scarf also which image: 0 unlit, 1 lit, 2 bright.', when: (p, t) => scarfOn(p, t) && !scarfCode(p, t) },
+    { note: 'The warm glow on the floor behind her.', when: (p, t) => !scarfOn(p, t) || scarfCode(p, t) },
   ] },
   { group: 'Performance', icon: 'performance', items: [
     { select: 'resolution', label: 'Resolution', options: [[0, 'Auto: fewer pixels when frames are slow'], [2, 'Sharp · 2×'], [1.5, '1.5×'], [1, '1×'], [.75, '0.75× (fastest)']] },

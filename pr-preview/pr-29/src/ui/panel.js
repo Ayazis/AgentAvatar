@@ -19,7 +19,7 @@ const ICONS = {
 const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[k] || ''}</svg>`;
 
 function itemHTML(it) {
-  if (it.stepper) return `<div class="row stepper"><span>${it.label}</span><div class="step"><button type="button" data-step="-1" aria-label="Fewer">−</button><input id="${it.slider}" type="number" min="${it.min}" max="${it.max}" step="${it.step}"><button type="button" data-step="1" aria-label="More">+</button></div><output id="o-${it.slider}" class="sr"></output></div>`;
+  if (it.stepper) return `<div class="row stepper"><span>${it.label}</span><div class="stepval"><output id="o-${it.slider}"></output><div class="step"><button type="button" data-step="-1" aria-label="Fewer">−</button><input id="${it.slider}" type="number" min="${it.min}" max="${it.max}" step="${it.step}"><button type="button" data-step="1" aria-label="More">+</button></div></div></div>`;
   if (it.slider) return `<label>${it.label} <output id="o-${it.slider}"></output><input id="${it.slider}" type="range" min="${it.min}" max="${it.max}" step="${it.step}"></label>`;
   if (it.select) return `<label class="row${it.bare ? ' bare' : ''}">${it.label} <select id="${it.select}">${it.options.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`;
   if (it.lockRays) return `<label class="check"><input id="lockRays" type="checkbox" checked> ${it.lockRays}</label>`;
@@ -44,7 +44,9 @@ export class Panel {
     this.root = root; this.settings = settings; this.orb = orb;
     const groups = controls(tempoOf);
     root.querySelector('#nav').innerHTML = groups.map((g, i) =>
-      `<button type="button" role="tab" data-page="${i}">${icon(g.icon)}<span>${g.group}</span></button>`).join('');
+      `<div class="navitem" data-page="${i}">${g.onoff ? `<label class="switch" title="Switch ${g.group} on or off"><input type="checkbox" data-group="${g.onoff}" aria-label="${g.group} on"><i></i></label>` : '<span class="switch"></span>'}` +
+      `<button type="button" role="tab">${icon(g.icon)}<span>${g.group}</span></button></div>`).join('');
+    root.querySelectorAll('#controls .page').forEach((el, i) => { if (groups[i].onoff) el.dataset.group = groups[i].onoff; });
     root.querySelector('#controls').innerHTML = groups.map((g, i) =>
       `<section class="page" data-page="${i}" role="tabpanel">${g.items[0].sub ? '' : `<div class="sub">${g.group}</div>`}${g.items.map(itemHTML).join('')}</section>`).join('');
     const $ = id => root.querySelector('#' + id);
@@ -61,7 +63,18 @@ export class Panel {
       root.querySelector('#controls').scrollTop = 0;
       try { localStorage.setItem('rosie.tunePage', i); } catch {}
     };
-    root.querySelectorAll('#nav button').forEach(b => b.onclick = () => showPage(b.dataset.page));
+    root.querySelectorAll('#nav button').forEach(b => b.onclick = () => showPage(b.parentElement.dataset.page));
+
+    // the on/off switch beside each group: off, its values are drawn as 0 (the presets are kept), see GROUP_OFF
+    const showOnOff = () => root.querySelectorAll('[data-group]').forEach(el => {
+      const on = !!settings.tune.groupOn[el.dataset.group];
+      if (el.type === 'checkbox') { el.checked = on; el.closest('.navitem').classList.toggle('off', !on); } else el.classList.toggle('off', !on);
+    });
+    root.querySelectorAll('#nav input[data-group]').forEach(box => box.addEventListener('change', () => {
+      settings.tune.groupOn[box.dataset.group] = box.checked; settings.save(); showOnOff();
+      if (box.dataset.group === 'shell') orb.rebuildShell();
+    }));
+    showOnOff();
     let page = 0; try { page = +localStorage.getItem('rosie.tunePage') || 0; } catch {}
     showPage(Math.min(page, groups.length - 1));
 
@@ -77,7 +90,8 @@ export class Panel {
 
     for (const it of groups.flatMap(g => g.items)) {
       const id = it.slider || it.select;
-      if (id) this.#bindValue(id, $(id), $('o-' + id), it.fmt || num);
+      const fmt = it.fmt || num;   // a stepper shows its number already: its readout keeps only the words (“· cube”)
+      if (id) this.#bindValue(id, $(id), $('o-' + id), it.stepper ? v => fmt(v).replace(/^\d+\s*(·\s*)?/, '') : fmt);
     }
 
     // The core's light is what makes the rays, so by default the two sliders move together, keeping the ratio they
