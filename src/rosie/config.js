@@ -20,13 +20,17 @@ const SHARED = {
   rib1Bright: 1, rib1Speed: 1, rib1Width: 1, rib1Orbit: 1, rib1Amount: 1,   // per ribbon: × the shared values
   rib2Bright: 1, rib2Speed: 1, rib2Width: 1, rib2Orbit: 1, rib2Amount: 1,   // per ribbon: × the shared values
   rib3Bright: 1, rib3Speed: 1, rib3Width: 1, rib3Orbit: 1, rib3Amount: 1,   // per ribbon: × the shared values
+  // the flow (the core as a vacuum), the hits on the plates and the arcs: see parts/flow.js
+  flowStrength: .6, flowAmount: 1200, flowSpeed: 1, flowSwirl: .5, flowBreath: .6, flowBright: 1, flowSparks: .5, flowPull: .3, flowRibbons: .3,
+  hitChance: .35, hitGlow: 1, hitSize: 1, hitLife: .5,
+  arcRate: .8, arcLength: .5, arcJitter: 1, arcBranch: .4, arcBright: 1, arcWidth: 1, flicker: .5,
 };
 export const DEFAULTS = {
   off:     { ...SHARED, breathDepth: .6, pulse: .6, flareEvery: 0, open: 0, spin: .058, core: .05, rays: .02, hemRays: .45, swirls: 0,
-             power: .16, halo: .12, energy: 0, lit: 0, bloom: .7 },
+             power: .16, halo: .12, energy: 0, lit: 0, bloom: .7, flowStrength: .25, flowAmount: 400, arcRate: 0 },
   idle:    { ...SHARED, open: .32, spin: .12, core: 1, rays: .66, hemRays: .66, swirls: 3, power: 1, halo: .7, energy: .25, lit: 1 },
   working: { ...SHARED, breathRate: 1.37, flareEvery: 4, ribSpeed: 1.07, ribWidthMin: 1.25, ribWidthMax: 1.25, dustSpeed: 1.07, dustBright: 1.6,
-             open: 1, spin: .156, core: 1.55, rays: 2, hemRays: 1.3, swirls: 7, power: 1.1, halo: 1.15, energy: 1, lit: 1.75 },
+             flowStrength: .9, arcRate: 1.6, open: 1, spin: .156, core: 1.55, rays: 2, hemRays: 1.3, swirls: 7, power: 1.1, halo: 1.15, energy: 1, lit: 1.75 },
 };
 
 // ---------------------------------------------------------------- build settings
@@ -34,8 +38,9 @@ export const DEFAULTS = {
 export const FLARE_TARGETS = ['bloom', 'core', 'rays', 'hemRays', 'open', 'swirls', 'ribBright', 'dustBright', 'energy'];
 export const TUNE_DEFAULTS = {
   backdrop: .5, showScarf: 1, scarfMode: 1, scarfRelief: 1, rayModel: 1, count: 6, shape: 0, shapeSize: 1, gap: .03, density: 1, solidPlates: 1, shellMaterial: 0, flakeSize: 3.6, flakeAmount: .4,
+  flowMode: 2, flowAxis: 0, hitColor: 0, arcTarget: 3, arcColor: 0,
   resolution: 0, metalSheet: 0, metalShine: 1, metalPolish: 1, metalHammer: .22, metalBrush: .45, metalSparkle: 1, metalGlow: 1,
-  groupOn: { shell: true, core: true, particles: true, ribbons: true, mood: true, pulse: true, scarf: true, backdrop: true },
+  groupOn: { shell: true, core: true, particles: true, ribbons: true, mood: true, pulse: true, scarf: true, backdrop: true, flow: true, electric: true },
   flareOn: { bloom: true, core: true, rays: true, hemRays: true, open: false, swirls: true, ribBright: true, dustBright: true, energy: false },
 };
 // The on/off switch beside each group in the Tune panel. Off, a group's preset values are drawn as 0 (the presets
@@ -43,6 +48,7 @@ export const TUNE_DEFAULTS = {
 export const GROUP_OFF = {
   shell: [], core: ['core', 'rays', 'hemRays'], particles: ['swirls', 'bloom', 'plateBloom'], ribbons: ['ribBright', 'dustBright'],
   mood: ['halo', 'breathDepth'], pulse: ['pulse', 'flareEvery'], scarf: [], backdrop: [],
+  flow: ['flowStrength', 'flowAmount', 'flowSparks', 'flowPull', 'flowRibbons'], electric: ['hitGlow', 'arcRate', 'flicker'],
 };
 export const REBUILDS_SHELL = ['gap', 'density', 'count', 'shape', 'shapeSize'];
 
