@@ -14,9 +14,17 @@ export const num = v => v.toFixed(2);
 export const controls = tempoOf => [
   { group: 'Shell', items: [
     { select: 'shellMaterial', label: 'Material', options: [[0, 'Denim'], [1, 'Brushed steel'], [2, 'Gold'], [3, 'Copper']] },
+    { sub: 'Metal', hint: 'steel, gold and copper only' },
     { slider: 'flakeSize', label: 'Flake size', min: 1, max: 8, step: .05, fmt: times },
     { slider: 'flakeAmount', label: 'Flake amount', min: .05, max: 1, step: .01, fmt: v => `${Math.round(v * 100)} % of the points` },
-    { note: 'Flake size and amount shape the metal materials only. Fewer, bigger flakes read as scales; more, smaller ones as smooth sheet metal.' },
+    { slider: 'metalShine', label: 'Shine', min: 0, max: 3, step: .01, fmt: times },
+    { slider: 'metalPolish', label: 'Polish', min: .2, max: 4, step: .01, fmt: v => `${v < .6 ? 'satin' : v < 1.6 ? 'polished' : 'mirror'} · ${v.toFixed(2)}` },
+    { slider: 'metalHammer', label: 'Hammering', min: 0, max: .8, step: .01, fmt: v => v < .01 ? 'flat' : num(v) },
+    { slider: 'metalBrush', label: 'Brushed streaks', min: 0, max: .9, step: .01, fmt: v => v < .01 ? 'none' : num(v) },
+    { slider: 'metalSparkle', label: 'Sparkle', min: 0, max: 4, step: .01, fmt: times },
+    { slider: 'metalGlow', label: 'Glow', min: 0, max: 5, step: .01, fmt: v => v < .01 ? 'none' : times(v) },
+    { note: 'Fewer, bigger flakes read as scales; more, smaller ones as smooth sheet metal. Polish sharpens the reflections, Hammering tilts each flake its own way.' },
+    { sub: 'All plates' },
     { slider: 'shellOpacity', label: 'Opacity', min: 0, max: 1, step: .01, fmt: v => v < .01 ? 'see-through' : v > .99 ? 'solid' : `${Math.round(v * 100)} % solid` },
     { slider: 'open', label: 'Opening', min: 0, max: 1.6, step: .01, fmt: v => v < .01 ? 'sealed' : `${Math.round(v * 100)} % open` },
     { slider: 'tilt', label: 'Angle deviation', min: 0, max: 45, step: .5, fmt: v => v < .25 ? 'aligned' : `up to ${v.toFixed(1)}°` },

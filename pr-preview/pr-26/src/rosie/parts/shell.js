@@ -81,7 +81,8 @@ function buildPlate(layout, i, gap, density, rnd) {
 
 const PLATE_VERT = `
   attribute float aKind, aSeed, aB, aEdge, aPhase;
-  uniform float uTime, uPower, uCore, uEnergy, uSize, uPx, uDist, uGain, uPlateBloom, uMaterial, uFlakeSize, uFlakeKeep;
+  uniform float uTime, uPower, uCore, uEnergy, uSize, uPx, uDist, uGain, uPlateBloom, uMaterial, uFlakeSize, uFlakeKeep,
+    uShine, uPolish, uHammer, uBrush, uSparkle, uMetalGlow;
   varying vec3 vCol; varying float vHot, vBloom;
   void main(){
     vec4 mv = modelViewMatrix * vec4(position, 1.);
@@ -101,23 +102,23 @@ const PLATE_VERT = `
     if (aKind < .5 && metal) {                          // brushed metal: mirrors a dim studio with a bright softbox band
       // each flake sits at its own slight angle, like hammered metal
       vec3 jit = fract(vec3(aSeed * 91.7, aSeed * 47.3, aSeed * 13.1) * 7.13) - .5;
-      vec3 r = reflect(-v, normalize(n + jit * .22));   // in view space, so the reflections slide as the shell turns
+      vec3 r = reflect(-v, normalize(n + jit * uHammer));   // in view space, so the reflections slide as the shell turns
       vec3 env = mix(vec3(.015), vec3(.32), smoothstep(-.5, .9, r.y));                      // dark floor, grey ceiling
-      env += vec3(2.) * pow(max(0., 1. - abs(r.y - .38) * 2.8), 4.);                      // softbox band overhead
-      env += vec3(1.1) * pow(max(0., 1. - abs(r.x + .42) * 2.2), 4.) * smoothstep(-.5, .2, r.y);   // a side strip light
+      env += vec3(2.) * pow(max(0., 1. - abs(r.y - .38) * 2.8), 4. * uPolish);                      // softbox band overhead
+      env += vec3(1.1) * pow(max(0., 1. - abs(r.x + .42) * 2.2), 4. * uPolish) * smoothstep(-.5, .2, r.y);   // a side strip light
       env += vec3(1., .4, .1) * .5 * uCore * pow(max(0., -r.y), 2.);                        // the warm glow below
-      float spec = pow(max(0., dot(r, normalize(vec3(.35, .6, .72)))), 60.) * 3.;
+      float spec = pow(max(0., dot(r, normalize(vec3(.35, .6, .72)))), 60. * uPolish) * 3. * sqrt(uPolish);   // sharper and hotter when polished
       vec3 F = tint + (1. - tint) * pow(1. - abs(f), 5.);  // Schlick: metals go white at grazing angles
-      float brush = mix(.55, 1.15, aB);                 // the twill ribs become brushed streaks
-      col = (env * F * brush + tint * spec * aB) * .42;   // solid, so no overlap adds up: keep it under the bloom
+      float brush = mix(1. - uBrush, 1. + uBrush * .33, aB);                 // the twill ribs become brushed streaks
+      col = (env * F * brush + tint * spec * aB) * .42 * uShine;   // solid, so no overlap adds up: keep it under the bloom
       col += tint * sheen * .08 * aB;
       col += vec3(1., .35, .08) * .05 * uCore * (1. - smoothstep(0., .3, aEdge));   // warmed by the hem near the edge
       col *= f > 0. ? 1. : .3;
       col *= .85 + .15 * tw;
-      col += vec3(1.) * glint * aB * .25;
+      col += vec3(1.) * glint * aB * .25 * uSparkle;
       vHot = 0.;
       size = aSeed < uFlakeKeep ? uFlakeSize : 0.;     // fewer, bigger flakes (Flake amount, Flake size), drawn solid (METAL_FRAG)
-      vBloom = .15 * uPlateBloom * dot(col, vec3(.3, .59, .11)) * (1. - .7 * fres) * step(0., f);   // metal glows less
+      vBloom = .15 * uMetalGlow * uPlateBloom * dot(col, vec3(.3, .59, .11)) * (1. - .7 * fres) * step(0., f);   // metal glows less
     } else if (aKind < .5) {                            // cloth stipple
       vec3 deep = vec3(.012, .045, .19), mid = vec3(.04, .24, .9), hi = vec3(.42, .86, 1.7);
       col = mix(deep, mid, aB) * .75;
@@ -198,6 +199,10 @@ const backingMaterial = plateUniforms => new THREE.ShaderMaterial({
     }`,
 });
 
+// The metal settings (build settings, see config.js), and the shader uniform each one sets.
+export const METAL_UNIFORMS = { flakeSize: ['uFlakeSize'], flakeAmount: ['uFlakeKeep'], metalShine: ['uShine'],
+  metalPolish: ['uPolish'], metalHammer: ['uHammer'], metalBrush: ['uBrush'], metalSparkle: ['uSparkle'], metalGlow: ['uMetalGlow'] };
+
 // The colour the plate faces glow in the bloom, for each material: denim, steel, gold, copper.
 export const PLATE_GLOW = [[.3, .62, 1.3], [.75, .8, .9], [1.1, .72, .25], [1.1, .5, .28]];
 
@@ -209,8 +214,9 @@ export class Shell {
     this.uniforms = commonUniforms();
     this.uniforms.uPlateBloom = { value: 1 };
     this.uniforms.uMaterial = { value: 0 };     // 0 denim, 1 steel, 2 gold, 3 copper
-    this.uniforms.uFlakeSize = { value: 3.6 };  // metal only: how big each flake is
-    this.uniforms.uFlakeKeep = { value: .4 };   // metal only: the share of the cloth points drawn as flakes
+    // metal only, set from the Tune panel (see METAL_UNIFORMS): flake size and share, reflection brightness, how sharp
+    // the reflections are, how much each flake leans its own way, the brushed streaks, the sparkle, and the bloom
+    for (const [u] of Object.values(METAL_UNIFORMS)) this.uniforms[u] = { value: 1 };
     this.denimMaterial = this.material = pointsMaterial(this.uniforms, PLATE_VERT, true);
     this.metalMaterial = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: PLATE_VERT, fragmentShader: METAL_FRAG,
       defines: { EXTRA_BLOOM: 1 }, blending: THREE.NoBlending, depthTest: true, depthWrite: true, transparent: false });
