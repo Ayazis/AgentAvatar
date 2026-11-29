@@ -15,13 +15,17 @@ const SHARED = {
   shellOpacity: 1, tilt: 0, size: 1, bloom: 1, rayLength: .85, rayAmount: 7, hemLength: .85, hemAmount: 1, swirlSpeed: 1, scarfLight: 1, scarfShimmer: 1,
   plateBloom: 1, scarfCore: 1, scarfRays: 1, scarfBloom: 1, scarfDots: 1,
   breathRate: 1, breathDepth: 1, pulse: 1, flareEvery: 8, flareLen: 1, flareAmount: .8,
-  ribCount: 3, ribAmount: 1500, ribSpeed: 1, ribBright: 1, ribWidth: 1, ribOrbit: 1, dustAmount: 700, dustSpeed: 1, dustBright: 1,
+  ribCount: 3, ribAmount: 1500, ribSpeed: 1, ribBright: 1, ribWidthMin: 1, ribWidthMax: 1, ribOrbitMin: 1, ribOrbitMax: 1,
+  dustAmount: 700, dustSpeed: 1, dustBright: 1,
+  rib1Bright: 1, rib1Speed: 1, rib1Width: 1, rib1Orbit: 1, rib1Amount: 1,   // per ribbon: × the shared values
+  rib2Bright: 1, rib2Speed: 1, rib2Width: 1, rib2Orbit: 1, rib2Amount: 1,   // per ribbon: × the shared values
+  rib3Bright: 1, rib3Speed: 1, rib3Width: 1, rib3Orbit: 1, rib3Amount: 1,   // per ribbon: × the shared values
 };
 export const DEFAULTS = {
   off:     { ...SHARED, breathDepth: .6, pulse: .6, flareEvery: 0, open: 0, spin: .058, core: .05, rays: .02, hemRays: .45, swirls: 0,
              power: .16, halo: .12, energy: 0, lit: 0, bloom: .7 },
   idle:    { ...SHARED, open: .32, spin: .12, core: 1, rays: .66, hemRays: .66, swirls: 3, power: 1, halo: .7, energy: .25, lit: 1 },
-  working: { ...SHARED, breathRate: 1.37, flareEvery: 4, ribSpeed: 1.07, ribWidth: 1.25, dustSpeed: 1.07, dustBright: 1.6,
+  working: { ...SHARED, breathRate: 1.37, flareEvery: 4, ribSpeed: 1.07, ribWidthMin: 1.25, ribWidthMax: 1.25, dustSpeed: 1.07, dustBright: 1.6,
              open: 1, spin: .156, core: 1.55, rays: 2, hemRays: 1.3, swirls: 7, power: 1.1, halo: 1.15, energy: 1, lit: 1.75 },
 };
 
