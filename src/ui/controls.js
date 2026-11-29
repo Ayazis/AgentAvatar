@@ -15,6 +15,7 @@ const scarfCode = (p, t) => scarfOn(p, t) && !!+t.scarfMode;
 const boosting = (p, t) => p.flareAmount > 0 && Object.values(t.flareOn).some(Boolean);
 
 const pace = v => v < .05 ? 'still' : v < .45 ? 'very slow' : v < .8 ? 'slow' : v < 1.3 ? 'normal' : v < 2.2 ? 'fast' : 'very fast';
+const times = v => `× ${v.toFixed(2)}`;
 const paced = v => `${pace(v)} · ${v.toFixed(2)}`;
 const length = v => `${v < .35 ? 'short' : v < .7 ? 'medium' : 'long'} · ${Math.round(v * 100)} %`;
 const count = (one, many) => v => `${Math.round(v)} ${Math.round(v) === 1 ? one : many}`;
@@ -81,8 +82,29 @@ export const controls = tempoOf => [
     { slider: 'ribAmount', label: 'Amount', min: 0, max: 4000, step: 50, fmt: particles, when: ribbonsOn },
     { slider: 'ribBright', label: 'Brightness', min: 0, max: 3, step: .01, when: p => ribbonsOn(p) && p.ribAmount > 0 },
     { slider: 'ribSpeed', label: 'Speed', min: 0, max: 4, step: .01, fmt: paced, when: p => ribbonsOn(p) && p.ribAmount > 0 },
-    { slider: 'ribWidth', label: 'Width', min: 0, max: 3, step: .01, when: p => ribbonsOn(p) && p.ribAmount > 0 },
-    { slider: 'ribOrbit', label: 'Orbit size', min: .5, max: 1.8, step: .01, when: p => ribbonsOn(p) && p.ribAmount > 0 },
+    { slider: 'ribWidthMin', label: 'Width min', min: 0, max: 3, step: .01, when: p => ribbonsOn(p) && p.ribAmount > 0 },
+    { slider: 'ribWidthMax', label: 'Width max', min: 0, max: 3, step: .01, when: p => ribbonsOn(p) && p.ribAmount > 0 },
+    { slider: 'ribOrbitMin', label: 'Orbit size min', min: .5, max: 1.8, step: .01, when: p => ribbonsOn(p) && p.ribAmount > 0 },
+    { slider: 'ribOrbitMax', label: 'Orbit size max', min: .5, max: 1.8, step: .01, when: p => ribbonsOn(p) && p.ribAmount > 0 },
+    { sub: 'Per ribbon', hint: 'advanced: × the shared values, 1 = as shared', when: p => ribbonsOn(p) && p.ribAmount > 0 },
+    { sub: 'Ribbon 1', when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 1 },
+    { slider: 'rib1Bright', label: 'Brightness', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 1 },
+    { slider: 'rib1Speed', label: 'Speed', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 1 },
+    { slider: 'rib1Width', label: 'Width', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 1 },
+    { slider: 'rib1Orbit', label: 'Orbit size', min: 0.5, max: 1.6, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 1 },
+    { slider: 'rib1Amount', label: 'Amount share', min: 0, max: 2, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 1 },
+    { sub: 'Ribbon 2', when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 2 },
+    { slider: 'rib2Bright', label: 'Brightness', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 2 },
+    { slider: 'rib2Speed', label: 'Speed', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 2 },
+    { slider: 'rib2Width', label: 'Width', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 2 },
+    { slider: 'rib2Orbit', label: 'Orbit size', min: 0.5, max: 1.6, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 2 },
+    { slider: 'rib2Amount', label: 'Amount share', min: 0, max: 2, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 2 },
+    { sub: 'Ribbon 3', when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 3 },
+    { slider: 'rib3Bright', label: 'Brightness', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 3 },
+    { slider: 'rib3Speed', label: 'Speed', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 3 },
+    { slider: 'rib3Width', label: 'Width', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 3 },
+    { slider: 'rib3Orbit', label: 'Orbit size', min: 0.5, max: 1.6, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 3 },
+    { slider: 'rib3Amount', label: 'Amount share', min: 0, max: 2, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 3 },
     { sub: 'Swirl dust', when: awake },
     { slider: 'dustAmount', label: 'Amount', min: 0, max: 3000, step: 50, fmt: particles, when: awake },
     { slider: 'dustBright', label: 'Brightness', min: 0, max: 3, step: .01, when: p => awake(p) && p.dustAmount > 0 },

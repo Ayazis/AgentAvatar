@@ -38,6 +38,7 @@ const BANDS = [
 
 const lean = rnd => { const d = randomDir(rnd); return { bx: d.x, by: d.y, bz: d.z, seen: -9 }; };   // see Barrier.follow
 
+const SPREAD = [.15, .85, .5];   // where each ribbon sits between a range's Min and Max (before its slow drift)
 const GROW = 1.6;   // seconds for a particle that comes in to travel out from the core
 const gone = pts => { for (const p of pts) p.grow = 0; };
 
@@ -114,32 +115,39 @@ export class Ribbons {
   // ribbons: comets of particles on tilted orbits, wrapping in front of and behind the shell
   #ribbons(dt, t, L, tempo, breath, pulse, alive) {
     this.yaw += dt * .22 * (.15 + .85 * alive) * L.ribSpeed * tempo;
-    const S = .19 * L.ribOrbit, pace = .12 + .88 * alive, gy = this.yaw * .45, cgy = Math.cos(gy), sgy = Math.sin(gy);
+    const pace = .12 + .88 * alive, gy = this.yaw * .45, cgy = Math.cos(gy), sgy = Math.sin(gy);
     const ribA = alive ** 1.5 * .85 * L.ribBright;
-    for (const rb of this.bands) {
-      rb.head += dt * rb.speed * (1 + .3 * Math.sin(t * .37 + rb.phase)) * L.ribSpeed * pace * tempo;
+    this.bands.forEach((rb, i) => {
+      // each ribbon's own width and orbit size, somewhere between Min and Max: spread over the ribbons, drifting slowly
+      const f = Math.min(1, Math.max(0, SPREAD[i] + .25 * Math.sin(t * .05 + rb.phase * 1.7)));
+      const m = k => L[`rib${i + 1}${k}`] ?? 1;   // per-ribbon multipliers (Per ribbon in the panel), 1 = as shared
+      rb.width = (L.ribWidthMin + (L.ribWidthMax - L.ribWidthMin) * f) * m('Width');
+      rb.S = .19 * (L.ribOrbitMin + (L.ribOrbitMax - L.ribOrbitMin) * (1 - f)) * m('Orbit');
+      rb.spd = L.ribSpeed * m('Speed'); rb.bright = m('Bright'); rb.amount = m('Amount');
+      rb.head += dt * rb.speed * (1 + .3 * Math.sin(t * .37 + rb.phase)) * rb.spd * pace * tempo;
       const ax = rb.tx + .16 * Math.sin(t * .13 + rb.phase), az = rb.tz + .22 * Math.sin(t * .11 + rb.phase * 1.3);
       rb.cx = Math.cos(ax); rb.sx = Math.sin(ax); rb.cz = Math.cos(az); rb.sz = Math.sin(az);
-    }
+    });
     if (ribA <= .002) { gone(this.ribPts); return; }
     const frac = L.ribAmount / MAX_RIBBON_PARTICLES;
     for (const p of this.ribPts) {
       const vis = Math.min(1, Math.max(0, L.ribCount - p.i));
-      if (p.d >= frac || vis <= 0) { p.grow = 0; continue; }
       const rb = this.bands[p.i];
+      if (p.d >= frac * rb.amount || vis <= 0 || rb.bright <= 0) { p.grow = 0; continue; }
+      const S = rb.S, rA = ribA * rb.bright;
       const sPos = p.s0 + rb.head * .85;
       let rel = (((rb.head - sPos) % TAU) + TAU) % TAU / TAU;
       if (rb.speed < 0) rel = 1 - rel;
       const arc = Math.pow(1 - rel, 1.1) * Math.min(1, rel / .03) * 1.5;
-      if (arc * ribA < .01) continue;
+      if (arc * rA < .01) continue;
       const tw = .88 + .12 * Math.sin(t * 1.3 + p.k * 20);
       for (let k = 0; k < RIB_TRAIL; k++) {
-        const sk = sPos - k * Math.sign(rb.speed) * .022 * (.4 + .6 * L.ribSpeed);
+        const sk = sPos - k * Math.sign(rb.speed) * .022 * (.4 + .6 * rb.spd);
         const r = 1.55 + .14 * Math.sin(3 * sk + t * .5 + rb.phase) + .07 * Math.sin(5 * sk - t * .35) + .04 * breath + .1 * pulse;
         const cs = Math.cos(sk), ss = Math.sin(sk);
         let x = r * cs, y = r * ss;
         let z = .26 * Math.sin(2 * sk + t * .4 + rb.phase) + .07 * Math.sin(5 * sk - t * 1.4 + rb.phase);
-        const width = 1.8 * L.ribWidth * (.11 + .07 * Math.sin(sk * 2 + t * .7)) * (.9 + .15 * breath);
+        const width = 1.8 * rb.width * (.11 + .07 * Math.sin(sk * 2 + t * .7)) * (.9 + .15 * breath);
         const twa = sk * 1.2 + t * .55 + rb.phase, ct = Math.cos(twa) * width * p.v;
         x += cs * ct; y += ss * ct; z += Math.sin(twa) * width * p.v;
         const y1 = y * rb.cx - z * rb.sx, z1 = y * rb.sx + z * rb.cx;
@@ -148,7 +156,7 @@ export class Ribbons {
         this.#raw3(k, XX * S, -Y * S, ZZ * S);
       }
       this.#draw(p, RIB_TRAIL, (k, o) => {
-        this.size[o] = p.s * 1.9 * (1 - k * .18); this.bright[o] = 1.5 * vis * arc * ribA * p.a * tw * (k ? .5 / k : 1); this.col[o] = p.c;
+        this.size[o] = p.s * 1.9 * (1 - k * .18); this.bright[o] = 1.5 * vis * arc * rA * p.a * tw * (k ? .5 / k : 1); this.col[o] = p.c;
       });
     }
   }
