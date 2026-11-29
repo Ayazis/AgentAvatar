@@ -57,3 +57,4 @@ label.check input { accent-color: #f08a3c; margin: 0; }
   .panel { top: 20px; right: 8px; width: 210px; padding: 8px 10px; max-height: calc(100vh - 28px); }
   .panel h1, .hint { display: none; }
 }
+#controls [hidden] { display: none !important; }   /* controls that do nothing under the current settings */

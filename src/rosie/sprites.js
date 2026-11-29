@@ -68,3 +68,4 @@ export function points(geometry, material) {
   obj.frustumCulled = false;
   return obj;
 }
+

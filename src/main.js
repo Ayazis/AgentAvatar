@@ -26,7 +26,7 @@ const canvas = document.getElementById('c');
 const settings = new Settings();
 orb = new Orb(canvas, settings);
 bindInput(canvas, orb);
-bindZoom(document.getElementById('zoom'), orb);
+bindZoom(document.getElementById('zoom'), orb, canvas);
 const panel = new Panel(document.querySelector('.panel'), settings, orb);
 orb.start();
 

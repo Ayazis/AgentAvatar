@@ -59,14 +59,13 @@ export class PlateLayout {
     const n = Math.max(2, Math.min(MAX_PLATES, Math.round(count)));
     this.count = n; this.shape = shape; this.size = size;
     this.centres = plateCentres(n);
-    this.U = []; this.W = []; this.R = []; this.ext = []; this.near = []; this.L = [];
+    this.U = []; this.W = []; this.R = []; this.near = []; this.L = [];
     this.centres.forEach((c, i) => {
       const U = new V3().crossVectors(Math.abs(c.y) > .9 ? new V3(1, 0, 0) : new V3(0, 1, 0), c).normalize();
       this.U.push(U); this.W.push(new V3().crossVectors(c, U));
       const ang = this.centres.map((d, j) => j === i ? 9 : Math.acos(Math.min(1, Math.max(-1, c.dot(d)))));
       const nn = Math.min(...ang);
       this.R.push(Math.tan(nn / 2) * size);                       // the shape's radius, in the tangent plane
-      this.ext.push(Math.tan(Math.min(.983, nn * .95)));          // how far out to lay the cloth
       this.near.push(ang.map((a, j) => [a, j]).filter(([a]) => a < Math.max(nn * 2.4, 1.2)).map(([, j]) => j));   // neighbours that shape the cell
       this.L.push(this.centres.map(d => c.distanceTo(d)));
     });
