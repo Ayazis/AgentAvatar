@@ -137,6 +137,16 @@ const PLATE_VERT = `
     } else if (aKind < 1.5) {                           // inner face, lit by the core
       col = vec3(1., .3, .05) * .1 * uCore * (.6 + .4 * tw) + vec3(.01, .03, .1);
       size = 1.3;
+    } else if (aKind < 2.5 && metal) {                  // a crisp bevelled rim, not a rolled fabric hem
+      // the hem's four rings run from the outer face (aB 1) down to the inner one (aB .4): the top of the bevel catches
+      // the light, the rest falls away into shadow
+      vec3 r = reflect(-v, n);
+      float spec = pow(max(0., dot(r, normalize(vec3(.35, .6, .72)))), 24. * uPolish);
+      float band = pow(max(0., 1. - abs(r.y - .38) * 2.8), 2. * uPolish);
+      col = tint * (.22 + .6 * band + 1.5 * spec) * pow(aB, 3.) * uShine;   // a bright top line, dark below
+      col += vec3(1., .35, .08) * .05 * uCore * (1. - aB);   // a faint warmth from the core on the inner rings
+      col *= f > 0. ? 1. : .3;
+      size = 1.5;
     } else if (aKind < 2.5) {                           // hot hem
       col = mix(vec3(1.1, .26, .03), vec3(1.9, .75, .22), aB * aB) * (.7 + .6 * fres) * (.85 + .15 * tw) * .32;
       col *= f > 0. ? 1. : .3;
