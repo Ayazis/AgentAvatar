@@ -59,7 +59,7 @@ export const controls = tempoOf => [
   ] },
   { group: 'Core &amp; rays', icon: 'core', onoff: 'core', items: [
     { slider: 'core', label: 'Core glow', min: 0, max: 2.5, step: .01 },
-    { lockRays: 'Core rays follow core glow' },
+    { lockRays: 'Core rays and hem rays follow core glow' },
     { sub: 'Core rays', hint: 'through the gaps' },
     { select: 'rayModel', label: 'Ray model', options: [[1, 'Volume: real shafts in 3D haze'], [0, 'Screen: smeared from the core']] },
     { slider: 'rayAmount', label: 'Shafts (screen)', min: 2, max: 14, step: 1, stepper: true, fmt: v => `${Math.round(v)} · ${v < 4 ? 'broad' : v < 9 ? 'mixed' : 'fine'}`, when: (p, t) => !+t.rayModel && p.rays > 0 },
