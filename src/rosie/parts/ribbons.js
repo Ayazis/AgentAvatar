@@ -133,7 +133,13 @@ export class Ribbons {
       rb.spd = L.ribSpeed * m('Speed'); rb.bright = m('Bright'); rb.amount = m('Amount');
       const dir = Math.sign(rb.speed);
       rb.head += dt * rb.speed * (1 + .3 * Math.sin(t * .37 + rb.phase)) * rb.spd * pace * tempo;
-      if (rb.bornAt != null || rb.diedAt != null) rb.head += dt * dir * TRAVEL;
+      // the extra run: going, full till it is in (quick is fine); coming in, it eases off over the whole way out,
+      // so the ribbon glides down to its own pace instead of braking
+      if (rb.diedAt != null) rb.head += dt * dir * TRAVEL;
+      else if (rb.bornAt != null) {
+        const done = Math.min(1, dir * (rb.head - rb.bornAt) / (RAMP + TAU * .75));
+        rb.head += dt * dir * TRAVEL * (1 - done) ** 1.5;
+      }
       const ax = rb.tx + .16 * Math.sin(t * .13 + rb.phase), az = rb.tz + .22 * Math.sin(t * .11 + rb.phase * 1.3);
       // A ribbon that comes in (more ribbons, or she woke up) comes out of the core head first, and one that goes is
       // drawn back into it head first, keeping its light till it is in (see the particles). Whether it should be
