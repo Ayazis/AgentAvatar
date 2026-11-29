@@ -27,7 +27,7 @@ const settings = new Settings();
 orb = new Orb(canvas, settings);
 bindInput(canvas, orb);
 bindZoom(document.getElementById('zoom'), orb, canvas);
-const panel = new Panel(document.querySelector('.panel'), settings, orb);
+const panel = new Panel(document.querySelector('.app'), settings, orb);
 orb.start();
 
 // for capture and testing: step the animation by hand (a hidden tab gets no animation frames)

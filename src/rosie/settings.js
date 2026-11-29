@@ -2,6 +2,15 @@
 // Presets and build settings are saved in this browser.
 import { DEFAULTS, TUNE_DEFAULTS, STORE, OLD_STORE } from './config.js';
 
+// Ribbon Width and Orbit size became ranges: a single saved value becomes Min = Max = that value.
+function migrate(p) {
+  if (!p) return {};
+  const { ribWidth, ribOrbit, ...rest } = p;
+  if (ribWidth !== undefined && rest.ribWidthMin === undefined) rest.ribWidthMin = rest.ribWidthMax = ribWidth;
+  if (ribOrbit !== undefined && rest.ribOrbitMin === undefined) rest.ribOrbitMin = rest.ribOrbitMax = ribOrbit;
+  return rest;
+}
+
 export class Settings {
   constructor() {
     const load = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
@@ -11,10 +20,11 @@ export class Settings {
       for (const st in saved.presets || {}) saved.presets[st].shellOpacity = DEFAULTS[st]?.shellOpacity ?? 1;
     }
     this.presets = {};
-    for (const st in DEFAULTS) this.presets[st] = { ...DEFAULTS[st], ...(saved.presets?.[st] || {}) };
+    for (const st in DEFAULTS) this.presets[st] = { ...DEFAULTS[st], ...migrate(saved.presets?.[st]) };
     const { layout, ...tune } = saved.tune || {};   // 'layout' (6 or 12 plates) became 'count'
     if (layout && tune.count === undefined) tune.count = layout;
-    this.tune = { ...TUNE_DEFAULTS, flareOn: { ...TUNE_DEFAULTS.flareOn }, ...tune };
+    this.tune = { ...TUNE_DEFAULTS, flareOn: { ...TUNE_DEFAULTS.flareOn }, ...tune,
+                  groupOn: { ...TUNE_DEFAULTS.groupOn, ...tune.groupOn } };
     this.editing = 'idle';                     // the state on screen, which the panel edits
     this.live = { ...this.presets.idle };      // the values drawn this frame
   }

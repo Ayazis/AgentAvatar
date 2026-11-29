@@ -16,6 +16,9 @@ export const randomDir = rnd => new THREE.Vector3(rnd() * 2 - 1, rnd() * 2 - 1, 
 const SPRITE_FRAG = `
   uniform float uSize, uLightMul;
   varying vec3 vCol; varying float vHot;
+  #ifndef EXTRA_BLOOM
+  varying float vSizeFade;
+  #endif
   #ifdef EXTRA_BLOOM
   varying float vBloom;
   #endif
@@ -27,7 +30,7 @@ const SPRITE_FRAG = `
     #ifdef EXTRA_BLOOM
     gl_FragColor = vec4(vCol * k, vBloom * k);
     #else
-    gl_FragColor = vec4(vCol * k, 0.);
+    gl_FragColor = vec4(vCol * k * vSizeFade, 0.);
     #endif
   }`;
 
@@ -43,11 +46,21 @@ export const commonUniforms = () => ({
   uSize: { value: 1 }, uPx: { value: 1 }, uDist: { value: DIST }, uHalo: { value: 1 }, uGain: { value: 1 }, uLightMul: { value: 1 },
 });
 
+// A point under a few pixels is drawn as one or two whole pixels at full brightness: a hard square, and as it moves
+// it snaps from pixel to pixel, so the bloom (which picks out exactly these hot pixels) shows blinking squares. Draw
+// every sprite at least MIN_SPRITE_PX wide, so it is a soft round dot, and dim it by the area it gained, so it gives
+// the same light. (The plates do their own version of this in shell.js.)
+const MIN_SPRITE_PX = 3.;
+const minPointSize = vs => `
+  varying float vSizeFade;
+  float spriteSize(float px) { vSizeFade = min(1., px * px / ${MIN_SPRITE_PX.toFixed(1)} / ${MIN_SPRITE_PX.toFixed(1)}); return max(px, ${MIN_SPRITE_PX.toFixed(1)}); }
+` + vs.replace(/gl_PointSize\s*=\s*([^;]+);/g, 'gl_PointSize = spriteSize($1);');
+
 /**
  * Additive glowing sprites. The vertex shader sets gl_PointSize, vCol and vHot, and with extraBloom also vBloom.
  */
 export const pointsMaterial = (uniforms, vertexShader, extraBloom = false) => new THREE.ShaderMaterial({
-  uniforms, vertexShader, fragmentShader: SPRITE_FRAG, defines: extraBloom ? { EXTRA_BLOOM: 1 } : {},
+  uniforms, vertexShader: extraBloom ? vertexShader : minPointSize(vertexShader), fragmentShader: SPRITE_FRAG, defines: extraBloom ? { EXTRA_BLOOM: 1 } : {},
   ...ADDITIVE, depthTest: true, depthWrite: false, transparent: true,
 });
 
