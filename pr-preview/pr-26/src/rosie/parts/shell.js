@@ -187,7 +187,7 @@ const PLATE_VERT = `
       col *= .85 + .15 * tw;
       col += vec3(1.) * glint * aB * .25 * uSparkle;
       vHot = 0.;
-      size = aSeed < uFlakeKeep && uSheet < .5 ? uFlakeSize : 0.;   // none on One sheet:     // fewer, bigger flakes (Flake amount, Flake size), drawn solid (METAL_FRAG)
+      size = aSeed < uFlakeKeep && uSheet < .5 ? uFlakeSize : 0.;   // fewer, bigger flakes (Flake amount, Flake size), drawn solid (METAL_FRAG); none on One sheet
       vBloom = .15 * uMetalGlow * uPlateBloom * dot(col, vec3(.3, .59, .11)) * (1. - .7 * fres) * step(0., f);   // metal glows less
     } else if (aKind < .5) {                            // cloth stipple
       vec3 deep = vec3(.012, .045, .19), mid = vec3(.04, .24, .9), hi = vec3(.42, .86, 1.7);
@@ -251,6 +251,9 @@ const PLATE_VERT = `
       px = s;
     } else if (!metal) col *= inversesqrt(uDensity);
     gl_PointSize = px;
+    // a point of size 0 is still drawn a pixel wide (GPUs clamp the size to at least 1): hidden flakes and rivets would
+    // leave solid dots, so move them off screen instead
+    if (px <= 0.) gl_Position = vec4(2., 2., 2., 1.);
     vCol = col;
   }`;
 
@@ -278,7 +281,8 @@ const backingMaterial = plateUniforms => new THREE.ShaderMaterial({
       vec4 mv = modelViewMatrix * vec4(normalize(position) * .955, 1.);
       gl_Position = projectionMatrix * mv;
       // every point of the plate, drawn big enough to overlap its neighbours, so a solid plate has no pinholes
-      gl_PointSize = uOpacity > .001 ? uBackSize * uPx * (uDist / -mv.z) : 0.;
+      gl_PointSize = uBackSize * uPx * (uDist / -mv.z);
+      if (uOpacity <= .001) gl_Position = vec4(2., 2., 2., 1.);   // see-through: none at all (size 0 still draws a pixel)
     }`,
   fragmentShader: `
     uniform float uOpacity;
