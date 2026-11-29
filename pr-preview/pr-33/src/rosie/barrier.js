@@ -56,6 +56,8 @@ export class Barrier {
   solid = true;
   /** Where constrain() and follow() leave the particle. */
   x = 0; y = 0; z = 0;
+  /** Where the last plate that held a particle shows it on its outer, denim face (for the hit flashes). */
+  ox = 0; oy = 0; oz = 0;
   #frame = 0;
   /** Counts the frames, for follow(). */
   get frameNo() { return this.#frame; }
@@ -176,7 +178,12 @@ export class Barrier {
       qx = ux * r; qy = uy * r; qz = uz * r;
       const o = this.toOrb[i];
       nx = o[0] * qx + o[4] * qy + o[8] * qz + o[12]; ny = o[1] * qx + o[5] * qy + o[9] * qz + o[13]; nz = o[2] * qx + o[6] * qy + o[10] * qz + o[14];
-      if (cov > .05) held = true;
+      if (cov > .05) {
+        held = true;
+        // the same spot on the outer face: a particle striking from inside still shows on the denim
+        const ex = ux * R_OUT, ey = uy * R_OUT, ez = uz * R_OUT;
+        this.ox = o[0] * ex + o[4] * ey + o[8] * ez + o[12]; this.oy = o[1] * ex + o[5] * ey + o[9] * ez + o[13]; this.oz = o[2] * ex + o[6] * ey + o[10] * ez + o[14];
+      }
     }
     this.x = nx; this.y = ny; this.z = nz;
     return held;
