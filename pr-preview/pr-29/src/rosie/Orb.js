@@ -231,6 +231,7 @@ export class Orb {
     this.rays.model = +tune.rayModel;
     this.rays.hemScale = +tune.shellMaterial > .5 ? .15 : 1;
     this.rays.uniforms.uDensity.value = tune.density;
+    this.shell.group.scale.setScalar(live.shellSize); this.shell.group.updateMatrix();   // Shell size: the plates only, not the core
     this.barrier.update(this.shell, this.spin);                                // where the plates are, as walls
 
     for (const u of this.allUniforms) {
