@@ -168,7 +168,22 @@ export class Swirls {
       this.uniforms.uHeadU.value[s] = u;
       this.uniforms.uOut.value[s] = st.fromCore ? u - st.bornU : 99;
     });
+    this.#clearPlates();
     this.texture.needsUpdate = true;
+  }
+
+  // The trail stays where the head left it, but the plates move between states (they open, lift, change size) and
+  // can sweep over it. Push any trail point a plate has moved onto back out to the plate's face.
+  #clearPlates() {
+    const B = this.barrier, e = this.frame.matrix.elements, m = this.#toFrame.elements, H = this.hist;   // frame <-> orb
+    this.streams.forEach((st, s) => {
+      if (!st.vis) return;
+      for (let k = 0; k < HIST; k++) {
+        const j = (s * HIST + k) * 4, x = H[j], y = H[j + 1], z = H[j + 2];
+        if (!B.pushOut(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14])) continue;
+        H[j] = m[0] * B.x + m[4] * B.y + m[8] * B.z + m[12]; H[j + 1] = m[1] * B.x + m[5] * B.y + m[9] * B.z + m[13]; H[j + 2] = m[2] * B.x + m[6] * B.y + m[10] * B.z + m[14];
+      }
+    });
   }
 
   // a wisp coming in: the whole trail starts at the core

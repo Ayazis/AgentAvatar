@@ -105,6 +105,9 @@ export class Ribbons {
   // g: how far out from the core it is, 0 (at the core) .. 1 (at its place)
   #draw(p, trail, look, g) {
     const r = this.#raw, B = this.barrier;
+    // on its way out of (or into) the core: pulled in along its path before the plates have their say, so the way
+    // out goes through the seams like everything else
+    if (g < 1) for (let k = 0; k < trail * 3; k++) r[k] *= g;
     if (this.flow) {   // shift the whole trail by the flow at its head
       const F = this.flow; F.vel(r[0], r[1], r[2]);
       const ox = F.vx * this.bend, oy = F.vy * this.bend, oz = F.vz * this.bend;
@@ -114,7 +117,7 @@ export class Ribbons {
     const dx = B.x - r[0], dy = B.y - r[1], dz = B.z - r[2];
     for (let k = 0; k < trail; k++) {
       const o = this.n++;
-      this.pos[o * 3] = (r[k * 3] + dx) * g; this.pos[o * 3 + 1] = (r[k * 3 + 1] + dy) * g; this.pos[o * 3 + 2] = (r[k * 3 + 2] + dz) * g;
+      this.pos[o * 3] = r[k * 3] + dx; this.pos[o * 3 + 1] = r[k * 3 + 1] + dy; this.pos[o * 3 + 2] = r[k * 3 + 2] + dz;
       look(k, o);
     }
   }
