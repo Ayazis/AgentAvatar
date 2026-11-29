@@ -132,19 +132,51 @@ export class FlowDust {
 }
 
 // ---------------------------------------------------------------- hits
+// A hit is a ripple lying on the plate's face, not a camera-facing dot: the sprite is unprojected onto the shell's
+// tangent plane (so it foreshortens to an ellipse towards the rim), and draws a thin, broken ring that runs outward
+// and thins as it goes, a faint wash inside it, and a pinpoint spark that is gone within the first fifth of its life.
 const HIT_VERT = `
   attribute float aAge, aE;
-  uniform float uPower, uSize, uPx, uDist, uHitGlow, uHitSize, uWarm;
-  varying vec3 vCol; varying float vHot;
+  uniform float uPower, uSize, uPx, uDist, uHitGlow, uHitSize;
+  varying float vAge, vE, vSeed; varying vec3 vN;
   void main(){
     float a = clamp(aAge, 0., 1.), live = 1. - step(1., aAge);
-    float f = pow(1. - a, 2.) * aE * live;
-    vec3 col = mix(vec3(1., 1.4, 2.6), vec3(2.6, 1.4, .5), uWarm) * f * uHitGlow * uPower * 1.6;
     vec4 mv = modelViewMatrix * vec4(position, 1.);
     gl_Position = projectionMatrix * mv;
-    gl_PointSize = (3. + 22. * sqrt(a)) * uHitSize * live * uSize * uPx * (uDist / -mv.z);
-    vHot = (1. - a) * 1.5;
-    vCol = col;
+    gl_PointSize = 30. * uHitSize * live * uSize * uPx * (uDist / -mv.z);
+    vN = normalize(normalMatrix * normalize(position));
+    vAge = a; vE = aE * live * uHitGlow * uPower;
+    vSeed = fract(sin(dot(position, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+  }`;
+
+const HIT_FRAG = `
+  uniform float uWarm, uLightMul;
+  varying float vAge, vE, vSeed; varying vec3 vN;
+  void main(){
+    if (vE <= 0.) discard;
+    vec2 c = (gl_PointCoord * 2. - 1.) * vec2(1., -1.);
+    // onto the face: stretch the screen offset back along the normal's on-screen direction
+    vec2 m = length(vN.xy) > 1e-3 ? normalize(vN.xy) : vec2(1., 0.);
+    float along = dot(c, m); vec2 perp = c - along * m;
+    vec2 q = perp + m * along / max(abs(vN.z), .22);
+    float d = length(q);
+    if (d > 1.) discard;
+    float a = vAge, ease = 1. - pow(1. - a, 3.);
+    // the ripple: runs out to the edge, thinner and dimmer as it goes, broken into soft arcs
+    float R = .08 + .84 * ease, w = mix(.07, .025, a);
+    float ring = exp(-pow((d - R) / w, 2.));
+    float ang = atan(q.y, q.x);
+    ring *= .55 + .45 * sin(ang * 5. + vSeed * 40. + a * 3.) * sin(ang * 3. - vSeed * 17.);
+    ring *= pow(1. - a, 1.6);
+    // a second, fainter echo behind it
+    float R2 = R * .55, echo = exp(-pow((d - R2) / (w * 1.4), 2.)) * pow(1. - a, 2.5) * .35;
+    float wash = exp(-d * d * 9.) * pow(1. - a, 3.) * .25;
+    float spark = exp(-d * d * 260.) * pow(max(0., 1. - a * 5.), 2.) * 2.2;
+    vec3 cool = vec3(.55, 1., 2.4), warm = vec3(2.4, 1.2, .45);
+    vec3 tint = mix(cool, warm, uWarm);
+    // the leading edge of the ring is the pure tint, the trail and spark go whiter
+    vec3 col = tint * (ring + echo) + mix(tint, vec3(2.), .5) * (wash + spark);
+    gl_FragColor = vec4(col * vE * uLightMul * .9, 0.);
   }`;
 
 const MAX_HITS = 96;
@@ -159,7 +191,10 @@ export class Hits {
     g.setAttribute('aAge', new THREE.BufferAttribute(this.age, 1).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('aE', new THREE.BufferAttribute(this.e, 1).setUsage(THREE.DynamicDrawUsage));
     this.uniforms = { ...commonUniforms(), uHitGlow: { value: 1 }, uHitSize: { value: 1 }, uWarm: { value: 0 } };
-    this.object = points(g, pointsMaterial(this.uniforms, HIT_VERT));
+    this.object = points(g, new THREE.ShaderMaterial({
+      uniforms: this.uniforms, vertexShader: HIT_VERT, fragmentShader: HIT_FRAG,
+      ...ADDITIVE, depthTest: true, depthWrite: false, transparent: true,
+    }));
     this.recent = 0;   // how many fresh hits there are
   }
 
