@@ -138,13 +138,17 @@ export class Orb {
   }
 
   /**
-   * Compile the shaders first, then run. Compiling them all on the first frames made the first seconds stutter; where
-   * the browser compiles in parallel (KHR_parallel_shader_compile) this leaves the page free meanwhile.
+   * Get everything onto the GPU first, then run. Doing it in the first frames (shaders compiled and images uploaded
+   * one by one as they came up) made the first seconds stutter: 4, 16, 36 fps before it settled. So: wait for the
+   * scarf images, compile the shaders (in parallel where the browser can: KHR_parallel_shader_compile), then draw two
+   * whole frames, standing still, which compiles every pass and uploads every texture before anything moves.
    */
   async start() {
     const { tune } = this.settings;
     this.shell.setMaterial(+tune.shellMaterial, +tune.metalSheet);   // the material in use is the one to compile
+    await this.scarf.ready;
     try { await this.renderer.compileAsync(this.scene, this.camera); } catch (e) { console.warn('shader warm-up', e); }
+    this.frame(0); this.frame(0);
     const clock = new THREE.Clock();
     this.renderer.setAnimationLoop(() => this.frame(Math.min(clock.getDelta(), .05)));
   }
