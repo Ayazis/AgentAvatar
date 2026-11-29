@@ -11,7 +11,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ORB_Y, FOV, DIST, tempoOf } from './config.js';
-import { Shell, PLATE_GLOW } from './parts/shell.js';
+import { Shell, PLATE_GLOW, METAL_UNIFORMS } from './parts/shell.js';
 import { Core } from './parts/core.js';
 import { Halo, Sparks } from './parts/dust.js';
 import { Swirls } from './parts/swirls.js';
@@ -214,8 +214,7 @@ export class Orb {
     su.uRelief.value = tune.scarfRelief;
     this.shell.uniforms.uPlateBloom.value = live.plateBloom * 3;
     this.shell.setMaterial(+tune.shellMaterial);
-    this.shell.uniforms.uFlakeSize.value = tune.flakeSize;
-    this.shell.uniforms.uFlakeKeep.value = tune.flakeAmount;
+    for (const k in METAL_UNIFORMS) this.shell.uniforms[METAL_UNIFORMS[k][0]].value = tune[k];
     this.bloom.materialHighPassFilter.uniforms.uPlateGlow.value.set(...(PLATE_GLOW[+tune.shellMaterial] || PLATE_GLOW[0]));
     this.bloom.strength = .45 * Math.pow(live.bloom, 1.6) * (1 + .1 * breath);  // gentle near 1, lower ceiling
     su.uBloomK.value = this.bloom.strength;
