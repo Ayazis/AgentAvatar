@@ -107,6 +107,7 @@ export class Rays {
     this.occRT = new THREE.WebGLRenderTarget(1, 1, rtOpts);
     this.hemRT = new THREE.WebGLRenderTarget(1, 1, rtOpts);
     this.raysRT = new THREE.WebGLRenderTarget(1, 1, rtOpts);
+    this.volume.march.uniforms.tOcc.value = this.occRT.texture;   // the haze hides behind the front plates as seen
     this.smear = new THREE.ShaderMaterial({
       uniforms: { tOcc: { value: this.occRT.texture }, tHem: { value: this.hemRT.texture }, uLight: { value: new THREE.Vector2(.5, .7) },
                   uLen: { value: .85 }, uGain: { value: 1 }, uHemLen: { value: .85 }, uHemGain: { value: 1 }, uZoom: { value: 1 } },
