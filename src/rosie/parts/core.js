@@ -25,7 +25,7 @@ const CORE_VERT = `
     float rr = length(p) / .5;
     vec3 col = mix(vec3(2.4, 1.9, 1.3), vec3(1.6, .5, .08), smoothstep(0., .35, rr));
     col = mix(col, vec3(.6, .08, .02), smoothstep(.45, 1., rr));
-    float tw = .7 + .3 * sin(uTime * (3. + aSeed * 9.) + aSeed * 50.);
+    float tw = .85 + .15 * sin(uTime * (.8 + aSeed * 2.2) + aSeed * 50.);   // a slow shimmer: fast twinkling made the bloom blink
     col *= b * tw * uCore * uPower * .13;
     vec4 mv = modelViewMatrix * vec4(p, 1.);
     gl_Position = projectionMatrix * mv;
@@ -44,7 +44,7 @@ const HEART_FRAG = `
     float rays = pow(abs(cos(a * 4. + uTime * .12)), 90.) * exp(-r * 6.) * 1.1
                + pow(abs(cos(a * 3. - uTime * .08 + 1.)), 160.) * exp(-r * 3.8) * .55 * (.5 + uEnergy);
     vec3 col = vec3(1., .93, .8) * hot + vec3(1., .34, .05) * glow + vec3(1., .62, .28) * rays;
-    float flicker = .92 + .08 * sin(uTime * 6.7) * sin(uTime * 2.3 + 1.);
+    float flicker = .92 + .08 * sin(uTime * 2.1) * sin(uTime * .73 + 1.);
     gl_FragColor = vec4(col * uCore * uPower * flicker * smoothstep(1., .55, r) * uLightMul, 0.);
   }`;
 
