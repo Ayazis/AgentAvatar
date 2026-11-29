@@ -288,16 +288,17 @@ const METAL_FRAG = `
     gl_FragColor = vec4(vCol * (1. - .4 * d) * uLightMul, vBloom * uLightMul);
   }`;
 
-// Shell opacity: a backing just inside each plate. Solid (opacity 1) it is a dark layer of points that writes depth
+// Shell opacity: a backing just inside each plate. Solid (opacity 1) it is a layer of points that writes only depth
 // and hides whatever is behind the plate (the core, the inner wisps, the far side of the shell, ribbons passing
-// behind); it is drawn before everything else.
+// behind); it is drawn before everything else. Its colour comes from the film (below), drawn just in front of it,
+// so 100 % looks like 99 % with nothing showing through, instead of jumping to black.
 const backingMaterial = plateUniforms => new THREE.ShaderMaterial({
   uniforms: { ...plateUniforms, uOpacity: { value: 0 }, uBackSize: { value: 8 } },
-  depthTest: true, depthWrite: true, transparent: false,
+  depthTest: true, depthWrite: true, transparent: false, colorWrite: false,
   vertexShader: `
     uniform float uPx, uDist, uOpacity, uBackSize;
     void main(){
-      vec4 mv = modelViewMatrix * vec4(normalize(position) * .955, 1.);
+      vec4 mv = modelViewMatrix * vec4(normalize(position) * .945, 1.);   // just behind the film
       gl_Position = projectionMatrix * mv;
       // every point of the plate, drawn big enough to overlap its neighbours, so a solid plate has no pinholes
       gl_PointSize = uBackSize * uPx * (uDist / -mv.z);
@@ -323,13 +324,13 @@ const filmMaterial = plateUniforms => new THREE.ShaderMaterial({
       vec4 mv = modelViewMatrix * vec4(position * .955, 1.);
       vFace = dot(normalMatrix * normalize(position), -mv.xyz);   // > 0 on the near side of the shell
       gl_Position = projectionMatrix * mv;
-      if (uOpacity <= .001 || uOpacity >= .999) gl_Position = vec4(2., 2., 2., 1.);
+      if (uOpacity <= .001) gl_Position = vec4(2., 2., 2., 1.);
     }`,
   fragmentShader: `
     uniform float uOpacity; uniform vec3 uBackTint; varying float vFace;
     void main(){
       if (vFace < 0.) discard;
-      gl_FragColor = vec4(uBackTint, uOpacity);
+      gl_FragColor = vec4(uBackTint, min(uOpacity, 1.));
     }`,
 });
 
