@@ -69,6 +69,7 @@ export class Panel {
 
   /** Show and edit another state; the orb glides to its preset. */
   setState(s) {
+    if (s !== this.settings.editing) this.orb.emerge();   // the particles pour out of the core again
     this.settings.editing = s;
     this.root.querySelectorAll('.states button').forEach(b => b.classList.toggle('on', b.dataset.state === s));
     this.root.querySelector('#editing').textContent = title(s);

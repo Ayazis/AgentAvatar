@@ -1,5 +1,5 @@
-// Rosie's particle orb: a shell of stippled denim plates with glowing stitched hems around a burning particle core and
-// a semi-solid mechanism (gears, axles, bands, seed strands), floating over the scarf.
+// Rosie's particle orb: a shell of stippled denim plates with glowing stitched hems around a burning particle core,
+// floating over the scarf. Everything except the scarf is particles.
 //
 // Each frame: the live values glide towards the preset, breathing and boosts move them, the parts update, then
 //   1. the ray masks and the shafts (rays.js), or the shafts marched in 3D (volume.js)
@@ -10,21 +10,19 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { ORB_Y, FOV, DIST, tempoOf, aliveOf } from './config.js';
+import { ORB_Y, FOV, DIST, tempoOf } from './config.js';
 import { Shell, PLATE_GLOW, METAL_UNIFORMS } from './parts/shell.js';
 import { Core } from './parts/core.js';
 import { Halo, Sparks } from './parts/dust.js';
 import { Swirls } from './parts/swirls.js';
 import { Ribbons } from './parts/ribbons.js';
-import { Mechanism } from './parts/mechanism.js';
 import { Rays } from './rays.js';
 import { LightBuffer } from './lightBuffer.js';
 import { createScarfPass } from './scarf.js';
 import { Breath, Boosts } from './motion.js';
 import { Resolution } from './resolution.js';
 
-const _q = new THREE.Quaternion(), _twist = new THREE.Quaternion();
-const _coreView = new THREE.Vector3();
+const _q = new THREE.Quaternion(), _twist = new THREE.Quaternion(), _inv = new THREE.Quaternion(), _a = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0), _right = new THREE.Vector3(1, 0, 0);   // the screen's axes: the camera looks straight down -z
 import { Barrier } from './barrier.js';
 
@@ -34,6 +32,8 @@ export class Orb {
   zoom = 1;
   tempo = 1;
   #turn = 0;
+  /** 0 -> 1 after a change of state: the particles pour out of the core (see EMERGE_GLSL in sprites.js). */
+  emergeT = 1;
 
   /**
    * @param canvas    the canvas to draw into; the orb follows its size
@@ -63,18 +63,16 @@ export class Orb {
     this.sparks = new Sparks(this.barrier);
     this.swirls = new Swirls(this.barrier, this.spin);
     this.ribbons = new Ribbons(this.barrier);
-    this.mech = new Mechanism();               // gears, axles, bands and seed strands inside the shell
     this.lightLayers = [
       { uniforms: this.shell.uniforms, weight: .3 }, { uniforms: this.core.uniforms, weight: .15 },   // the core's glow lights the scarf on its own
       { uniforms: this.halo.uniforms, weight: 1.8 }, { uniforms: this.sparks.uniforms, weight: 3 },
       { uniforms: this.swirls.uniforms, weight: 3.5 }, { uniforms: this.ribbons.uniforms, weight: 2.5 },
-      { uniforms: this.mech.uniforms, weight: .35 },
     ];
     this.allUniforms = [...this.lightLayers.map(l => l.uniforms), this.rays.uniforms];
 
     // the scene graph: orb (floats, breathes) > spin (turns, drags) > shell (tilt) > plates
     this.orb = new THREE.Group();
-    this.spin.add(this.shell.group, this.swirls.object, this.mech.object);
+    this.spin.add(this.shell.group, this.swirls.object);
     this.orb.add(this.spin, ...this.core.objects, this.halo.group, this.sparks.object, this.ribbons.object, this.rays.light);
     this.scene.add(this.orb);
 
@@ -107,6 +105,8 @@ export class Orb {
     // set by the input (see input.js): dx, dy are the turns dragged since the last frame, vx, vy the spin after a throw,
     // all in radians about the screen's axes (dx about the vertical, dy about the horizontal). q is how she's turned.
     this.drag = { dx: 0, dy: 0, vx: 0, vy: 0, active: false, q: new THREE.Quaternion() };
+    // right-drag turns the whole orb (core, particles, ribbons and all), and it stays where it is put: dx, dy as above
+    this.view = { dx: 0, dy: 0 };
 
     this.rebuildShell();
     this.resize();
@@ -118,6 +118,9 @@ export class Orb {
 
   /** Zoom the view in (> 1) or out (< 1), about the orb: the orb, its particles and the scarf all scale together. */
   setZoom(z) { this.zoom = z; this.resize(); }
+
+  /** She changes state: every particle is drawn back into the core and pours out again from there. */
+  emerge() { this.emergeT = 0; }
 
   /** Greet her: a pulse through everything. */
   tap() { this.boosts.tap(); }
@@ -200,8 +203,10 @@ export class Orb {
     }
     // Each turn is about the screen's axes, applied on top of how she's already turned, so dragging left always turns
     // her left and dragging up always tips her up, however she's turned (Euler angles would swap them once she's over).
-    _q.setFromAxisAngle(_up, drag.dx); drag.q.premultiply(_q);
-    _q.setFromAxisAngle(_right, drag.dy); drag.q.premultiply(_q);
+    // (the screen's axes as seen inside the orb, however the right button has turned it)
+    _inv.copy(this.orb.quaternion).invert();
+    _q.setFromAxisAngle(_a.copy(_up).applyQuaternion(_inv), drag.dx); drag.q.premultiply(_q);
+    _q.setFromAxisAngle(_a.copy(_right).applyQuaternion(_inv), drag.dy); drag.q.premultiply(_q);
     drag.dx = drag.dy = 0;
     // her turn about her own up axis (the twist); the rest is how far she's tipped over
     const twist = _twist.set(0, drag.q.y, 0, drag.q.w);
@@ -216,7 +221,13 @@ export class Orb {
     this.halo.group.rotation.y = this.#turn * .3 + yaw;
     this.orb.position.y = .025 * Math.sin(t * .8);
     this.orb.scale.setScalar(1 + .014 * breath + .05 * pulse);                 // the shell swells as she breathes in
-    this.core.heart.quaternion.copy(this.camera.quaternion);
+    // the whole orb, as turned with the right button
+    const view = this.view;
+    _q.setFromAxisAngle(_up, view.dx); this.orb.quaternion.premultiply(_q);
+    _q.setFromAxisAngle(_right, view.dy); this.orb.quaternion.premultiply(_q);
+    view.dx = view.dy = 0;
+    this.core.heart.quaternion.copy(this.orb.quaternion).invert().multiply(this.camera.quaternion);   // still facing the camera
+    this.emergeT = Math.min(1, this.emergeT + dt / 1.8);
     this.barrier.solid = !!+tune.solidPlates;
     this.rays.model = +tune.rayModel;
     this.rays.hemScale = +tune.shellMaterial > .5 ? .15 : 1;
@@ -225,6 +236,7 @@ export class Orb {
 
     for (const u of this.allUniforms) {
       u.uTime.value = t; u.uPower.value = live.power; u.uCore.value = live.core * (1 + .14 * breath);
+      u.uEmerge.value = this.emergeT;
       u.uEnergy.value = live.energy; u.uSize.value = live.size; u.uHalo.value = live.halo * (1 + .2 * breath);
     }
 
@@ -254,9 +266,6 @@ export class Orb {
     this.sparks.update(f);
     this.swirls.update(f);
     this.ribbons.update(f);
-    this.orb.updateMatrixWorld();
-    _coreView.setFromMatrixPosition(this.orb.matrixWorld).applyMatrix4(this.camera.matrixWorldInverse);   // the core, which lights the mechanism
-    this.mech.update(f, _coreView, aliveOf(live.power));
     this.rays.update(f);
 
     this.rays.render(this.renderer, this.scene, this.camera, this.orb);

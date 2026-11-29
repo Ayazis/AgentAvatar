@@ -26,7 +26,8 @@ const canvas = document.getElementById('c');
 const settings = new Settings();
 orb = new Orb(canvas, settings);
 bindInput(canvas, orb);
-bindZoom(document.getElementById('zoom'), orb);
+bindZoom(document.getElementById('zoom'), orb, canvas);
+orb.emerge();                                  // she comes up out of the core on load too
 const panel = new Panel(document.querySelector('.panel'), settings, orb);
 orb.start();
 

@@ -8,13 +8,14 @@
 // In the shader each strand keeps to the same side of every plate as the centre line, and the bundle narrows where
 // it crosses the shell, to squeeze through a seam.
 import * as THREE from 'three';
-import { commonUniforms, pointsMaterial, shaderPointsGeometry, points, mulberry32, randomDir } from '../sprites.js';
+import { commonUniforms, pointsMaterial, shaderPointsGeometry, points, mulberry32, randomDir, EMERGE_GLSL } from '../sprites.js';
 import { BARRIER_GLSL } from '../barrier.js';
 
 export const MAX_SWIRLS = 7;
 const HIST = 256, DU = .02;   // a trail is at most 4.8 radians of path long: 240 points
 
 const SWIRL_VERT = `
+  ${EMERGE_GLSL}
   attribute float aT, aStrand, aSeed, aStream; attribute vec3 aN; attribute vec4 aParams;
   uniform float uTime, uPower, uEnergy, uSize, uPx, uDist, uSwirl;
   uniform sampler2D tHist;
@@ -52,7 +53,7 @@ const SWIRL_VERT = `
     vec3 warm = mix(vec3(2.2, 1.3, .55), vec3(1.4, .32, .04), smoothstep(0., .5, T));
     vec3 cool = mix(vec3(.9, 1.6, 2.2), vec3(.12, .5, 1.5), smoothstep(0., .5, T));
     vec3 col = (aParams.z > .5 ? warm : cool) * b * tw * on * uPower * .6;
-    vec4 mv = modelViewMatrix * vec4(p, 1.);
+    vec4 mv = modelViewMatrix * vec4(emerge(p), 1.);
     float near = clamp(.5 - (-mv.z - uDist) * .5, 0., 1.);
     col *= mix(.45, 1., near);
     gl_Position = projectionMatrix * mv;

@@ -78,8 +78,7 @@ export class Core {
     this.heart = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.4), new THREE.ShaderMaterial({
       uniforms: this.uniforms,
       ...ADDITIVE, depthTest: true, depthWrite: false, transparent: true,
-      // drawn as if a little nearer, so it shines over the gears around it (the plates in front still hide it)
-      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.); mv.z += .3; gl_Position = projectionMatrix * mv; }`,
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
       fragmentShader: HEART_FRAG,
     }));
   }
