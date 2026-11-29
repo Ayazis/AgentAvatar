@@ -20,12 +20,11 @@ const paced = v => `${pace(v)} · ${v.toFixed(2)}`;
 const length = v => `${v < .35 ? 'short' : v < .7 ? 'medium' : 'long'} · ${Math.round(v * 100)} %`;
 const count = (one, many) => v => `${Math.round(v)} ${Math.round(v) === 1 ? one : many}`;
 const particles = v => `${Math.round(v)} particles`;
-const times = v => `× ${v.toFixed(2)}`;
 export const num = v => v.toFixed(2);
 
 // tempoOf is passed in so this file stays free of the renderer
 export const controls = tempoOf => [
-  { group: 'Shell', icon: 'shell', items: [
+  { group: 'Shell', icon: 'shell', onoff: 'shell', items: [
     { sub: 'Material' },
     { select: 'shellMaterial', label: '', bare: true, options: [[0, 'Denim'], [1, 'Brushed steel'], [2, 'Gold'], [3, 'Copper']] },
     { sub: 'Metal', when: metal },
@@ -54,7 +53,7 @@ export const controls = tempoOf => [
     { slider: 'density', label: 'Density', min: .3, max: 8, step: .05, fmt: times },
     { note: 'More density lays more particles in each plate. Above 2 it is for big screens and zooming in; rebuilding takes a moment.' },
   ] },
-  { group: 'Core &amp; rays', icon: 'core', items: [
+  { group: 'Core &amp; rays', icon: 'core', onoff: 'core', items: [
     { slider: 'core', label: 'Core glow', min: 0, max: 2.5, step: .01 },
     { lockRays: 'Core rays follow core glow' },
     { sub: 'Core rays', hint: 'through the gaps' },
@@ -67,7 +66,7 @@ export const controls = tempoOf => [
     { slider: 'hemRays', label: 'Intensity', min: 0, max: 3, step: .01 },
     { slider: 'hemLength', label: 'Length', min: .1, max: 1, step: .01, fmt: length, when: p => p.hemRays > 0 },
   ] },
-  { group: 'Particles &amp; glow', icon: 'particles', items: [
+  { group: 'Particles &amp; glow', icon: 'particles', onoff: 'particles', items: [
     { slider: 'size', label: 'Particle size', min: .4, max: 2.5, step: .01, fmt: times },
     { slider: 'swirls', label: 'Swirls', min: 0, max: 7, step: 1, stepper: true, fmt: count('wisp', 'wisps') },
     { slider: 'swirlSpeed', label: 'Swirl speed', min: 0, max: 3, step: .01, fmt: paced, when: p => Math.round(p.swirls) > 0 },
@@ -75,7 +74,7 @@ export const controls = tempoOf => [
     { slider: 'plateBloom', label: 'Plate bloom', min: 0, max: 3, step: .01, fmt: v => v < .01 ? 'rims only' : times(v) },
     { note: 'How much the plates facing you glow, also with Bloom at 0. Their rims glow with the Bloom slider.' },
   ] },
-  { group: 'Ribbons &amp; swirl dust', icon: 'ribbons', items: [
+  { group: 'Ribbons &amp; swirl dust', icon: 'ribbons', onoff: 'ribbons', items: [
     { note: 'No ribbons or swirl dust while Brightness (in Mood) is at Off’s level, 0.16 or lower: raise it to tune them.', when: p => !awake(p) },
     { sub: 'Ribbons', hint: 'from the main console', when: awake },
     { slider: 'ribCount', label: 'Count', min: 0, max: 3, step: 1, stepper: true, fmt: count('ribbon', 'ribbons'), when: awake },
@@ -113,7 +112,7 @@ export const controls = tempoOf => [
     { slider: 'rib3Orbit', label: 'Orbit size', min: 0.5, max: 1.6, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 3 },
     { slider: 'rib3Amount', label: 'Amount share', min: 0, max: 2, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 3 },
   ] },
-  { group: 'Mood', icon: 'mood', items: [
+  { group: 'Mood', icon: 'mood', onoff: 'mood', items: [
     { slider: 'power', label: 'Brightness', min: 0, max: 1.6, step: .01 },
     { slider: 'energy', label: 'Energy', min: 0, max: 1.5, step: .01,
       fmt: v => `${v < .1 ? 'asleep' : v < .4 ? 'calm' : v < .8 ? 'lively' : v < 1.2 ? 'busy' : 'frantic'} · tempo ×${tempoOf(v).toFixed(2)}` },
@@ -124,7 +123,7 @@ export const controls = tempoOf => [
     { slider: 'breathDepth', label: 'Breathing depth', min: 0, max: 3, step: .01 },
     { note: 'One breath takes about 5 seconds at rate 1. Depth sets how much the shell, core, dust, rays, ribbons and scarf light swell with it.' },
   ] },
-  { group: 'Pulse &amp; random boosts', icon: 'pulse', items: [
+  { group: 'Pulse &amp; random boosts', icon: 'pulse', onoff: 'pulse', items: [
     { slider: 'pulse', label: 'Tap pulse', min: 0, max: 3, step: .01, fmt: v => v < .01 ? 'off' : times(v) },
     { note: 'How strongly she swells in greeting when you tap the orb (without dragging): core, rays, bloom, dust and ribbons rise for a moment, and the shell opens a little.' },
     { sub: 'Random boosts', hint: 'a value rises for a moment' },
@@ -135,7 +134,7 @@ export const controls = tempoOf => [
                 ribBright: 'Ribbons', dustBright: 'Swirl dust', energy: 'Energy' } },
     { button: 'boostNow', label: 'Boost now', when: boosting },
   ] },
-  { group: 'Scarf', icon: 'scarf', items: [
+  { group: 'Scarf', icon: 'scarf', onoff: 'scarf', items: [
     { select: 'showScarf', label: 'Scarf', options: [[1, 'Shown'], [0, 'Hidden']] },
     { select: 'scarfMode', label: 'Scarf light', options: [[1, 'Code: lit by the orb'], [0, 'Painted: lit / bright images']], when: scarfOn },
     { slider: 'scarfLight', label: 'Scarf light strength', min: 0, max: 2.5, step: .01, when: scarfCode },

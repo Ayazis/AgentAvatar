@@ -10,7 +10,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { ORB_Y, FOV, DIST, tempoOf } from './config.js';
+import { ORB_Y, FOV, DIST, tempoOf, GROUP_OFF } from './config.js';
 import { Shell, PLATE_GLOW, METAL_UNIFORMS } from './parts/shell.js';
 import { Core } from './parts/core.js';
 import { Halo, Sparks } from './parts/dust.js';
@@ -114,7 +114,7 @@ export class Orb {
   }
 
   /** Rebuild the plates after a change to the layout, gap or density. */
-  rebuildShell() { this.shell.build(this.settings.tune, this.settings.live.open); this.barrier.setShell(this.shell); this.rays.setShell(this.shell); }
+  rebuildShell() { const { tune } = this.settings; this.shell.build(tune.groupOn.shell ? tune : { ...tune, count: 0 }, this.settings.live.open); this.barrier.setShell(this.shell); this.rays.setShell(this.shell); }
 
   /** Zoom the view in (> 1) or out (< 1), about the orb: the orb, its particles and the scarf all scale together. */
   setZoom(z) { this.zoom = z; this.resize(); }
@@ -179,8 +179,11 @@ export class Orb {
     const ease = rate => 1 - Math.exp(-dt * rate);
 
     // the values for this frame
-    const breath = this.breath.update(dt, live);
     for (const k in live) live[k] += (target[k] - live[k]) * ease(k === 'open' ? 1.6 : 1.3);
+    // groups switched off in the panel: their values are drawn as 0 this frame, and put back after
+    const offSaved = {};
+    for (const g in GROUP_OFF) if (!tune.groupOn[g]) for (const k of GROUP_OFF[g]) { offSaved[k] = live[k]; live[k] = 0; }
+    const breath = this.breath.update(dt, live);
     this.boosts.apply(dt, t, live);
     const { pulse, openBoost } = this.boosts;
     const tempo = this.tempo = tempoOf(live.energy);
@@ -249,7 +252,7 @@ export class Orb {
     su.uBloomLight.value = live.scarfBloom;
     su.uDotLight.value = live.scarfDots;
     su.uCode.value = tune.scarfMode;
-    su.uShowScarf.value = +tune.showScarf;
+    su.uShowScarf.value = +tune.showScarf && tune.groupOn.scarf ? 1 : 0;
     su.uRelief.value = tune.scarfRelief;
     this.shell.uniforms.uPlateBloom.value = live.plateBloom * 3;
     this.shell.setMaterial(+tune.shellMaterial, +tune.metalSheet);
@@ -277,5 +280,6 @@ export class Orb {
     this.lightBuffer.render(this.renderer, this.scene, this.camera, this.lightLayers, this.px, live.size);
     this.composer.render();
     this.boosts.restore(live);
+    Object.assign(live, offSaved);
   }
 }

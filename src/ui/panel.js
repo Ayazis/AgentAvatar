@@ -44,7 +44,9 @@ export class Panel {
     this.root = root; this.settings = settings; this.orb = orb;
     const groups = controls(tempoOf);
     root.querySelector('#nav').innerHTML = groups.map((g, i) =>
-      `<button type="button" role="tab" data-page="${i}">${icon(g.icon)}<span>${g.group}</span></button>`).join('');
+      `<div class="navitem" data-page="${i}">${g.onoff ? `<label class="switch" title="Switch ${g.group} on or off"><input type="checkbox" data-group="${g.onoff}" aria-label="${g.group} on"><i></i></label>` : '<span class="switch"></span>'}` +
+      `<button type="button" role="tab">${icon(g.icon)}<span>${g.group}</span></button></div>`).join('');
+    root.querySelectorAll('#controls .page').forEach((el, i) => { if (groups[i].onoff) el.dataset.group = groups[i].onoff; });
     root.querySelector('#controls').innerHTML = groups.map((g, i) =>
       `<section class="page" data-page="${i}" role="tabpanel">${g.items[0].sub ? '' : `<div class="sub">${g.group}</div>`}${g.items.map(itemHTML).join('')}</section>`).join('');
     const $ = id => root.querySelector('#' + id);
@@ -61,7 +63,18 @@ export class Panel {
       root.querySelector('#controls').scrollTop = 0;
       try { localStorage.setItem('rosie.tunePage', i); } catch {}
     };
-    root.querySelectorAll('#nav button').forEach(b => b.onclick = () => showPage(b.dataset.page));
+    root.querySelectorAll('#nav button').forEach(b => b.onclick = () => showPage(b.parentElement.dataset.page));
+
+    // the on/off switch beside each group: off, its values are drawn as 0 (the presets are kept), see GROUP_OFF
+    const showOnOff = () => root.querySelectorAll('[data-group]').forEach(el => {
+      const on = !!settings.tune.groupOn[el.dataset.group];
+      if (el.type === 'checkbox') { el.checked = on; el.closest('.navitem').classList.toggle('off', !on); } else el.classList.toggle('off', !on);
+    });
+    root.querySelectorAll('#nav input[data-group]').forEach(box => box.addEventListener('change', () => {
+      settings.tune.groupOn[box.dataset.group] = box.checked; settings.save(); showOnOff();
+      if (box.dataset.group === 'shell') orb.rebuildShell();
+    }));
+    showOnOff();
     let page = 0; try { page = +localStorage.getItem('rosie.tunePage') || 0; } catch {}
     showPage(Math.min(page, groups.length - 1));
 
