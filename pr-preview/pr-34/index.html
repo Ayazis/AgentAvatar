@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Rosie · Particle orb</title>
+<link rel="stylesheet" href="styles/base.css">
+<link rel="stylesheet" href="styles/panel.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">import(`./src/main.js?v=${Date.now()}`);</script>
+</head>
+<body>
+<div class="app">
+<header class="topbar"><h1>Rosie <span>· Particle orb</span></h1>
+  <div class="states" role="group" aria-label="State">
+    <button data-state="off">Off</button>
+    <button data-state="idle" class="on">Idle</button>
+    <button data-state="working">Working</button>
+  </div>
+  <div class="tools">
+    <button id="tuneToggle" class="iconbtn" type="button" aria-pressed="true" title="Show or hide the Tune panel">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Tune</span>
+    </button>
+    <div id="build" class="build" title="Frame rate (the slowest frame of the last half second), and the build number: goes up with every change">build ?</div>
+  </div>
+</header>
+
+<main class="stage">
+  <div class="live"><i></i> Live preview</div>
+  <canvas id="c" aria-label="A shell of glowing denim plates around a burning particle core, floating above a knotted denim scarf"></canvas>
+  <button id="zoom" class="zoom" type="button" title="Zoom: drag up or down, or scroll. Double-click for the whole stage." aria-label="Zoom the view">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M10.5 7.5v6M7.5 10.5h6"/></svg>
+    <output>×1.0</output>
+  </button>
+  <button id="fullscreen" class="fsbtn" type="button" title="Full screen: just the orb" aria-label="Full screen">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path class="enter" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="exit" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
+  </button>
+</main>
+
+<aside class="panel">
+  <div class="tunehead"><h2>Tune</h2><div class="editing">Editing <b id="editing">Idle</b> preset</div></div>
+  <div class="tunebody">
+    <nav id="nav" role="tablist" aria-label="Control groups"></nav>   <!-- built by src/ui/panel.js -->
+    <div id="controls"></div>                                         <!-- built by src/ui/panel.js from src/ui/controls.js -->
+  </div>
+  <footer class="tunefoot">
+    <div class="actions">
+      <button id="resetState" type="button">Reset this state</button>
+      <button id="resetAll" type="button">Reset all</button>
+      <button id="copySettings" type="button">Copy settings</button>
+    </div>
+    <div class="hint">Keys 1 · 2 · 3 switch state. Drag to turn the orb. <a href="versions/">All versions</a></div>
+  </footer>
+</aside>
+</div>
+</body>
+</html>
