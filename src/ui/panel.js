@@ -117,8 +117,17 @@ export class Panel {
     $('resetAll').onclick = () => { settings.resetAll(); this.#showPreset(); };
     $('copySettings').onclick = async e => {
       const text = JSON.stringify(settings, null, 2);
-      try { await navigator.clipboard.writeText(text); e.target.textContent = 'Copied'; } catch { console.log(text); e.target.textContent = 'In console'; }
+      try { await navigator.clipboard.writeText(text); e.target.textContent = 'Copied'; } catch { prompt('Copy the settings (JSON):', text); }
       setTimeout(() => e.target.textContent = 'Copy settings', 1500);
+    };
+    // settings copied in another window: from the clipboard, or typed into a box where the browser won't let us read it
+    $('pasteSettings').onclick = async e => {
+      const b = e.target, say = t => { b.textContent = t; setTimeout(() => b.textContent = 'Paste settings', 1500); };
+      let text;
+      try { text = await navigator.clipboard.readText(); } catch { text = prompt('Paste the settings (JSON):'); }
+      if (!text) return;
+      try { settings.paste(text); } catch { say('Not valid'); return; }
+      location.reload();   // every control, switch and group shows the pasted values
     };
     this.#showPreset();
   }
