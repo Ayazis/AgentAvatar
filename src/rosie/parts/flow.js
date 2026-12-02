@@ -123,7 +123,7 @@ export class FlowDust {
       flow.vel(x, y, z);
       const l = this.lean[i];
       const held = B.constrain(x, y, z, x + flow.vx * k, y + flow.vy * k, z + flow.vz * k, slide, l.x, l.y, l.z);
-      if (held && !this.held[i] && B.struckOutside) this.hits.add(B.ox, B.oy, B.oz, Math.min(1.5, Math.hypot(flow.vx, flow.vy, flow.vz) * 1.5), live);
+      if (held && !this.held[i] && B.struckOutside) this.hits.add(B.ox, B.oy, B.oz, B.plate, B.rx, B.ry, B.rz, Math.min(1.5, Math.hypot(flow.vx, flow.vy, flow.vz) * 1.5), live);
       this.held[i] = held ? 1 : 0;
       P[i * 3] = B.x; P[i * 3 + 1] = B.y; P[i * 3 + 2] = B.z;
     }
@@ -217,6 +217,8 @@ export class Hits {
   #next = 0;
   #budget = 0;
   constructor(barrier) {
+    this.barrier = barrier;
+    this.plate = new Int16Array(MAX_HITS).fill(-1); this.rest = new Float32Array(MAX_HITS * 3);   // where on which plate
     this.pos = new Float32Array(MAX_HITS * 3); this.age = new Float32Array(MAX_HITS).fill(9); this.e = new Float32Array(MAX_HITS);
     const g = this.geometry = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
@@ -231,11 +233,12 @@ export class Hits {
   }
 
   /** A particle struck a plate at (x, y, z) this hard (0 .. 1.5). Not every hit flashes: Hit chance. */
-  add(x, y, z, e, live) {
+  add(x, y, z, plate, rx, ry, rz, e, live) {
     if (live.hitGlow <= 0 || this.#budget < 1 || Math.random() > live.hitChance) return;
     this.#budget--;
     const i = this.#next; this.#next = (i + 1) % MAX_HITS;
     this.pos[i * 3] = x; this.pos[i * 3 + 1] = y; this.pos[i * 3 + 2] = z;
+    this.plate[i] = plate; this.rest[i * 3] = rx; this.rest[i * 3 + 1] = ry; this.rest[i * 3 + 2] = rz;
     this.age[i] = 0; this.e[i] = .35 + .65 * Math.min(1, e);
   }
 
@@ -261,7 +264,18 @@ export class Hits {
     this.#budget = Math.min(this.#budget + dt * 60 * live.hitChance, 8);   // at most ~60 flashes a second
     const step = dt / Math.max(live.hitLife, .05);
     let recent = 0;
-    for (let i = 0; i < MAX_HITS; i++) { if (this.age[i] < 1) { this.age[i] += step; if (this.age[i] < .4) recent += this.e[i]; } }
+    const B = this.barrier;
+    for (let i = 0; i < MAX_HITS; i++) {
+      if (this.age[i] >= 1) continue;
+      this.age[i] += step; if (this.age[i] < .4) recent += this.e[i];
+      // ride along with the plate it lies on, as the shell turns, swings open and lifts off
+      const k = this.plate[i];
+      if (k < 0 || k >= B.count) continue;
+      const o = B.toOrb[k], x = this.rest[i * 3], y = this.rest[i * 3 + 1], z = this.rest[i * 3 + 2];
+      this.pos[i * 3] = o[0] * x + o[4] * y + o[8] * z + o[12];
+      this.pos[i * 3 + 1] = o[1] * x + o[5] * y + o[9] * z + o[13];
+      this.pos[i * 3 + 2] = o[2] * x + o[6] * y + o[10] * z + o[14];
+    }
     this.recent = recent;
     const u = this.uniforms;
     u.uHitGlow.value = live.hitGlow; u.uHitSize.value = live.hitSize; u.uWarm.value = +tune.hitColor;
