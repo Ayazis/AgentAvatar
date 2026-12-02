@@ -132,9 +132,8 @@ export class FlowDust {
 }
 
 // ---------------------------------------------------------------- hits
-// A hit is a ripple lying on the plate's face, not a camera-facing dot: the sprite is unprojected onto the shell's
-// tangent plane (so it foreshortens to an ellipse towards the rim), and draws a thin, broken ring that runs outward
-// and thins as it goes, a faint wash inside it, and a pinpoint spark that is gone within the first fifth of its life.
+// A hit is a small spark lying on the plate's face, not a camera-facing dot: the sprite is unprojected onto the shell's
+// tangent plane (so it foreshortens to an ellipse towards the rim): a hot pinpoint and a soft glow that fade out.
 const HIT_VERT = `
   attribute float aAge, aE, aS;
   uniform float uPower, uSize, uPx, uDist, uHitGlow, uHitSize;
@@ -196,17 +195,12 @@ const HIT_FRAG = `
     if (d > 1.) discard;
     float cov = onPlate(vP + vRad * (q.x * vE1 + q.y * vE2));
     if (cov <= 0.) discard;
-    float a = vAge, ease = 1. - pow(1. - a, 3.);
-    float R = .08 + .84 * ease, w = mix(.07, .025, a);
-    float ring = exp(-pow((d - R) / w, 2.));
-    float ang = atan(q.y, q.x);
-    ring *= .55 + .45 * sin(ang * 5. + vSeed * 40. + a * 3.) * sin(ang * 3. - vSeed * 17.);
-    ring *= pow(1. - a, 1.6);
-    float R2 = R * .55, echo = exp(-pow((d - R2) / (w * 1.4), 2.)) * pow(1. - a, 2.5) * .35;
-    float wash = exp(-d * d * 9.) * pow(1. - a, 3.) * .25;
-    float spark = exp(-d * d * 260.) * pow(max(0., 1. - a * 5.), 2.) * 2.2;
+    // a small spark that fades: a hot pinpoint and a soft glow round it, no ring
+    float a = vAge;
+    float glow = exp(-d * d * 14.) * pow(1. - a, 2.) * .6;
+    float spark = exp(-d * d * 120.) * pow(1. - a, 3.) * 2.2;
     vec3 tint = mix(vec3(.55, 1., 2.4), vec3(2.4, 1.2, .45), uWarm);
-    vec3 col = tint * (ring + echo) + mix(tint, vec3(2.), .5) * (wash + spark);
+    vec3 col = tint * glow + mix(tint, vec3(2.), .5) * spark;
     gl_FragColor = vec4(col * vE * cov * uLightMul * .9, 0.);
   }`;
 
