@@ -135,7 +135,7 @@ export const controls = tempoOf => [
     { slider: 'flowPull', label: 'Swirls bend', min: 0, max: 2, step: .01, fmt: v => v < .01 ? 'ignore it' : times(v) },
   ] },
   { group: 'Hits &amp; arcs', icon: 'electric', onoff: 'electric', items: [
-    { sub: 'Hits', hint: 'flashes where particles strike a plate' },
+    { sub: 'Hits', hint: 'small flashes where swirls and ribbons run across a plate' },
     { slider: 'hitGlow', label: 'Glow', min: 0, max: 4, step: .01, fmt: v => v < .01 ? 'off' : times(v) },
     { slider: 'hitChance', label: 'Chance', min: 0, max: 1, step: .01, fmt: v => `${Math.round(v * 100)} % of hits`, when: p => p.hitGlow > 0 },
     { slider: 'hitSize', label: 'Size', min: .2, max: 4, step: .01, fmt: times, when: p => p.hitGlow > 0 },

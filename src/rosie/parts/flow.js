@@ -4,7 +4,7 @@
 //    the core, out at the other, looping back round outside like a magnet's field lines), or Breathe (in on the
 //    in-breath, out on the out-breath). A twist about the axis makes it spiral, like water down a drain. Its own
 //    flow dust rides it, and the sparks and swirls bend with it (see Sparks.update, Swirls.update).
-//  - Hits: where a particle running with the stream strikes a plate, a short flash on the face (bloomed).
+//  - Hits: small flashes left on the face where a swirl or ribbon runs across a plate (bloomed).
 //  - Arcs: jagged electric bolts that jump from fresh hits, over the shell, into the air or out of the core, with a
 //    flicker of the whole glow while they burn. More bloom (and boosts of it) brings more of them.
 // Everything is in orb space: the objects hang in the orb, like the sparks.
@@ -123,7 +123,6 @@ export class FlowDust {
       flow.vel(x, y, z);
       const l = this.lean[i];
       const held = B.constrain(x, y, z, x + flow.vx * k, y + flow.vy * k, z + flow.vz * k, slide, l.x, l.y, l.z);
-      if (held && !this.held[i] && B.struckOutside) this.hits.add(B.ox, B.oy, B.oz, B.plate, B.rx, B.ry, B.rz, Math.min(1.5, Math.hypot(flow.vx, flow.vy, flow.vz) * 1.5), live);
       this.held[i] = held ? 1 : 0;
       P[i * 3] = B.x; P[i * 3 + 1] = B.y; P[i * 3 + 2] = B.z;
     }
@@ -137,7 +136,7 @@ export class FlowDust {
 // tangent plane (so it foreshortens to an ellipse towards the rim), and draws a thin, broken ring that runs outward
 // and thins as it goes, a faint wash inside it, and a pinpoint spark that is gone within the first fifth of its life.
 const HIT_VERT = `
-  attribute float aAge, aE;
+  attribute float aAge, aE, aS;
   uniform float uPower, uSize, uPx, uDist, uHitGlow, uHitSize;
   varying float vAge, vE, vSeed, vRad;
   varying vec3 vP, vE1, vE2; varying vec2 vS1, vS2;
@@ -147,7 +146,7 @@ const HIT_VERT = `
     gl_Position = projectionMatrix * mv;
     // the ripple's reach, in orb units, and the sprite that holds it
     mat3 R = mat3(modelViewMatrix); float sc = length(R[0]);
-    vRad = .16 * uHitSize * uSize;
+    vRad = .16 * aS * uHitSize * uSize;
     gl_PointSize = 2. * vRad * sc * projectionMatrix[1][1] * 410. * uPx / -mv.z * live;
     // a frame on the face: e1 lies flat to the screen, e2 runs into it
     vec3 n = normalize(R * normalize(position));
@@ -219,10 +218,11 @@ export class Hits {
   constructor(barrier) {
     this.barrier = barrier;
     this.plate = new Int16Array(MAX_HITS).fill(-1); this.rest = new Float32Array(MAX_HITS * 3);   // where on which plate
-    this.pos = new Float32Array(MAX_HITS * 3); this.age = new Float32Array(MAX_HITS).fill(9); this.e = new Float32Array(MAX_HITS);
+    this.pos = new Float32Array(MAX_HITS * 3); this.age = new Float32Array(MAX_HITS).fill(9); this.e = new Float32Array(MAX_HITS); this.s = new Float32Array(MAX_HITS).fill(1);
     const g = this.geometry = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('aAge', new THREE.BufferAttribute(this.age, 1).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('aS', new THREE.BufferAttribute(this.s, 1).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('aE', new THREE.BufferAttribute(this.e, 1).setUsage(THREE.DynamicDrawUsage));
     this.uniforms = { ...commonUniforms(), ...barrier.uniformsFor(null), uHitGlow: { value: 1 }, uHitSize: { value: 1 }, uWarm: { value: 0 } };
     this.object = points(g, new THREE.ShaderMaterial({
@@ -233,13 +233,27 @@ export class Hits {
   }
 
   /** A particle struck a plate at (x, y, z) this hard (0 .. 1.5). Not every hit flashes: Hit chance. */
-  add(x, y, z, plate, rx, ry, rz, e, live) {
+  add(x, y, z, plate, rx, ry, rz, e, live, size = 1) {
     if (live.hitGlow <= 0 || this.#budget < 1 || Math.random() > live.hitChance) return;
     this.#budget--;
     const i = this.#next; this.#next = (i + 1) % MAX_HITS;
     this.pos[i * 3] = x; this.pos[i * 3 + 1] = y; this.pos[i * 3 + 2] = z;
     this.plate[i] = plate; this.rest[i * 3] = rx; this.rest[i * 3 + 1] = ry; this.rest[i * 3 + 2] = rz;
+    this.s[i] = size;
     this.age[i] = 0; this.e[i] = .35 + .65 * Math.min(1, e);
+  }
+
+  /**
+   * A swirl head or ribbon that a plate is holding back (just after barrier.follow() returned `held` for p): while
+   * it slides across the face it leaves a trail of small hits behind it, a few a second.
+   */
+  touch(p, held, dt, live) {
+    if (!held) { p.hitT = 0; return; }
+    p.hitT = (p.hitT || 0) - dt;
+    if (p.hitT > 0) return;
+    p.hitT = .06 + Math.random() * .1;
+    const B = this.barrier;
+    this.add(B.ox, B.oy, B.oz, B.plate, B.rx, B.ry, B.rz, .6 + Math.random() * .5, live, .3 + Math.random() * .15);
   }
 
   /** The freshest hit younger than maxAge, as [x, y, z], or null. */
@@ -282,6 +296,7 @@ export class Hits {
     this.geometry.attributes.position.needsUpdate = true;
     this.geometry.attributes.aAge.needsUpdate = true;
     this.geometry.attributes.aE.needsUpdate = true;
+    this.geometry.attributes.aS.needsUpdate = true;
   }
 }
 
