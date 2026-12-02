@@ -19,14 +19,29 @@ export class Settings {
       saved = load(OLD_STORE) || {};
       for (const st in saved.presets || {}) saved.presets[st].shellOpacity = DEFAULTS[st]?.shellOpacity ?? 1;
     }
+    this.#apply(saved);
+    this.editing = 'idle';                     // the state on screen, which the panel edits
+    this.live = { ...this.presets.idle };      // the values drawn this frame
+  }
+
+  /**
+   * Take settings pasted from another window (what Copy settings gives: { presets, tune }), and save them.
+   * Throws if it isn't that.
+   */
+  paste(text) {
+    const saved = JSON.parse(text);
+    if (!saved || typeof saved !== 'object' || (!saved.presets && !saved.tune)) throw new Error('Not Rosie settings');
+    this.#apply(saved);
+    this.#snap();
+  }
+
+  #apply(saved) {
     this.presets = {};
     for (const st in DEFAULTS) this.presets[st] = { ...DEFAULTS[st], ...migrate(saved.presets?.[st]) };
     const { layout, ...tune } = saved.tune || {};   // 'layout' (6 or 12 plates) became 'count'
     if (layout && tune.count === undefined) tune.count = layout;
     this.tune = { ...TUNE_DEFAULTS, flareOn: { ...TUNE_DEFAULTS.flareOn }, ...tune,
                   groupOn: { ...TUNE_DEFAULTS.groupOn, ...tune.groupOn } };
-    this.editing = 'idle';                     // the state on screen, which the panel edits
-    this.live = { ...this.presets.idle };      // the values drawn this frame
   }
 
   /** The preset the live values glide towards. */
