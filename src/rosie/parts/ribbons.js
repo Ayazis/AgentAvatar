@@ -82,6 +82,7 @@ export class Ribbons {
 
   /** Move every particle and upload the ones that show. Takes the frame (see Orb.frame). */
   update({ dt, t, live, target, tempo, breath, pulse, flow }) {
+    this.dt = dt; this.live = live;
     this.flow = flow && live.flowRibbons > 0 ? flow : null; this.bend = live.flowRibbons * .4;   // the flow bends the paths (see parts/flow.js)
     const alive = aliveOf(live.power);   // Off: none, Idle and Working: all
     this.n = 0;
@@ -113,7 +114,8 @@ export class Ribbons {
       const ox = F.vx * this.bend, oy = F.vy * this.bend, oz = F.vz * this.bend;
       for (let k = 0; k < trail; k++) { r[k * 3] += ox; r[k * 3 + 1] += oy; r[k * 3 + 2] += oz; }
     }
-    B.follow(p, r[0], r[1], r[2], this.catchUp, this.slide);
+    const held = B.follow(p, r[0], r[1], r[2], this.catchUp, this.slide);
+    if (this.hits && this.live) this.hits.touch(p, held, this.dt, this.live);   // small hits where it runs across a plate
     const dx = B.x - r[0], dy = B.y - r[1], dz = B.z - r[2];
     for (let k = 0; k < trail; k++) {
       const o = this.n++;

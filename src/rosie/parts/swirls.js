@@ -158,7 +158,8 @@ export class Swirls {
       this.uniforms.uVis.value[s] = st.vis ? 1 : 0;
       this.uniforms.uHold.value[s] = st.going ? st.hold : 0;
       if (st.k === null) st.fromCore ? this.#fromCore(st, s, k) : this.#fill(st, s, k, M);
-      B.follow(st, raw.x, raw.y, raw.z, catchUp, slide);
+      const held = B.follow(st, raw.x, raw.y, raw.z, catchUp, slide);
+      if (this.hits && st.vis) this.hits.touch(st, held, dt, live);   // small hits where it runs across a plate
       head.set(B.x, B.y, B.z).applyMatrix4(M);
       // the points of path the head passed since last frame, on the line from where it was to where it is
       for (let kk = Math.max(st.k + 1, k - HIST + 2); kk <= k; kk++)

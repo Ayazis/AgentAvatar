@@ -70,7 +70,7 @@ export class Orb {
     this.ribbons = new Ribbons(this.barrier);
     this.flow = new FlowField();
     this.hits = new Hits(this.barrier);
-    this.sparks.hits = this.hits;
+    this.sparks.hits = this.hits; this.swirls.hits = this.hits; this.ribbons.hits = this.hits;
     this.flowDust = new FlowDust(this.barrier, this.hits);
     this.arcs = new Arcs(this.hits);
     this.lightLayers = [
