@@ -58,6 +58,8 @@ export class Barrier {
   x = 0; y = 0; z = 0;
   /** Where the last plate that held a particle shows it on its outer, denim face (for the hit flashes). */
   ox = 0; oy = 0; oz = 0;
+  /** That plate, and the spot in its rest frame, so a flash can ride along with the plate. */
+  plate = -1; rx = 0; ry = 0; rz = 0;
   /** Whether that plate was struck from outside: only those count as hits. */
   struckOutside = false;
   #frame = 0;
@@ -184,6 +186,7 @@ export class Barrier {
         held = true; this.struckOutside = outside;
         // the same spot on the outer face: a particle striking from inside still shows on the denim
         const ex = ux * R_OUT, ey = uy * R_OUT, ez = uz * R_OUT;
+        this.plate = i; this.rx = ex; this.ry = ey; this.rz = ez;
         this.ox = o[0] * ex + o[4] * ey + o[8] * ez + o[12]; this.oy = o[1] * ex + o[5] * ey + o[9] * ez + o[13]; this.oz = o[2] * ex + o[6] * ey + o[10] * ez + o[14];
       }
     }
