@@ -9,7 +9,7 @@ export const DIST = 1 / (Math.tan(FOV * Math.PI / 360) * 2 * ORB_R);   // camera
 /** The most swirls (ribbons, see parts/ribbons.js) and wisps (parts/swirls.js) the sliders go to. */
 export const MAX_RIBBONS = 10, MAX_WISPS = 10;
 const PER_RIBBON = Object.fromEntries(Array.from({ length: MAX_RIBBONS }, (_, i) =>
-  ['Bright', 'Speed', 'Width', 'Orbit', 'Amount'].map(k => [`rib${i + 1}${k}`, 1])).flat());
+  ['Bright', 'Speed', 'WidthMin', 'WidthMax', 'OrbitMin', 'OrbitMax', 'Amount'].map(k => [`rib${i + 1}${k}`, 1])).flat());
 const PER_WISP = Object.fromEntries(Array.from({ length: MAX_WISPS }, (_, i) =>
   ['Bright', 'Speed', 'Reach'].map(k => [`wisp${i + 1}${k}`, 1])).flat());
 
@@ -19,7 +19,7 @@ const PER_WISP = Object.fromEntries(Array.from({ length: MAX_WISPS }, (_, i) =>
 export const STATES = ['off', 'idle', 'working'];
 
 const SHARED = {
-  shellOpacity: 1, shellSize: 1, tilt: 0, petal: 0, size: 1, bloom: 1, rayLength: .85, rayAmount: 7, hemLength: .85, hemAmount: 1, swirlSpeed: 1, swirlReach: 1, scarfLight: 1, scarfShimmer: 1,
+  shellOpacity: 1, shellSize: 1, tilt: 0, petal: 0, size: 1, bloom: 1, rayLength: .85, rayAmount: 7, hemLength: .85, hemAmount: 1, swirlSpeed: 1, swirlReach: 1, wispBright: 1, scarfLight: 1, scarfShimmer: 1,
   plateBloom: 1, scarfCore: 1, scarfRays: 1, scarfBloom: 1, scarfDots: 1,
   breathRate: 1, breathDepth: 1, pulse: 1, flareEvery: 8, flareLen: 1, flareAmount: .8,
   ribCount: 3, ribAmount: 1500, ribSpeed: 1, ribBright: 1, ribWidthMin: 1, ribWidthMax: 1, ribOrbitMin: 1, ribOrbitMax: 1,

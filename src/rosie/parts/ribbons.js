@@ -142,8 +142,10 @@ export class Ribbons {
       // each ribbon's own width and orbit size, somewhere between Min and Max: spread over the ribbons, drifting slowly
       const f = Math.min(1, Math.max(0, SPREAD[i] + .25 * Math.sin(t * .05 + rb.phase * 1.7)));
       const m = k => L[`rib${i + 1}${k}`] ?? 1;   // per-ribbon multipliers (Per ribbon in the panel), 1 = as shared
-      rb.width = (L.ribWidthMin + (L.ribWidthMax - L.ribWidthMin) * f) * m('Width');
-      rb.S = .19 * (L.ribOrbitMin + (L.ribOrbitMax - L.ribOrbitMin) * (1 - f)) * m('Orbit');
+      const wMin = L.ribWidthMin * m('WidthMin'), wMax = L.ribWidthMax * m('WidthMax');
+      const oMin = L.ribOrbitMin * m('OrbitMin'), oMax = L.ribOrbitMax * m('OrbitMax');
+      rb.width = wMin + (wMax - wMin) * f;
+      rb.S = .19 * (oMin + (oMax - oMin) * (1 - f));
       rb.spd = L.ribSpeed * m('Speed'); rb.bright = m('Bright'); rb.amount = m('Amount');
       const dir = Math.sign(rb.speed);
       rb.head += dt * rb.speed * (1 + .3 * Math.sin(t * .37 + rb.phase)) * rb.spd * pace * tempo;

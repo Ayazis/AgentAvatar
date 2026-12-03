@@ -178,7 +178,7 @@ export class Swirls {
       st.k = k; st.u = u; st.h.copy(head);
       const o = (s * W + HIST) * 4, V = this.hist;      // the wisp's own values (see head() and state() in the shader)
       V[o] = ((k % HIST) + HIST) % HIST; V[o + 1] = u / DU - k; V[o + 2] = u; V[o + 3] = st.fromCore ? u - st.bornU : 99;
-      V[o + 4] = st.vis ? 1 : 0; V[o + 5] = st.going ? st.hold : 0; V[o + 6] = m('Bright');
+      V[o + 4] = st.vis ? 1 : 0; V[o + 5] = st.going ? st.hold : 0; V[o + 6] = m('Bright') * (live.wispBright ?? 1);
     });
     this.#clearPlates();
     this.texture.needsUpdate = true;
