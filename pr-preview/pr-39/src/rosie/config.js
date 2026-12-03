@@ -26,7 +26,7 @@ const SHARED = {
   dustAmount: 700, dustSpeed: 1, dustBright: 1,
   ...PER_RIBBON, ...PER_WISP,   // per ribbon (Swirl details): rib1Bright .. rib10Amount, × the shared values
   // the flow (the core as a vacuum), the hits on the plates and the arcs: see parts/flow.js
-  flowStrength: 1, flowAmount: 1600, flowSpeed: 1.4, flowSwirl: .7, flowBreath: .6, flowBright: 1.4, flowTrail: 1.5, flowSparks: .5, flowPull: .3, flowRibbons: .3,
+  flowStrength: 1, flowAmount: 1600, flowSpeed: 1.4, flowSwirl: .7, flowBreath: .6, flowBright: 1.4, flowTrail: 1.5, flowInertia: .5, flowStir: 1, flowShock: 1, recoil: 1, flowSparks: .5, flowPull: .3, flowRibbons: .3,
   hitChance: .35, hitGlow: 1, hitSize: 1, hitLife: .5,
   arcRate: .8, arcLength: .5, arcJitter: 1, arcBranch: .4, arcBright: 1, arcWidth: 1, flicker: .5,
 };
@@ -53,7 +53,7 @@ export const TUNE_DEFAULTS = {
 export const GROUP_OFF = {
   shell: [], core: ['core', 'rays', 'hemRays'], particles: ['bloom', 'plateBloom'], wisps: ['swirls'], ribbons: ['ribBright', 'dustBright'],
   mood: ['halo', 'breathDepth'], pulse: ['pulse', 'flareEvery'], scarf: [], backdrop: [],
-  flow: ['flowStrength', 'flowAmount', 'flowSparks', 'flowPull', 'flowRibbons'], electric: ['hitGlow', 'arcRate', 'flicker'],
+  flow: ['flowStrength', 'flowAmount', 'flowSparks', 'flowPull', 'flowRibbons', 'flowStir', 'flowShock', 'recoil'], electric: ['hitGlow', 'arcRate', 'flicker'],
 };
 export const REBUILDS_SHELL = ['gap', 'density', 'count', 'shape', 'shapeSize'];
 

@@ -39,9 +39,12 @@ export class Boosts {
 
   /** @param flareOn which values random boosts may raise ({ key: bool }, from the build settings) */
   constructor(flareOn) { this.flareOn = flareOn; }
+  /** How many boosts and taps there have been (the orb sends a shockwave with each new one). */
+  flares = 0; taps = 0;
 
   /** Greet her. A tap while the last one is still glowing rises on from where it is, without a jump. */
   tap() {
+    this.taps++;
     let lo = 0, hi = 1;                                      // where on the rise the swell is now (bisection)
     for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; if (smoother(m) < this.#level) lo = m; else hi = m; }
     this.tapAge = lo * TAP_RISE;
@@ -50,6 +53,7 @@ export class Boosts {
 
   /** Start a boost on one of the ticked values now. */
   flare(now, live) {
+    this.flares++;
     const keys = FLARE_TARGETS.filter(k => this.flareOn[k]);
     if (!keys.length) return;
     const key = keys[(Math.random() * keys.length) | 0];
