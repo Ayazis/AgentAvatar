@@ -13,21 +13,28 @@ import { BARRIER_GLSL } from '../barrier.js';
 
 export const MAX_SWIRLS = 7;
 const HIST = 256, DU = .02;
+const W = HIST + 2;           // the trail texture's width: HIST points of path, then two texels of the wisp's own values
 const GROW = 1.6;              // seconds for a wisp coming in to travel out from the core to its path   // a trail is at most 4.8 radians of path long: 240 points
 
 const SWIRL_VERT = `
   attribute float aT, aStrand, aSeed, aStream; attribute vec3 aN; attribute vec4 aParams;
   uniform float uTime, uPower, uEnergy, uSize, uPx, uDist, uSwirl;
   uniform sampler2D tHist;
-  uniform float uHeadK[${MAX_SWIRLS}], uHeadFrac[${MAX_SWIRLS}], uHeadU[${MAX_SWIRLS}], uOut[${MAX_SWIRLS}], uVis[${MAX_SWIRLS}], uHold[${MAX_SWIRLS}];
   varying vec3 vCol; varying float vHot;
   ${BARRIER_GLSL}
   vec3 slot(int s, float k){ return texelFetch(tHist, ivec2(int(mod(k, ${HIST}.)), s), 0).xyz; }
   // the centre line of wisp s, d radians of path behind its head. Slot k is the last point the head passed,
   // uHeadFrac of a step ago; slot k + 1 holds the head itself.
+  // The wisp's own values sit in the two texels after its trail, not in uniform arrays: with the plates' arrays
+  // (see barrier.js) those took the shader past the 256 vertex uniform vectors many GPUs allow, phones especially,
+  // and a shader that fails to link is silently left out, so the swirls vanished.
+  // head: (slot k, how far past it, path position u, how far out a wisp coming in is); state: (shown, held light)
+  vec4 head(int s){ return texelFetch(tHist, ivec2(${HIST}, s), 0); }
+  vec4 state(int s){ return texelFetch(tHist, ivec2(${HIST + 1}, s), 0); }
   vec3 line(int s, float d){
-    float k = uHeadK[s], x = uHeadFrac[s] - d / ${DU};
-    if (x >= 0.) return mix(slot(s, k), slot(s, k + 1.), x / max(uHeadFrac[s], 1e-4));
+    vec4 h = head(s);
+    float k = h.x, x = h.y - d / ${DU};
+    if (x >= 0.) return mix(slot(s, k), slot(s, k + 1.), x / max(h.y, 1e-4));
     float i = floor(x);
     return mix(slot(s, k + i), slot(s, k + i + 1.), x - i);
   }
@@ -35,7 +42,8 @@ const SWIRL_VERT = `
     int s = int(aStream * ${MAX_SWIRLS}. + .5);
     float T = clamp(aT, 0., 1.);                                         // pow() of a negative is NaN, and bloom spreads NaN
     float len = 3.2 + 1.6 * aParams.w;                                   // radians of trail behind the head
-    float d = T * len, u = uHeadU[s] - d;
+    vec4 H = head(s), S = state(s);
+    float d = T * len, u = H.z - d;
     vec3 c = line(s, d);
     vec3 tang = c - line(s, d + .04);
     tang = dot(tang, tang) > 1e-10 ? normalize(tang) : normalize(cross(aN, c) + vec3(1e-4));
@@ -48,12 +56,12 @@ const SWIRL_VERT = `
     p += (vec3(fract(aSeed * 71.3), fract(aSeed * 13.7), fract(aSeed * 37.1)) - .5) * spread * .35;
     p = keepSide(p, c);
     float b = pow(1. - T, 1.3) * smoothstep(0., .03, T + .01);
-    b *= 1. - smoothstep(uOut[s] - .25, uOut[s], d);                        // a wisp coming in: no tail yet behind where it left the core
-    float on = uVis[s];                                                  // shown, coming in or being drawn back (see update)
+    b *= 1. - smoothstep(H.w - .25, H.w, d);                        // a wisp coming in: no tail yet behind where it left the core
+    float on = S.x;                                                  // shown, coming in or being drawn back (see update)
     float tw = .75 + .25 * sin(uTime * (2. + aSeed * 6.) + aSeed * 40.);
     vec3 warm = mix(vec3(2.2, 1.3, .55), vec3(1.4, .32, .04), smoothstep(0., .5, T));
     vec3 cool = mix(vec3(.9, 1.6, 2.2), vec3(.12, .5, 1.5), smoothstep(0., .5, T));
-    vec3 col = (aParams.z > .5 ? warm : cool) * b * tw * on * max(uPower, uHold[s]) * .6;   // one being drawn back keeps its light till it is in
+    vec3 col = (aParams.z > .5 ? warm : cool) * b * tw * on * max(uPower, S.y) * .6;   // one being drawn back keeps its light till it is in
     vec4 mv = modelViewMatrix * vec4(p, 1.);
     float near = clamp(.5 - (-mv.z - uDist) * .5, 0., 1.);
     col *= mix(.45, 1., near);
@@ -93,12 +101,9 @@ export class Swirls {
     const L = mulberry32(43);
     for (const st of this.streams) { const d = randomDir(L); Object.assign(st, { bx: d.x, by: d.y, bz: d.z, seen: -9 }); }
 
-    this.hist = new Float32Array(HIST * STREAMS * 4);
-    this.texture = new THREE.DataTexture(this.hist, HIST, STREAMS, THREE.RGBAFormat, THREE.FloatType);
-    this.uniforms = { ...commonUniforms(), ...barrier.uniformsFor(frame), uSwirl: { value: 1 }, tHist: { value: this.texture },
-                      uHeadK: { value: new Array(STREAMS).fill(0) }, uHeadFrac: { value: new Array(STREAMS).fill(0) },
-                      uHeadU: { value: new Array(STREAMS).fill(0) }, uOut: { value: new Array(STREAMS).fill(99) },
-                      uVis: { value: new Array(STREAMS).fill(1) }, uHold: { value: new Array(STREAMS).fill(0) } };
+    this.hist = new Float32Array(W * STREAMS * 4);
+    this.texture = new THREE.DataTexture(this.hist, W, STREAMS, THREE.RGBAFormat, THREE.FloatType);
+    this.uniforms = { ...commonUniforms(), ...barrier.uniformsFor(frame), uSwirl: { value: 1 }, tHist: { value: this.texture } };
     this.object = points(shaderPointsGeometry(a.aT.length, a), pointsMaterial(this.uniforms, SWIRL_VERT));
     this.clock = 0; this.reach = 1;
     this.#toFrame = new THREE.Matrix4();
@@ -114,7 +119,7 @@ export class Swirls {
     return out.set(st.e1.x * c + st.e2.x * s + st.n.x * h, st.e1.y * c + st.e2.y * s + st.n.y * h, st.e1.z * c + st.e2.z * s + st.n.z * h);
   }
 
-  #write(s, k, v) { const o = (s * HIST + (((k % HIST) + HIST) % HIST)) * 4; this.hist[o] = v.x; this.hist[o + 1] = v.y; this.hist[o + 2] = v.z; this.hist[o + 3] = 1; }
+  #write(s, k, v) { const o = (s * W + (((k % HIST) + HIST) % HIST)) * 4; this.hist[o] = v.x; this.hist[o + 1] = v.y; this.hist[o + 2] = v.z; this.hist[o + 3] = 1; }
 
   /**
    * Move the wisps along (Swirl speed, relative to the tempo) and show as many as the Swirls count.
@@ -155,8 +160,6 @@ export class Swirls {
         if (st.shrink >= 1 && st.goneU === null) st.goneU = u;
         if (st.goneU !== null && u - st.goneU > 5) { st.vis = false; st.going = false; st.fromCore = false; }   // all of it in
       }
-      this.uniforms.uVis.value[s] = st.vis ? 1 : 0;
-      this.uniforms.uHold.value[s] = st.going ? st.hold : 0;
       if (st.k === null) st.fromCore ? this.#fromCore(st, s, k) : this.#fill(st, s, k, M);
       const held = B.follow(st, raw.x, raw.y, raw.z, catchUp, slide);
       if (this.hits && st.vis) this.hits.touch(st, held, dt, live);   // small hits where it runs across a plate
@@ -166,10 +169,9 @@ export class Swirls {
         this.#write(s, kk, v.lerpVectors(st.h, head, (kk * DU - st.u) / Math.max(u - st.u, 1e-9)));
       this.#write(s, k + 1, head);
       st.k = k; st.u = u; st.h.copy(head);
-      this.uniforms.uHeadK.value[s] = ((k % HIST) + HIST) % HIST;
-      this.uniforms.uHeadFrac.value[s] = u / DU - k;
-      this.uniforms.uHeadU.value[s] = u;
-      this.uniforms.uOut.value[s] = st.fromCore ? u - st.bornU : 99;
+      const o = (s * W + HIST) * 4, V = this.hist;      // the wisp's own values (see head() and state() in the shader)
+      V[o] = ((k % HIST) + HIST) % HIST; V[o + 1] = u / DU - k; V[o + 2] = u; V[o + 3] = st.fromCore ? u - st.bornU : 99;
+      V[o + 4] = st.vis ? 1 : 0; V[o + 5] = st.going ? st.hold : 0;
     });
     this.#clearPlates();
     this.texture.needsUpdate = true;
@@ -182,7 +184,7 @@ export class Swirls {
     this.streams.forEach((st, s) => {
       if (!st.vis) return;
       for (let k = 0; k < HIST; k++) {
-        const j = (s * HIST + k) * 4, x = H[j], y = H[j + 1], z = H[j + 2];
+        const j = (s * W + k) * 4, x = H[j], y = H[j + 1], z = H[j + 2];
         if (!B.pushOut(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14])) continue;
         H[j] = m[0] * B.x + m[4] * B.y + m[8] * B.z + m[12]; H[j + 1] = m[1] * B.x + m[5] * B.y + m[9] * B.z + m[13]; H[j + 2] = m[2] * B.x + m[6] * B.y + m[10] * B.z + m[14];
       }
