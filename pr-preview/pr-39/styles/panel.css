@@ -111,3 +111,6 @@ label.check input { accent-color: var(--accent); margin: 0; }
 #controls .folded { display: none !important; }   /* controls that do nothing under the current settings */
 .stepval { display: flex; align-items: center; gap: 12px; }
 .stepval output { color: var(--dim); font-size: 13px; }
+
+.demo { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--faint); }
+.demo select { flex: 1; }
