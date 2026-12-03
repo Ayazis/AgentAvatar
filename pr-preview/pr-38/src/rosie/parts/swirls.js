@@ -135,7 +135,9 @@ export class Swirls {
       // Coming in, a wisp starts at the core: its head travels out to its path and the trail is drawn out behind it.
       // Going, it is drawn back in: the head dives into the core and the trail follows it down, a little faster
       // than it was going (st.extra), so it is gone in a few seconds whatever the tempo.
-      const want = (target ?? live).swirls > s + .07;
+      // the count to show: the preset's (no waiting for the glide), but none while the Wisps group is switched off
+      // (its switch draws live.swirls as 0 this frame, see GROUP_OFF)
+      const want = live.swirls !== 0 && (target ?? live).swirls > s + .07;
       if (st.vis === undefined) st.vis = want;   // the first frame: as it is, no coming in
       if (want && (!st.vis || st.going)) {
         if (!st.vis) { st.grow = 0; st.k = null; st.fromCore = true; st.bornU = null; }
