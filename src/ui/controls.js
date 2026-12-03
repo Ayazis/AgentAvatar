@@ -24,7 +24,7 @@ const particles = v => `${Math.round(v)} particles`;
 export const num = v => v.toFixed(2);
 
 // tempoOf is passed in so this file stays free of the renderer
-export const controls = tempoOf => [
+export const controls = tempoOf => nest([
   { group: 'Shell', icon: 'shell', onoff: 'shell', items: [
     { sub: 'Material' },
     { select: 'shellMaterial', label: '', bare: true, options: [[0, 'Denim'], [1, 'Brushed steel'], [2, 'Gold'], [3, 'Copper']] },
@@ -82,7 +82,7 @@ export const controls = tempoOf => [
     { slider: 'swirlReach', label: 'Wisp reach', min: .6, max: 2, step: .01, fmt: v => `× ${v.toFixed(2)}`, when: p => Math.round(p.swirls) > 0 },
     { slider: 'swirlSpeed', label: 'Wisp speed', min: 0, max: 3, step: .01, fmt: paced, when: p => Math.round(p.swirls) > 0 },
   ] },
-  { group: 'Wisp details', icon: 'wisps', parent: 'wisps', items: [
+  { group: 'Per wisp settings', parent: 'wisps', items: [
     { note: 'No wisps to tune: set Wisps above 0.', when: p => Math.round(p.swirls) < 1 },
     { note: 'Each wisp on its own: every value multiplies the shared one under Wisps (1 = as shared).' },
     ...Array.from({ length: MAX_WISPS }, (_, i) => {
@@ -111,7 +111,7 @@ export const controls = tempoOf => [
     { slider: 'dustBright', label: 'Brightness', min: 0, max: 3, step: .01, when: p => awake(p) && p.dustAmount > 0 },
     { slider: 'dustSpeed', label: 'Speed', min: 0, max: 4, step: .01, fmt: paced, when: p => awake(p) && p.dustAmount > 0 },
   ] },
-  { group: 'Swirl details', icon: 'ribbons', parent: 'ribbons', items: [
+  { group: 'Per swirl settings', parent: 'ribbons', items: [
     { note: 'No swirls to tune: raise Brightness (in Mood) above Off’s level and set Swirls above 0.', when: p => !(ribbonsOn(p) && p.ribAmount > 0) },
     { note: 'Each swirl on its own: every value multiplies the shared one under Swirls & swirl dust (1 = as shared).' },
     ...Array.from({ length: MAX_RIBBONS }, (_, i) => {
@@ -211,4 +211,16 @@ export const controls = tempoOf => [
     { select: 'resolution', label: 'Resolution', options: [[0, 'Auto: fewer pixels when frames are slow'], [2, 'Sharp · 2×'], [1.5, '1.5×'], [1, '1×'], [.75, '0.75× (fastest)']] },
     { note: 'Auto starts as sharp as the screen (up to 2×) and steps down when the frame rate drops, but only while that makes it faster. The resolution in use is shown next to the frame rate, top right.' },
   ] },
-];
+]);
+
+// A group with `parent` is a fold inside its parent's page, not a menu item of its own: a header that opens and
+// closes it, then its items, each marked with the fold it belongs to (see Panel).
+function nest(groups) {
+  const out = groups.filter(g => !g.parent);
+  for (const g of groups.filter(g => g.parent)) {
+    const host = out.find(h => h.onoff === g.parent), fold = g.parent + 'Fold';
+    host.items.push({ fold, label: g.group }, ...g.items.map(it => ({ ...it, inFold: fold })));
+  }
+  return out;
+}
+
