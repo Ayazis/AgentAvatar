@@ -72,12 +72,15 @@ export const controls = tempoOf => [
   ] },
   { group: 'Particles &amp; glow', icon: 'particles', onoff: 'particles', items: [
     { slider: 'size', label: 'Particle size', min: .4, max: 2.5, step: .01, fmt: times },
-    { slider: 'swirls', label: 'Wisps', min: 0, max: 7, step: 1, stepper: true, fmt: count('wisp', 'wisps') },
-    { slider: 'swirlReach', label: 'Wisp reach', min: .6, max: 2, step: .01, fmt: v => `× ${v.toFixed(2)}`, when: p => Math.round(p.swirls) > 0 },
-    { slider: 'swirlSpeed', label: 'Wisp speed', min: 0, max: 3, step: .01, fmt: paced, when: p => Math.round(p.swirls) > 0 },
     { slider: 'bloom', label: 'Bloom', min: 0, max: 1.6, step: .005 },
     { slider: 'plateBloom', label: 'Plate bloom', min: 0, max: 3, step: .01, fmt: v => v < .01 ? 'rims only' : times(v) },
     { note: 'How much the plates facing you glow, also with Bloom at 0. Their rims glow with the Bloom slider.' },
+  ] },
+  { group: 'Wisps', icon: 'wisps', onoff: 'wisps', items: [
+    { note: 'Smoky wisps of light curling round the core and through the seams: a bright head with fine strands fanning out behind it.' },
+    { slider: 'swirls', label: 'Wisps', min: 0, max: 7, step: 1, stepper: true, fmt: count('wisp', 'wisps') },
+    { slider: 'swirlReach', label: 'Wisp reach', min: .6, max: 2, step: .01, fmt: v => `× ${v.toFixed(2)}`, when: p => Math.round(p.swirls) > 0 },
+    { slider: 'swirlSpeed', label: 'Wisp speed', min: 0, max: 3, step: .01, fmt: paced, when: p => Math.round(p.swirls) > 0 },
   ] },
   { group: 'Swirls &amp; swirl dust', icon: 'ribbons', onoff: 'ribbons', items: [
     { note: 'No swirls or swirl dust while Brightness (in Mood) is at Off’s level, 0.16 or lower: raise it to tune them.', when: p => !awake(p) },
