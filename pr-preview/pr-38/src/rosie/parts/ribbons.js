@@ -5,7 +5,7 @@
 // The plates are walls (see barrier.js): each particle follows its path, but where the path runs through a plate it
 // is held at the plate's face, flows along it to a seam and catches up with the path on the far side.
 import * as THREE from 'three';
-import { ORB_R, aliveOf } from '../config.js';
+import { ORB_R, aliveOf, MAX_RIBBONS } from '../config.js';
 import { commonUniforms, pointsMaterial, mulberry32, randomDir } from '../sprites.js';
 
 export const MAX_RIBBON_PARTICLES = 9000;   // per ribbon
@@ -35,10 +35,19 @@ const BANDS = [
   { tx: 1.9, tz: -.6, speed: -.38, phase: 2.1, head: 2, col: [5, 1] },
   { tx: .55, tz: 1.3, speed: .32, phase: 4.2, head: 4, col: [6, 2] },
 ];
+// the rest, up to MAX_RIBBONS: their own tilts, speeds (either way round) and colours, the same on every load
+{
+  const R = mulberry32(23), COLS = [[0, 4], [5, 1], [6, 2], [3, 6], [4, 0], [1, 5], [2, 4]];
+  for (let i = BANDS.length; i < MAX_RIBBONS; i++) BANDS.push({
+    tx: R() * TAU, tz: (R() - .5) * 2.6, speed: (.3 + R() * .22) * (i % 2 ? -1 : 1), phase: R() * TAU, head: R() * TAU,
+    col: COLS[(i - 3) % COLS.length],
+  });
+}
 
 const lean = rnd => { const d = randomDir(rnd); return { bx: d.x, by: d.y, bz: d.z, seen: -9 }; };   // see Barrier.follow
 
-const SPREAD = [.15, .85, .5];   // where each ribbon sits between a range's Min and Max (before its slow drift)
+// where each ribbon sits between a range's Min and Max (before its slow drift)
+const SPREAD = [.15, .85, .5, .3, .7, .05, .95, .4, .6, .2].slice(0, MAX_RIBBONS);
 const GROW = 1.6;   // seconds for a particle to travel out from the core to its place
 const RAMP = 1.3;    // radians of orbit over which a ribbon coming in (or going) runs between the core and its orbit
 const TRAVEL = 1.8;  // extra radians per second a ribbon runs while it comes in or goes, so it never crawls (in Off)
@@ -64,8 +73,8 @@ export class Ribbons {
     this.bands = BANDS.map(b => ({ ...b }));
     this.ribPts = []; this.dustPts = [];
     const R = mulberry32(57);
-    for (let j = 0; j < MAX_RIBBON_PARTICLES * 3; j++) {
-      const i = j % 3, rb = this.bands[i];
+    for (let j = 0; j < MAX_RIBBON_PARTICLES * BANDS.length; j++) {
+      const i = j % BANDS.length, rb = this.bands[i];
       this.ribPts.push({ i, s0: R() * TAU, v: (R() < .5 ? -1 : 1) * Math.pow(R(), .55), c: R() < .6 ? rb.col[0] : rb.col[1],
                          s: 1.3 + R() * 1.8, a: .6 + .4 * R(), k: R() * 6.28, d: R() });
     }

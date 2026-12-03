@@ -10,8 +10,9 @@
 import * as THREE from 'three';
 import { commonUniforms, pointsMaterial, shaderPointsGeometry, points, mulberry32, randomDir } from '../sprites.js';
 import { BARRIER_GLSL } from '../barrier.js';
+import { MAX_WISPS } from '../config.js';
 
-export const MAX_SWIRLS = 7;
+export const MAX_SWIRLS = MAX_WISPS;
 const HIST = 256, DU = .02;
 const W = HIST + 2;           // the trail texture's width: HIST points of path, then two texels of the wisp's own values
 const GROW = 1.6;              // seconds for a wisp coming in to travel out from the core to its path   // a trail is at most 4.8 radians of path long: 240 points

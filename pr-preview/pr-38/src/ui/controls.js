@@ -1,7 +1,7 @@
 // The Tune panel's controls, group by group: what each slider is called, its range, and how its value reads.
 // Keys are preset values (see config.js DEFAULTS) or build settings (TUNE_DEFAULTS); the panel tells them apart.
 import { SHAPES } from '../rosie/plates.js';
-import { aliveOf } from '../rosie/config.js';
+import { aliveOf, MAX_RIBBONS, MAX_WISPS } from '../rosie/config.js';
 import { FLOW_MODES, FLOW_AXES, ARC_TARGETS } from '../rosie/parts/flow.js';
 
 // When a control does something: `when(p, t)` gets the preset on screen (p) and the build settings (t). A control whose
@@ -78,14 +78,14 @@ export const controls = tempoOf => [
   ] },
   { group: 'Wisps', icon: 'wisps', onoff: 'wisps', items: [
     { note: 'Smoky wisps of light curling round the core and through the seams: a bright head with fine strands fanning out behind it.' },
-    { slider: 'swirls', label: 'Wisps', min: 0, max: 7, step: 1, stepper: true, fmt: count('wisp', 'wisps') },
+    { slider: 'swirls', label: 'Wisps', min: 0, max: MAX_WISPS, step: 1, stepper: true, fmt: count('wisp', 'wisps') },
     { slider: 'swirlReach', label: 'Wisp reach', min: .6, max: 2, step: .01, fmt: v => `× ${v.toFixed(2)}`, when: p => Math.round(p.swirls) > 0 },
     { slider: 'swirlSpeed', label: 'Wisp speed', min: 0, max: 3, step: .01, fmt: paced, when: p => Math.round(p.swirls) > 0 },
   ] },
   { group: 'Swirls &amp; swirl dust', icon: 'ribbons', onoff: 'ribbons', items: [
     { note: 'No swirls or swirl dust while Brightness (in Mood) is at Off’s level, 0.16 or lower: raise it to tune them.', when: p => !awake(p) },
     { sub: 'Swirls', hint: 'from the main console', when: awake },
-    { slider: 'ribCount', label: 'Count', min: 0, max: 3, step: 1, stepper: true, fmt: count('swirl', 'swirls'), when: awake },
+    { slider: 'ribCount', label: 'Count', min: 0, max: MAX_RIBBONS, step: 1, stepper: true, fmt: count('swirl', 'swirls'), when: awake },
     { slider: 'ribAmount', label: 'Amount', min: 0, max: 4000, step: 50, fmt: particles, when: ribbonsOn },
     { slider: 'ribBright', label: 'Brightness', min: 0, max: 3, step: .01, when: p => ribbonsOn(p) && p.ribAmount > 0 },
     { slider: 'ribSpeed', label: 'Speed', min: 0, max: 4, step: .01, fmt: paced, when: p => ribbonsOn(p) && p.ribAmount > 0 },
@@ -101,24 +101,17 @@ export const controls = tempoOf => [
   { group: 'Swirl details', icon: 'ribbons', items: [
     { note: 'No swirls to tune: raise Brightness (in Mood) above Off’s level and set Swirls above 0.', when: p => !(ribbonsOn(p) && p.ribAmount > 0) },
     { note: 'Each swirl on its own: every value multiplies the shared one under Swirls & swirl dust (1 = as shared).' },
-    { sub: 'Swirl 1', when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 1 },
-    { slider: 'rib1Bright', label: 'Brightness', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 1 },
-    { slider: 'rib1Speed', label: 'Speed', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 1 },
-    { slider: 'rib1Width', label: 'Width', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 1 },
-    { slider: 'rib1Orbit', label: 'Orbit size', min: 0.5, max: 1.6, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 1 },
-    { slider: 'rib1Amount', label: 'Amount share', min: 0, max: 2, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 1 },
-    { sub: 'Swirl 2', when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 2 },
-    { slider: 'rib2Bright', label: 'Brightness', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 2 },
-    { slider: 'rib2Speed', label: 'Speed', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 2 },
-    { slider: 'rib2Width', label: 'Width', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 2 },
-    { slider: 'rib2Orbit', label: 'Orbit size', min: 0.5, max: 1.6, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 2 },
-    { slider: 'rib2Amount', label: 'Amount share', min: 0, max: 2, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 2 },
-    { sub: 'Swirl 3', when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 3 },
-    { slider: 'rib3Bright', label: 'Brightness', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 3 },
-    { slider: 'rib3Speed', label: 'Speed', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 3 },
-    { slider: 'rib3Width', label: 'Width', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 3 },
-    { slider: 'rib3Orbit', label: 'Orbit size', min: 0.5, max: 1.6, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 3 },
-    { slider: 'rib3Amount', label: 'Amount share', min: 0, max: 2, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 3 },
+    ...Array.from({ length: MAX_RIBBONS }, (_, i) => {
+      const n = i + 1, when = p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= n;
+      return [
+        { sub: `Swirl ${n}`, when },
+        { slider: `rib${n}Bright`, label: 'Brightness', min: 0, max: 3, step: .01, fmt: times, when },
+        { slider: `rib${n}Speed`, label: 'Speed', min: 0, max: 3, step: .01, fmt: times, when },
+        { slider: `rib${n}Width`, label: 'Width', min: 0, max: 3, step: .01, fmt: times, when },
+        { slider: `rib${n}Orbit`, label: 'Orbit size', min: 0.5, max: 1.6, step: .01, fmt: times, when },
+        { slider: `rib${n}Amount`, label: 'Amount share', min: 0, max: 2, step: .01, fmt: times, when },
+      ];
+    }).flat(),
   ] },
   { group: 'Flow', icon: 'flow', onoff: 'flow', items: [
     { sub: 'The core as a vacuum' },
