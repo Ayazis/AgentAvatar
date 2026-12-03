@@ -79,6 +79,7 @@ export const controls = tempoOf => nest([
   { group: 'Wisps', icon: 'wisps', onoff: 'wisps', items: [
     { note: 'Smoky wisps of light curling round the core and through the seams: a bright head with fine strands fanning out behind it.' },
     { slider: 'swirls', label: 'Wisps', min: 0, max: MAX_WISPS, step: 1, stepper: true, fmt: count('wisp', 'wisps') },
+    { slider: 'wispBright', label: 'Brightness', min: 0, max: 3, step: .01, when: p => Math.round(p.swirls) > 0 },
     { slider: 'swirlReach', label: 'Wisp reach', min: .6, max: 2, step: .01, fmt: v => `× ${v.toFixed(2)}`, when: p => Math.round(p.swirls) > 0 },
     { slider: 'swirlSpeed', label: 'Wisp speed', min: 0, max: 3, step: .01, fmt: paced, when: p => Math.round(p.swirls) > 0 },
   ] },
@@ -120,8 +121,10 @@ export const controls = tempoOf => nest([
         { sub: `Swirl ${n}`, when },
         { slider: `rib${n}Bright`, label: 'Brightness', min: 0, max: 3, step: .01, fmt: times, when },
         { slider: `rib${n}Speed`, label: 'Speed', min: 0, max: 3, step: .01, fmt: times, when },
-        { slider: `rib${n}Width`, label: 'Width', min: 0, max: 3, step: .01, fmt: times, when },
-        { slider: `rib${n}Orbit`, label: 'Orbit size', min: 0.5, max: 1.6, step: .01, fmt: times, when },
+        { slider: `rib${n}WidthMin`, label: 'Width min', min: 0, max: 3, step: .01, fmt: times, when },
+        { slider: `rib${n}WidthMax`, label: 'Width max', min: 0, max: 3, step: .01, fmt: times, when },
+        { slider: `rib${n}OrbitMin`, label: 'Orbit size min', min: 0.5, max: 1.6, step: .01, fmt: times, when },
+        { slider: `rib${n}OrbitMax`, label: 'Orbit size max', min: 0.5, max: 1.6, step: .01, fmt: times, when },
         { slider: `rib${n}Amount`, label: 'Amount share', min: 0, max: 2, step: .01, fmt: times, when },
       ];
     }).flat(),

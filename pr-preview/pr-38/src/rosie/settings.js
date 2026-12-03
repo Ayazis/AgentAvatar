@@ -2,12 +2,19 @@
 // Presets and build settings are saved in this browser.
 import { DEFAULTS, TUNE_DEFAULTS, STORE, OLD_STORE } from './config.js';
 
-// Ribbon Width and Orbit size became ranges: a single saved value becomes Min = Max = that value.
+// Ribbon Width and Orbit size became ranges (shared, and later per ribbon): a single saved value becomes Min = Max = that value.
 function migrate(p) {
   if (!p) return {};
   const { ribWidth, ribOrbit, ...rest } = p;
   if (ribWidth !== undefined && rest.ribWidthMin === undefined) rest.ribWidthMin = rest.ribWidthMax = ribWidth;
   if (ribOrbit !== undefined && rest.ribOrbitMin === undefined) rest.ribOrbitMin = rest.ribOrbitMax = ribOrbit;
+  // and each swirl's own Width and Orbit size (Per swirl settings) the same way
+  for (let n = 1; n <= 10; n++) for (const k of ['Width', 'Orbit']) {
+    const old = rest[`rib${n}${k}`];
+    if (old === undefined) continue;
+    delete rest[`rib${n}${k}`];
+    if (rest[`rib${n}${k}Min`] === undefined) rest[`rib${n}${k}Min`] = rest[`rib${n}${k}Max`] = old;
+  }
   return rest;
 }
 
