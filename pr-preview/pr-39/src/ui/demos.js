@@ -3,7 +3,7 @@
 // Copy settings first to keep your own.
 export const DEMOS = [
   { name: 'Physics playground', about: 'No swirls, ribbons or arcs: just lots of free dust with every physics mechanic on, so you see the air itself. Move the pointer, tap, spin her.',
-    preset: { flowAmount: 4000, flowTrail: 2.2, flowBright: 1.6, flowStrength: .9, flowSparks: 1.5, swirls: 0, flareEvery: 6,
+    preset: { flowAmount: 10000, flowTrail: 2.2, flowBright: 1.6, flowStrength: .9, flowSparks: 1.5, swirls: 0, flareEvery: 6,
               flowInertia: .7, flowBounce: .6, flowHeat: .8, flowTurb: .5, shellDrag: 1.5, flowStir: 2, flowShock: 1.5, recoil: 1.2 },
     tune: { flowMode: 2, groupOn: { wisps: false, ribbons: false, electric: false } } },
   { name: 'Wind tunnel', about: 'A strong dipole stream with long streaks: the air in, through the core and round again.',

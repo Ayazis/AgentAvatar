@@ -139,7 +139,7 @@ export const controls = tempoOf => nest([
     { slider: 'flowBreath', label: 'Breathes with her', min: 0, max: 2, step: .01, fmt: v => v < .01 ? 'steady' : times(v), when: (p, t) => +t.flowMode !== 3 },
     { note: 'Breathe mode: the breath sets the way it goes, in on the in-breath and out on the out-breath. In the other modes, Breathes with her swells the pull on the in-breath.' },
     { sub: 'Flow dust' },
-    { slider: 'flowAmount', label: 'Amount', min: 0, max: 4000, step: 50, fmt: particles },
+    { slider: 'flowAmount', label: 'Amount', min: 0, max: 20000, step: 100, fmt: particles },
     { slider: 'flowSpeed', label: 'Speed', min: 0, max: 4, step: .01, fmt: paced, when: p => p.flowAmount > 0 },
     { slider: 'flowBright', label: 'Brightness', min: 0, max: 3, step: .01, when: p => p.flowAmount > 0 },
     { slider: 'flowTrail', label: 'Streaks', min: 0, max: 4, step: .01, fmt: v => v < .01 ? 'dots only' : times(v), when: p => p.flowAmount > 0 },

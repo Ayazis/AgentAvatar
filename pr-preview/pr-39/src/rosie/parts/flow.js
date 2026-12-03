@@ -125,7 +125,7 @@ const FLOW_VERT = `
     vCol = col;
   }`;
 
-export const MAX_FLOW = 4000;
+export const MAX_FLOW = 20000;
 
 // Streaks: each dust particle drags a glowing tail of where it has been, so the stream reads as moving air rather
 // than as loose dots. A tail point is laid down every TAIL_STEP seconds; the newest segment always reaches the head.
