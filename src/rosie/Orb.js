@@ -161,8 +161,12 @@ export class Orb {
       const s = .5 * a * live.recoil;
       rc.v.x += (Math.random() - .5) * s; rc.v.y += (Math.random() - .3) * s; rc.v.z += (Math.random() - .5) * s;
     };
-    if (B.flares !== this.#seen.flares) { this.#seen.flares = B.flares; kick(1); }
-    if (B.taps !== this.#seen.taps) { this.#seen.taps = B.taps; kick(.7); }
+    const fl = tune.groupOn.flow;   // with the flow off there is no air to push
+    if (B.flares !== this.#seen.flares) { this.#seen.flares = B.flares; if (fl) kick(1); }
+    if (B.taps !== this.#seen.taps) { this.#seen.taps = B.taps; if (fl) kick(.7); }
+    // the shell's spin, for the air it drags round: her own slow turn plus a throw, about her up axis
+    flow.spinAx.set(0, 1, 0).applyQuaternion(this.spin.quaternion);
+    flow.dragRate = fl ? live.shellDrag * (live.spin * this.tempo + this.drag.vx) * 1.5 : 0;
 
     // the pointer: a ray from the camera, turned into orb space; its speed from where it was last frame
     const s = flow.stir;

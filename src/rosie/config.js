@@ -26,7 +26,7 @@ const SHARED = {
   dustAmount: 700, dustSpeed: 1, dustBright: 1,
   ...PER_RIBBON, ...PER_WISP,   // per ribbon (Swirl details): rib1Bright .. rib10Amount, × the shared values
   // the flow (the core as a vacuum), the hits on the plates and the arcs: see parts/flow.js
-  flowStrength: 1, flowAmount: 1600, flowSpeed: 1.4, flowSwirl: .7, flowBreath: .6, flowBright: 1.4, flowTrail: 1.5, flowInertia: .5, flowStir: 1, flowShock: 1, recoil: 1, flowSparks: .5, flowPull: .3, flowRibbons: .3,
+  flowStrength: 1, flowAmount: 1600, flowSpeed: 1.4, flowSwirl: .7, flowBreath: .6, flowBright: 1.4, flowTrail: 1.5, flowInertia: .5, flowStir: 1, flowShock: 1, recoil: 1, flowTurb: .3, shellDrag: 1, flowHeat: .5, flowBounce: .4, flowSparks: .5, flowPull: .3, flowRibbons: .3,
   hitChance: .35, hitGlow: 1, hitSize: 1, hitLife: .5,
   arcRate: .8, arcLength: .5, arcJitter: 1, arcBranch: .4, arcBright: 1, arcWidth: 1, flicker: .5,
 };
@@ -45,7 +45,7 @@ export const TUNE_DEFAULTS = {
   backdrop: .5, showScarf: 1, scarfMode: 1, scarfRelief: 1, rayModel: 1, count: 6, shape: 0, shapeSize: 1, gap: .03, density: 1, solidPlates: 1, shellMaterial: 0, flakeSize: 3.6, flakeAmount: .4,
   flowMode: 2, flowAxis: 0, hitColor: 0, arcTarget: 3, arcColor: 0,
   resolution: 0, metalSheet: 0, metalShine: 1, metalPolish: 1, metalHammer: .22, metalBrush: .45, metalSparkle: 1, metalGlow: 1,
-  groupOn: { shell: true, core: true, particles: true, wisps: true, ribbons: true, mood: true, pulse: true, scarf: true, backdrop: true, flow: true, electric: true },
+  groupOn: { shell: true, core: true, particles: true, wisps: true, ribbons: true, mood: true, pulse: true, scarf: true, backdrop: true, flow: true, physics: true, electric: true },
   flareOn: { bloom: true, core: true, rays: true, hemRays: true, open: false, swirls: true, ribBright: true, dustBright: true, energy: false },
 };
 // The on/off switch beside each group in the Tune panel. Off, a group's preset values are drawn as 0 (the presets
@@ -53,7 +53,8 @@ export const TUNE_DEFAULTS = {
 export const GROUP_OFF = {
   shell: [], core: ['core', 'rays', 'hemRays'], particles: ['bloom', 'plateBloom'], wisps: ['swirls'], ribbons: ['ribBright', 'dustBright'],
   mood: ['halo', 'breathDepth'], pulse: ['pulse', 'flareEvery'], scarf: [], backdrop: [],
-  flow: ['flowStrength', 'flowAmount', 'flowSparks', 'flowPull', 'flowRibbons', 'flowStir', 'flowShock', 'recoil'], electric: ['hitGlow', 'arcRate', 'flicker'],
+  flow: ['flowStrength', 'flowAmount', 'flowSparks', 'flowPull', 'flowRibbons'],
+  physics: ['flowInertia', 'flowStir', 'flowShock', 'recoil', 'flowTurb', 'shellDrag', 'flowHeat', 'flowBounce'], electric: ['hitGlow', 'arcRate', 'flicker'],
 };
 export const REBUILDS_SHELL = ['gap', 'density', 'count', 'shape', 'shapeSize'];
 

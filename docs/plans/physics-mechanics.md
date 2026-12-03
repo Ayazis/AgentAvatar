@@ -31,6 +31,13 @@ Today's flow loop is about 4000 particles × one `vel()` call plus one `constrai
 - Items 8 and 10 could each roughly double it unless they use a cached lookup grid.
 - Item 11 is the first one that would really call for moving the particles to the GPU.
 
+## Status
+
+Built (build 75 and 77), each with a slider in the Physics group of the Tune panel (off at 0, and the group has an
+on/off switch): 1 recoil, 2 shockwave, 3 pointer stirs, 4 shell drags the air, 5 inertia, 6 heat rises, 7 bounce off
+the plates, 8 turbulence (an analytic curl field of two wave layers instead of a noise grid: no grid, a few cosines per
+particle). Still open: 9, 10, 11.
+
 ## Suggested order
 
 1. Cheapest set with the biggest visible change: inertia (5), pointer stirring (3), shockwave (2) and recoil (1), all
