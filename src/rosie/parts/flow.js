@@ -23,9 +23,16 @@ export class FlowField {
   vx = 0; vy = 0; vz = 0;
   ax = 0; ay = 1; az = 0;   // the axis: the dipole's exhaust pole, the spiral's axis
   strength = 0; mode = 2; twist = 0; sign = -1;
+  /** Shockwaves: pressure rings running out from the core (radius, strength), started by shock(). */
+  waves = [];
+  /** The pointer as a line through the orb (origin o, direction d, in orb space) and how fast it moves (v). */
+  stir = { on: false, o: new THREE.Vector3(), d: new THREE.Vector3(0, 0, -1), v: new THREE.Vector3(), k: 0 };
+
+  /** A pressure ring from the core, this strong (about 1). */
+  shock(amp) { if (amp > 0) { this.waves.push({ r: .1, a: amp }); if (this.waves.length > 4) this.waves.shift(); } }
 
   /** Set up the field for this frame. */
-  update({ t, live, breath }, tune) {
+  update({ t, dt, live, breath }, tune) {
     this.mode = +tune.flowMode;
     const axis = +tune.flowAxis;
     let x = 0, y = 1, z = 0;
@@ -38,6 +45,12 @@ export class FlowField {
     this.strength = live.flowStrength * Math.max(0, 1 + live.flowBreath * breath * (this.mode === 3 ? 0 : .6));
     if (this.mode === 3) this.strength *= .25 + .75 * Math.abs(this.sign);
     this.twist = live.flowSwirl;
+    // the rings run out at 2.8 units a second and fade as they go
+    for (let i = this.waves.length - 1; i >= 0; i--) {
+      const w = this.waves[i]; w.r += 2.8 * dt; w.a *= Math.exp(-dt * 1.2);
+      if (w.r > 3.2 || w.a < .01) this.waves.splice(i, 1);
+    }
+    this.stir.k = live.flowStir;
   }
 
   /** The flow at (x, y, z), left in vx, vy, vz. */
@@ -57,6 +70,19 @@ export class FlowField {
     this.vx = dx * speed + (ay * nz - az * ny) * tw;
     this.vy = dy * speed + (az * nx - ax * nz) * tw;
     this.vz = dz * speed + (ax * ny - ay * nx) * tw;
+    // a shockwave pushes outwards where its ring is passing
+    for (const w of this.waves) {
+      const d = (r - w.r) / .3, p = w.a * 3.5 * Math.exp(-d * d);
+      this.vx += nx * p; this.vy += ny * p; this.vz += nz * p;
+    }
+    // the pointer drags the air near the line under it, as a hand through smoke
+    const s = this.stir;
+    if (s.on && s.k > 0) {
+      const ox = x - s.o.x, oy = y - s.o.y, oz = z - s.o.z, along = ox * s.d.x + oy * s.d.y + oz * s.d.z;
+      const qx = ox - s.d.x * along, qy = oy - s.d.y * along, qz = oz - s.d.z * along;
+      const f = s.k * Math.exp(-(qx * qx + qy * qy + qz * qz) / .12);
+      this.vx += s.v.x * f; this.vy += s.v.y * f; this.vz += s.v.z * f;
+    }
   }
 }
 
@@ -95,6 +121,7 @@ export class FlowDust {
     this.tail = new Float32Array(N * TAIL * 3);   // per particle: TAIL past positions, newest first
     this.pos = new Float32Array(N * 3); this.life = new Float32Array(N); this.dur = new Float32Array(N);
     this.held = new Uint8Array(N); this.lean = [];
+    this.vel = new Float32Array(N * 3);   // each particle's own velocity: it lags behind the air (Inertia)
     const seed = new Float32Array(N);
     for (let i = 0; i < N; i++) { seed[i] = rnd(); this.lean.push(randomDir(rnd)); this.#spawn(i, null); this.life[i] = rnd(); }
     const g = this.geometry = new THREE.BufferGeometry();
@@ -122,6 +149,7 @@ export class FlowDust {
     else r = out ? .08 + rnd() * .15 : 1.3 + rnd() * .9;
     this.pos[i * 3] = d.x * r; this.pos[i * 3 + 1] = d.y * r; this.pos[i * 3 + 2] = d.z * r;
     this.life[i] = 0; this.dur[i] = 2.5 + rnd() * 5; this.held[i] = 0;
+    if (this.vel) this.vel[i * 3] = this.vel[i * 3 + 1] = this.vel[i * 3 + 2] = 0;
     const T = this.tail, o = i * TAIL * 3;
     for (let k = 0; k < TAIL; k++) { T[o + k * 3] = d.x * r; T[o + k * 3 + 1] = d.y * r; T[o + k * 3 + 2] = d.z * r; }
   }
@@ -135,7 +163,9 @@ export class FlowDust {
     if (!n) return;
     this.tailT += dt;
     const shift = this.tailT >= TAIL_STEP; if (shift) this.tailT %= TAIL_STEP;
-    const B = this.barrier, P = this.pos, k = dt * live.flowSpeed * tempo, slide = dt * .5;
+    const B = this.barrier, P = this.pos, k = dt * live.flowSpeed * tempo, slide = dt * .5, Vl = this.vel;
+    // Inertia 0: they follow the air exactly; 1: heavy, they take about a second to catch up and swing wide on bends
+    const catchUp = 1 - Math.exp(-dt * live.flowSpeed * tempo * (1.2 + 40 * (1 - Math.min(1, live.flowInertia)) ** 2));
     for (let i = 0; i < n; i++) {
       this.life[i] += dt / this.dur[i];
       let x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
@@ -146,8 +176,11 @@ export class FlowDust {
       }
       flow.vel(x, y, z);
       const l = this.lean[i];
-      const held = B.constrain(x, y, z, x + flow.vx * k, y + flow.vy * k, z + flow.vz * k, slide, l.x, l.y, l.z);
+      const v = i * 3;
+      Vl[v] += (flow.vx - Vl[v]) * catchUp; Vl[v + 1] += (flow.vy - Vl[v + 1]) * catchUp; Vl[v + 2] += (flow.vz - Vl[v + 2]) * catchUp;
+      const held = B.constrain(x, y, z, x + Vl[v] * k, y + Vl[v + 1] * k, z + Vl[v + 2] * k, slide, l.x, l.y, l.z);
       this.held[i] = held ? 1 : 0;
+      if (held) { Vl[v] *= .6; Vl[v + 1] *= .6; Vl[v + 2] *= .6; }   // a plate in the way soaks up some speed
       P[i * 3] = B.x; P[i * 3 + 1] = B.y; P[i * 3 + 2] = B.z;
       if (Math.abs(B.x - x) + Math.abs(B.y - y) + Math.abs(B.z - z) > .5) {   // jumped (through the core): no streak across
         const T = this.tail, o = i * TAIL * 3;

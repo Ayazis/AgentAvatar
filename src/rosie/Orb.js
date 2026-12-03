@@ -27,6 +27,7 @@ import { Resolution } from './resolution.js';
 
 const _q = new THREE.Quaternion(), _twist = new THREE.Quaternion(), _inv = new THREE.Quaternion(), _a = new THREE.Vector3();
 const _shellC = new THREE.Vector3();
+const _e = new THREE.Euler(), _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2(), _p = new THREE.Vector3(), _m = new THREE.Matrix4();
 const _up = new THREE.Vector3(0, 1, 0), _right = new THREE.Vector3(1, 0, 0);   // the screen's axes: the camera looks straight down -z
 import { Barrier } from './barrier.js';
 
@@ -122,6 +123,11 @@ export class Orb {
 
     this.breath = new Breath();
     this.boosts = new Boosts(settings.tune.flareOn);
+    this.#seen = { flares: 0, taps: 0 };
+    /** Where the pointer is over the canvas, in -1 .. 1 (set by input.js), or null when it's away. */
+    this.pointer = null;
+    // Recoil: the orb hangs on a spring; thrust and shockwaves knock it off centre and it wobbles back
+    this.recoil = { p: new THREE.Vector3(), v: new THREE.Vector3() };
     // set by the input (see input.js): dx, dy are the turns dragged since the last frame, vx, vy the spin after a throw,
     // all in radians about the screen's axes (dx about the vertical, dy about the horizontal). q is how she's turned.
     this.drag = { dx: 0, dy: 0, vx: 0, vy: 0, active: false, q: new THREE.Quaternion() };
@@ -141,9 +147,46 @@ export class Orb {
 
   /** Greet her: a pulse through everything. */
   tap() { this.boosts.tap(); }
+  #seen;
+  #stirLast = null;
 
   /** Start a random boost now. */
   boost() { this.boosts.flare(this.t, this.settings.live); }
+
+  // shockwaves on boosts and taps, the pointer stirring the air, and the recoil spring
+  #physics(dt, live, tune) {
+    const B = this.boosts, flow = this.flow, rc = this.recoil;
+    const kick = a => {   // a shockwave, and the orb jolted a little in a random direction
+      flow.shock(a * live.flowShock);
+      const s = .5 * a * live.recoil;
+      rc.v.x += (Math.random() - .5) * s; rc.v.y += (Math.random() - .3) * s; rc.v.z += (Math.random() - .5) * s;
+    };
+    if (B.flares !== this.#seen.flares) { this.#seen.flares = B.flares; kick(1); }
+    if (B.taps !== this.#seen.taps) { this.#seen.taps = B.taps; kick(.7); }
+
+    // the pointer: a ray from the camera, turned into orb space; its speed from where it was last frame
+    const s = flow.stir;
+    if (this.pointer && tune.groupOn.flow) {
+      this.orb.updateMatrixWorld();
+      _ray.setFromCamera(_ndc.set(this.pointer.x, this.pointer.y), this.camera);
+      _m.copy(this.orb.matrixWorld).invert();
+      s.o.copy(_ray.ray.origin).applyMatrix4(_m);
+      s.d.copy(_ray.ray.direction).transformDirection(_m);
+      // where the ray passes the orb's centre plane, for the speed
+      _p.copy(s.o).addScaledVector(s.d, -s.o.dot(s.d));
+      if (this.#stirLast && dt > 0) s.v.subVectors(_p, this.#stirLast).divideScalar(dt).clampLength(0, 6);
+      else s.v.set(0, 0, 0);
+      this.#stirLast = (this.#stirLast || new THREE.Vector3()).copy(_p);
+      s.on = true;
+    } else { s.on = false; this.#stirLast = null; }
+
+    // the spring: thrust from the flow's exhaust (Out and Dipole push her the other way), damped
+    const thrust = flow.mode === 0 ? 0 : flow.strength * .04 * live.recoil * (flow.mode === 1 ? .3 : 1);
+    const k = 18, c = 3.2;
+    const ax = -k * rc.p.x - c * rc.v.x - flow.ax * thrust, ay = -k * rc.p.y - c * rc.v.y - flow.ay * thrust, az = -k * rc.p.z - c * rc.v.z - flow.az * thrust;
+    rc.v.x += ax * dt; rc.v.y += ay * dt; rc.v.z += az * dt;
+    rc.p.addScaledVector(rc.v, dt).clampLength(0, .25);
+  }
 
   resize() {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight;
@@ -210,6 +253,7 @@ export class Orb {
     /** Everything a part needs to move this frame. */
     const f = { dt, t, live, target, tempo, breath, pulse, openBoost, ease, flow: this.flow };
     this.flow.update(f, tune);
+    this.#physics(dt, live, tune);
 
     // the shell, and how it turns and floats
     const opacity = this.shell.update(f, tune.density);
@@ -240,7 +284,10 @@ export class Orb {
     this.spin.quaternion.copy(drag.q).multiply(_q.setFromAxisAngle(_up, this.#turn));   // her own slow turn, then the drag
     this.core.group.rotation.y = -this.#turn * .6 + yaw;
     this.halo.group.rotation.y = this.#turn * .3 + yaw;
-    this.orb.position.y = .025 * Math.sin(t * .8);
+    const rc = this.recoil;
+    this.orb.position.set(rc.p.x, .025 * Math.sin(t * .8) + rc.p.y, rc.p.z);
+    // the wobble: she leans the way she's thrown, and swings back with the spring
+    _q.setFromEuler(_e.set(rc.v.z * .35 - rc.p.z * .6, 0, -rc.v.x * .35 + rc.p.x * .6)); this.spin.quaternion.premultiply(_q);
     this.orb.scale.setScalar(1 + .014 * breath + .05 * pulse);                 // the shell swells as she breathes in
     // the whole orb, as turned with the right button
     const view = this.view;
