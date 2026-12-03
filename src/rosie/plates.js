@@ -92,8 +92,24 @@ export class PlateLayout {
   marginAt(p, i, gap) { return this.margin(p.x, p.y, p.z, i, gap); }
 }
 
-/** GLSL: the same margin, for the barrier. Needs uCentres, uPlateShape (U, R), uPlateCount and uShape. */
-export const MARGIN_GLSL = `
+/**
+ * GLSL: the plates for a shader, read from a small float texture (see Barrier.uniformsFor) rather than uniform
+ * arrays: 40 plates' matrices, centres and shapes as uniforms took 240 of the 256 vertex uniform vectors many GPUs
+ * allow, and a shader past the limit fails to link and is silently left out. One row per plate: texels 0-3 the
+ * layer's frame -> the plate's rest frame (a mat4, by column), 4 its centre, 5 its U axis and shape radius.
+ */
+export const PLATES_GLSL = `
+  #define MAX_PLATES ${MAX_PLATES}
+  uniform sampler2D uPlates;
+  uniform int uPlateCount, uShape;
+  uniform float uGap;
+  mat4 plateIn(int i){ return mat4(texelFetch(uPlates, ivec2(0, i), 0), texelFetch(uPlates, ivec2(1, i), 0),
+                                   texelFetch(uPlates, ivec2(2, i), 0), texelFetch(uPlates, ivec2(3, i), 0)); }
+  vec3 plateC(int i){ return texelFetch(uPlates, ivec2(4, i), 0).xyz; }
+  vec4 plateShape(int i){ return texelFetch(uPlates, ivec2(5, i), 0); }`;
+
+/** GLSL: the same margin, for the barrier, with the plates (PLATES_GLSL). */
+export const MARGIN_GLSL = `${PLATES_GLSL}
   float shapeDist(int shape, vec2 p){
     if (shape == 1) return length(p);
     if (shape == 7) return length(p * vec2(1., 2.1));
@@ -102,16 +118,16 @@ export const MARGIN_GLSL = `
     return length(p) * cos(a - floor(a / seg) * seg - seg * .5) / cos(3.14159 / k);
   }
   float plateMargin(vec3 n, int i){
-    vec3 c = uCentres[i]; float dc = dot(n, c), s = 0.;
+    vec3 c = plateC(i); float dc = dot(n, c), s = 0.;
     for (int j = 0; j < MAX_PLATES; j++) {
       if (j >= uPlateCount) break;
-      if (j != i) s += exp(${S.toFixed(5)} * (dot(n, uCentres[j]) - dc) / (length(uCentres[j] - c) * ${K.toFixed(4)}));
+      if (j != i) s += exp(${S.toFixed(5)} * (dot(n, plateC(j)) - dc) / (length(plateC(j) - c) * ${K.toFixed(4)}));
     }
     float m = -${K.toFixed(4)} * log(max(s, 1e-30));
     if (uShape > 0) {
       if (dc < .05) return -1.;
-      vec3 U = uPlateShape[i].xyz, W = cross(c, U);
-      float R = uPlateShape[i].w;
+      vec3 U = plateShape(i).xyz, W = cross(c, U);
+      float R = plateShape(i).w;
       m = min(m, ${S.toFixed(5)} * R * (1. - shapeDist(uShape, vec2(dot(n, U), dot(n, W)) / (dc * R))));
     }
     return m - uGap;

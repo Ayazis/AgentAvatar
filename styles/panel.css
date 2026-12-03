@@ -101,6 +101,13 @@ label.check input { accent-color: var(--accent); margin: 0; }
   #nav svg { width: 20px; height: 20px; }
   #controls { overflow: visible; padding: 10px 16px; }
 }
-#controls [hidden] { display: none !important; }   /* controls that do nothing under the current settings */
+#controls [hidden] { display: none !important; }
+/* a fold inside a page (Per swirl settings): a header that opens and closes the controls under it */
+#controls .fold { display: flex; align-items: center; gap: 10px; width: 100%; margin: 22px 0 6px; padding: 10px 0;
+                  background: none; border: 0; border-top: 1px solid var(--line); color: var(--text); font: inherit;
+                  font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; }
+#controls .fold::before { content: '▸'; color: var(--dim); transition: transform .15s; }
+#controls .fold[aria-expanded="true"]::before { transform: rotate(90deg); }
+#controls .folded { display: none !important; }   /* controls that do nothing under the current settings */
 .stepval { display: flex; align-items: center; gap: 12px; }
 .stepval output { color: var(--dim); font-size: 13px; }

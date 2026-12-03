@@ -166,12 +166,7 @@ const HIT_VERT = `
 // shapes, so it stops at the seams and never spills into the gaps or the air.
 const HIT_FRAG = `
   uniform float uWarm, uLightMul;
-  #define MAX_PLATES ${MAX_PLATES}
-  uniform mat4 uPlateIn[MAX_PLATES];
-  uniform vec3 uCentres[MAX_PLATES];
-  uniform vec4 uPlateShape[MAX_PLATES];
-  uniform int uPlateCount, uShape;
-  uniform float uGap, uSolid;
+  uniform float uSolid;
   ${MARGIN_GLSL}
   varying float vAge, vE, vSeed, vRad;
   varying vec3 vP, vE1, vE2; varying vec2 vS1, vS2;
@@ -179,8 +174,8 @@ const HIT_FRAG = `
     float cov = 0.;
     for (int i = 0; i < MAX_PLATES; i++) {
       if (i >= uPlateCount) break;
-      vec3 q = normalize((uPlateIn[i] * vec4(p, 1.)).xyz);
-      if (dot(q, uCentres[i]) < .45) continue;
+      vec3 q = normalize((plateIn(i) * vec4(p, 1.)).xyz);
+      if (dot(q, plateC(i)) < .45) continue;
       cov = max(cov, smoothstep(.004, .03, plateMargin(q, i)));
     }
     return cov;

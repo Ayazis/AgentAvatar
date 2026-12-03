@@ -6,20 +6,25 @@ export const ORB_R = .24;    // shell radius, fraction of stage height
 export const FOV = 30;
 export const DIST = 1 / (Math.tan(FOV * Math.PI / 360) * 2 * ORB_R);   // camera distance that gives that radius
 
+/** The most swirls (ribbons, see parts/ribbons.js) and wisps (parts/swirls.js) the sliders go to. */
+export const MAX_RIBBONS = 10, MAX_WISPS = 10;
+const PER_RIBBON = Object.fromEntries(Array.from({ length: MAX_RIBBONS }, (_, i) =>
+  ['Bright', 'Speed', 'WidthMin', 'WidthMax', 'OrbitMin', 'OrbitMax', 'Amount'].map(k => [`rib${i + 1}${k}`, 1])).flat());
+const PER_WISP = Object.fromEntries(Array.from({ length: MAX_WISPS }, (_, i) =>
+  ['Bright', 'Speed', 'Reach'].map(k => [`wisp${i + 1}${k}`, 1])).flat());
+
 // ---------------------------------------------------------------- states
 // Each state is a full preset: every value it has is on a slider, and the panel edits the state on screen.
 // Switching state glides every value to the other preset. Presets are saved in this browser.
 export const STATES = ['off', 'idle', 'working'];
 
 const SHARED = {
-  shellOpacity: 1, shellSize: 1, tilt: 0, petal: 0, size: 1, bloom: 1, rayLength: .85, rayAmount: 7, hemLength: .85, hemAmount: 1, swirlSpeed: 1, swirlReach: 1, scarfLight: 1, scarfShimmer: 1,
+  shellOpacity: 1, shellSize: 1, tilt: 0, petal: 0, size: 1, bloom: 1, rayLength: .85, rayAmount: 7, hemLength: .85, hemAmount: 1, swirlSpeed: 1, swirlReach: 1, wispBright: 1, scarfLight: 1, scarfShimmer: 1,
   plateBloom: 1, scarfCore: 1, scarfRays: 1, scarfBloom: 1, scarfDots: 1,
   breathRate: 1, breathDepth: 1, pulse: 1, flareEvery: 8, flareLen: 1, flareAmount: .8,
   ribCount: 3, ribAmount: 1500, ribSpeed: 1, ribBright: 1, ribWidthMin: 1, ribWidthMax: 1, ribOrbitMin: 1, ribOrbitMax: 1,
   dustAmount: 700, dustSpeed: 1, dustBright: 1,
-  rib1Bright: 1, rib1Speed: 1, rib1Width: 1, rib1Orbit: 1, rib1Amount: 1,   // per ribbon: × the shared values
-  rib2Bright: 1, rib2Speed: 1, rib2Width: 1, rib2Orbit: 1, rib2Amount: 1,   // per ribbon: × the shared values
-  rib3Bright: 1, rib3Speed: 1, rib3Width: 1, rib3Orbit: 1, rib3Amount: 1,   // per ribbon: × the shared values
+  ...PER_RIBBON, ...PER_WISP,   // per ribbon (Swirl details): rib1Bright .. rib10Amount, × the shared values
   // the flow (the core as a vacuum), the hits on the plates and the arcs: see parts/flow.js
   flowStrength: .6, flowAmount: 1200, flowSpeed: 1, flowSwirl: .5, flowBreath: .6, flowBright: 1, flowSparks: .5, flowPull: .3, flowRibbons: .3,
   hitChance: .35, hitGlow: 1, hitSize: 1, hitLife: .5,
@@ -40,13 +45,13 @@ export const TUNE_DEFAULTS = {
   backdrop: .5, showScarf: 1, scarfMode: 1, scarfRelief: 1, rayModel: 1, count: 6, shape: 0, shapeSize: 1, gap: .03, density: 1, solidPlates: 1, shellMaterial: 0, flakeSize: 3.6, flakeAmount: .4,
   flowMode: 2, flowAxis: 0, hitColor: 0, arcTarget: 3, arcColor: 0,
   resolution: 0, metalSheet: 0, metalShine: 1, metalPolish: 1, metalHammer: .22, metalBrush: .45, metalSparkle: 1, metalGlow: 1,
-  groupOn: { shell: true, core: true, particles: true, ribbons: true, mood: true, pulse: true, scarf: true, backdrop: true, flow: true, electric: true },
+  groupOn: { shell: true, core: true, particles: true, wisps: true, ribbons: true, mood: true, pulse: true, scarf: true, backdrop: true, flow: true, electric: true },
   flareOn: { bloom: true, core: true, rays: true, hemRays: true, open: false, swirls: true, ribBright: true, dustBright: true, energy: false },
 };
 // The on/off switch beside each group in the Tune panel. Off, a group's preset values are drawn as 0 (the presets
 // themselves are kept); the shell is rebuilt with no plates and the scarf is hidden (see Orb.js).
 export const GROUP_OFF = {
-  shell: [], core: ['core', 'rays', 'hemRays'], particles: ['swirls', 'bloom', 'plateBloom'], ribbons: ['ribBright', 'dustBright'],
+  shell: [], core: ['core', 'rays', 'hemRays'], particles: ['bloom', 'plateBloom'], wisps: ['swirls'], ribbons: ['ribBright', 'dustBright'],
   mood: ['halo', 'breathDepth'], pulse: ['pulse', 'flareEvery'], scarf: [], backdrop: [],
   flow: ['flowStrength', 'flowAmount', 'flowSparks', 'flowPull', 'flowRibbons'], electric: ['hitGlow', 'arcRate', 'flicker'],
 };

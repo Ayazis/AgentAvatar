@@ -1,7 +1,7 @@
 // The Tune panel's controls, group by group: what each slider is called, its range, and how its value reads.
 // Keys are preset values (see config.js DEFAULTS) or build settings (TUNE_DEFAULTS); the panel tells them apart.
 import { SHAPES } from '../rosie/plates.js';
-import { aliveOf } from '../rosie/config.js';
+import { aliveOf, MAX_RIBBONS, MAX_WISPS } from '../rosie/config.js';
 import { FLOW_MODES, FLOW_AXES, ARC_TARGETS } from '../rosie/parts/flow.js';
 
 // When a control does something: `when(p, t)` gets the preset on screen (p) and the build settings (t). A control whose
@@ -24,7 +24,7 @@ const particles = v => `${Math.round(v)} particles`;
 export const num = v => v.toFixed(2);
 
 // tempoOf is passed in so this file stays free of the renderer
-export const controls = tempoOf => [
+export const controls = tempoOf => nest([
   { group: 'Shell', icon: 'shell', onoff: 'shell', items: [
     { sub: 'Material' },
     { select: 'shellMaterial', label: '', bare: true, options: [[0, 'Denim'], [1, 'Brushed steel'], [2, 'Gold'], [3, 'Copper']] },
@@ -72,17 +72,34 @@ export const controls = tempoOf => [
   ] },
   { group: 'Particles &amp; glow', icon: 'particles', onoff: 'particles', items: [
     { slider: 'size', label: 'Particle size', min: .4, max: 2.5, step: .01, fmt: times },
-    { slider: 'swirls', label: 'Swirls', min: 0, max: 7, step: 1, stepper: true, fmt: count('wisp', 'wisps') },
-    { slider: 'swirlReach', label: 'Swirl reach', min: .6, max: 2, step: .01, fmt: v => `× ${v.toFixed(2)}`, when: p => Math.round(p.swirls) > 0 },
-    { slider: 'swirlSpeed', label: 'Swirl speed', min: 0, max: 3, step: .01, fmt: paced, when: p => Math.round(p.swirls) > 0 },
     { slider: 'bloom', label: 'Bloom', min: 0, max: 1.6, step: .005 },
     { slider: 'plateBloom', label: 'Plate bloom', min: 0, max: 3, step: .01, fmt: v => v < .01 ? 'rims only' : times(v) },
     { note: 'How much the plates facing you glow, also with Bloom at 0. Their rims glow with the Bloom slider.' },
   ] },
-  { group: 'Ribbons &amp; swirl dust', icon: 'ribbons', onoff: 'ribbons', items: [
-    { note: 'No ribbons or swirl dust while Brightness (in Mood) is at Off’s level, 0.16 or lower: raise it to tune them.', when: p => !awake(p) },
-    { sub: 'Ribbons', hint: 'from the main console', when: awake },
-    { slider: 'ribCount', label: 'Count', min: 0, max: 3, step: 1, stepper: true, fmt: count('ribbon', 'ribbons'), when: awake },
+  { group: 'Wisps', icon: 'wisps', onoff: 'wisps', items: [
+    { note: 'Smoky wisps of light curling round the core and through the seams: a bright head with fine strands fanning out behind it.' },
+    { slider: 'swirls', label: 'Wisps', min: 0, max: MAX_WISPS, step: 1, stepper: true, fmt: count('wisp', 'wisps') },
+    { slider: 'wispBright', label: 'Brightness', min: 0, max: 3, step: .01, when: p => Math.round(p.swirls) > 0 },
+    { slider: 'swirlReach', label: 'Wisp reach', min: .6, max: 2, step: .01, fmt: v => `× ${v.toFixed(2)}`, when: p => Math.round(p.swirls) > 0 },
+    { slider: 'swirlSpeed', label: 'Wisp speed', min: 0, max: 3, step: .01, fmt: paced, when: p => Math.round(p.swirls) > 0 },
+  ] },
+  { group: 'Per wisp settings', parent: 'wisps', items: [
+    { note: 'No wisps to tune: set Wisps above 0.', when: p => Math.round(p.swirls) < 1 },
+    { note: 'Each wisp on its own: every value multiplies the shared one under Wisps (1 = as shared).' },
+    ...Array.from({ length: MAX_WISPS }, (_, i) => {
+      const n = i + 1, when = p => Math.round(p.swirls) >= n;
+      return [
+        { sub: `Wisp ${n}`, when },
+        { slider: `wisp${n}Bright`, label: 'Brightness', min: 0, max: 3, step: .01, fmt: times, when },
+        { slider: `wisp${n}Speed`, label: 'Speed', min: 0, max: 3, step: .01, fmt: times, when },
+        { slider: `wisp${n}Reach`, label: 'Reach', min: .5, max: 1.6, step: .01, fmt: times, when },
+      ];
+    }).flat(),
+  ] },
+  { group: 'Swirls &amp; swirl dust', icon: 'ribbons', onoff: 'ribbons', items: [
+    { note: 'No swirls or swirl dust while Brightness (in Mood) is at Off’s level, 0.16 or lower: raise it to tune them.', when: p => !awake(p) },
+    { sub: 'Swirls', hint: 'from the main console', when: awake },
+    { slider: 'ribCount', label: 'Count', min: 0, max: MAX_RIBBONS, step: 1, stepper: true, fmt: count('swirl', 'swirls'), when: awake },
     { slider: 'ribAmount', label: 'Amount', min: 0, max: 4000, step: 50, fmt: particles, when: ribbonsOn },
     { slider: 'ribBright', label: 'Brightness', min: 0, max: 3, step: .01, when: p => ribbonsOn(p) && p.ribAmount > 0 },
     { slider: 'ribSpeed', label: 'Speed', min: 0, max: 4, step: .01, fmt: paced, when: p => ribbonsOn(p) && p.ribAmount > 0 },
@@ -95,27 +112,22 @@ export const controls = tempoOf => [
     { slider: 'dustBright', label: 'Brightness', min: 0, max: 3, step: .01, when: p => awake(p) && p.dustAmount > 0 },
     { slider: 'dustSpeed', label: 'Speed', min: 0, max: 4, step: .01, fmt: paced, when: p => awake(p) && p.dustAmount > 0 },
   ] },
-  { group: 'Ribbon details', icon: 'ribbons', items: [
-    { note: 'No ribbons to tune: raise Brightness (in Mood) above Off’s level and set Ribbons above 0.', when: p => !(ribbonsOn(p) && p.ribAmount > 0) },
-    { note: 'Each ribbon on its own: every value multiplies the shared one under Ribbons & swirl dust (1 = as shared).' },
-    { sub: 'Ribbon 1', when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 1 },
-    { slider: 'rib1Bright', label: 'Brightness', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 1 },
-    { slider: 'rib1Speed', label: 'Speed', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 1 },
-    { slider: 'rib1Width', label: 'Width', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 1 },
-    { slider: 'rib1Orbit', label: 'Orbit size', min: 0.5, max: 1.6, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 1 },
-    { slider: 'rib1Amount', label: 'Amount share', min: 0, max: 2, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 1 },
-    { sub: 'Ribbon 2', when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 2 },
-    { slider: 'rib2Bright', label: 'Brightness', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 2 },
-    { slider: 'rib2Speed', label: 'Speed', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 2 },
-    { slider: 'rib2Width', label: 'Width', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 2 },
-    { slider: 'rib2Orbit', label: 'Orbit size', min: 0.5, max: 1.6, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 2 },
-    { slider: 'rib2Amount', label: 'Amount share', min: 0, max: 2, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 2 },
-    { sub: 'Ribbon 3', when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 3 },
-    { slider: 'rib3Bright', label: 'Brightness', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 3 },
-    { slider: 'rib3Speed', label: 'Speed', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 3 },
-    { slider: 'rib3Width', label: 'Width', min: 0, max: 3, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 3 },
-    { slider: 'rib3Orbit', label: 'Orbit size', min: 0.5, max: 1.6, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 3 },
-    { slider: 'rib3Amount', label: 'Amount share', min: 0, max: 2, step: .01, fmt: times, when: p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= 3 },
+  { group: 'Per swirl settings', parent: 'ribbons', items: [
+    { note: 'No swirls to tune: raise Brightness (in Mood) above Off’s level and set Swirls above 0.', when: p => !(ribbonsOn(p) && p.ribAmount > 0) },
+    { note: 'Each swirl on its own: every value multiplies the shared one under Swirls & swirl dust (1 = as shared).' },
+    ...Array.from({ length: MAX_RIBBONS }, (_, i) => {
+      const n = i + 1, when = p => ribbonsOn(p) && p.ribAmount > 0 && Math.round(p.ribCount) >= n;
+      return [
+        { sub: `Swirl ${n}`, when },
+        { slider: `rib${n}Bright`, label: 'Brightness', min: 0, max: 3, step: .01, fmt: times, when },
+        { slider: `rib${n}Speed`, label: 'Speed', min: 0, max: 3, step: .01, fmt: times, when },
+        { slider: `rib${n}WidthMin`, label: 'Width min', min: 0, max: 3, step: .01, fmt: times, when },
+        { slider: `rib${n}WidthMax`, label: 'Width max', min: 0, max: 3, step: .01, fmt: times, when },
+        { slider: `rib${n}OrbitMin`, label: 'Orbit size min', min: 0.5, max: 1.6, step: .01, fmt: times, when },
+        { slider: `rib${n}OrbitMax`, label: 'Orbit size max', min: 0.5, max: 1.6, step: .01, fmt: times, when },
+        { slider: `rib${n}Amount`, label: 'Amount share', min: 0, max: 2, step: .01, fmt: times, when },
+      ];
+    }).flat(),
   ] },
   { group: 'Flow', icon: 'flow', onoff: 'flow', items: [
     { sub: 'The core as a vacuum' },
@@ -131,11 +143,11 @@ export const controls = tempoOf => [
     { slider: 'flowBright', label: 'Brightness', min: 0, max: 3, step: .01, when: p => p.flowAmount > 0 },
     { sub: 'What else follows it' },
     { slider: 'flowSparks', label: 'Sparks', min: 0, max: 3, step: .01, fmt: v => v < .01 ? 'ignore it' : times(v) },
-    { slider: 'flowRibbons', label: 'Ribbons & swirl dust bend', min: 0, max: 2, step: .01, fmt: v => v < .01 ? 'ignore it' : times(v) },
-    { slider: 'flowPull', label: 'Swirls bend', min: 0, max: 2, step: .01, fmt: v => v < .01 ? 'ignore it' : times(v) },
+    { slider: 'flowRibbons', label: 'Swirls & swirl dust bend', min: 0, max: 2, step: .01, fmt: v => v < .01 ? 'ignore it' : times(v) },
+    { slider: 'flowPull', label: 'Wisps bend', min: 0, max: 2, step: .01, fmt: v => v < .01 ? 'ignore it' : times(v) },
   ] },
   { group: 'Hits &amp; arcs', icon: 'electric', onoff: 'electric', items: [
-    { sub: 'Hits', hint: 'small flashes where swirls and ribbons run across a plate' },
+    { sub: 'Hits', hint: 'small flashes where wisps and swirls run across a plate' },
     { slider: 'hitGlow', label: 'Glow', min: 0, max: 4, step: .01, fmt: v => v < .01 ? 'off' : times(v) },
     { slider: 'hitChance', label: 'Chance', min: 0, max: 1, step: .01, fmt: v => `${Math.round(v * 100)} % of hits`, when: p => p.hitGlow > 0 },
     { slider: 'hitSize', label: 'Size', min: .2, max: 4, step: .01, fmt: times, when: p => p.hitGlow > 0 },
@@ -157,22 +169,22 @@ export const controls = tempoOf => [
     { slider: 'power', label: 'Brightness', min: 0, max: 1.6, step: .01 },
     { slider: 'energy', label: 'Energy', min: 0, max: 1.5, step: .01,
       fmt: v => `${v < .1 ? 'asleep' : v < .4 ? 'calm' : v < .8 ? 'lively' : v < 1.2 ? 'busy' : 'frantic'} · tempo ×${tempoOf(v).toFixed(2)}` },
-    { note: 'The tempo of everything that moves: the turning shell, swirls, ribbons, dust, core spiral, sparks, sheen and stitch light. Higher also brings more sparks. The other speed sliders are relative to it.' },
+    { note: 'The tempo of everything that moves: the turning shell, wisps, swirls, dust, core spiral, sparks, sheen and stitch light. Higher also brings more sparks. The other speed sliders are relative to it.' },
     { slider: 'halo', label: 'Halo dust', min: 0, max: 5, step: .01 },
-    { note: 'The fine dust orbiting the shell. Swirl dust (under Ribbons) is the loose dust the ribbons sweep along.' },
+    { note: 'The fine dust orbiting the shell. Swirl dust (under Swirls) is the loose dust the swirls sweep along.' },
     { slider: 'breathRate', label: 'Breathing rate', min: 0, max: 3, step: .01, fmt: v => v < .02 ? 'held' : `${(5.2 / v).toFixed(1)} s per breath`, when: p => p.breathDepth > 0 },
     { slider: 'breathDepth', label: 'Breathing depth', min: 0, max: 3, step: .01 },
-    { note: 'One breath takes about 5 seconds at rate 1. Depth sets how much the shell, core, dust, rays, ribbons and scarf light swell with it.' },
+    { note: 'One breath takes about 5 seconds at rate 1. Depth sets how much the shell, core, dust, rays, swirls and scarf light swell with it.' },
   ] },
   { group: 'Pulse &amp; random boosts', icon: 'pulse', onoff: 'pulse', items: [
     { slider: 'pulse', label: 'Tap pulse', min: 0, max: 3, step: .01, fmt: v => v < .01 ? 'off' : times(v) },
-    { note: 'How strongly she swells in greeting when you tap the orb (without dragging): core, rays, bloom, dust and ribbons rise for a moment, and the shell opens a little.' },
+    { note: 'How strongly she swells in greeting when you tap the orb (without dragging): core, rays, bloom, dust and swirls rise for a moment, and the shell opens a little.' },
     { sub: 'Random boosts', hint: 'a value rises for a moment' },
     { slider: 'flareEvery', label: 'How often', min: 0, max: 30, step: .5, fmt: v => v <= 0 ? 'off' : `about every ${v} s` },
     { slider: 'flareLen', label: 'Length', min: .2, max: 4, step: .05, fmt: v => `${v.toFixed(1)} s`, when: boosting },
     { slider: 'flareAmount', label: 'Strength', min: 0, max: 3, step: .01, fmt: v => `up to +${Math.round(v * 100)} %` },
-    { flares: { bloom: 'Bloom', core: 'Core glow', rays: 'Core rays', hemRays: 'Hem rays', open: 'Opening', swirls: 'Swirls',
-                ribBright: 'Ribbons', dustBright: 'Swirl dust', energy: 'Energy' } },
+    { flares: { bloom: 'Bloom', core: 'Core glow', rays: 'Core rays', hemRays: 'Hem rays', open: 'Opening', swirls: 'Wisps',
+                ribBright: 'Swirls', dustBright: 'Swirl dust', energy: 'Energy' } },
     { button: 'boostNow', label: 'Boost now', when: boosting },
   ] },
   { group: 'Scarf', icon: 'scarf', onoff: 'scarf', items: [
@@ -202,4 +214,16 @@ export const controls = tempoOf => [
     { select: 'resolution', label: 'Resolution', options: [[0, 'Auto: fewer pixels when frames are slow'], [2, 'Sharp · 2×'], [1.5, '1.5×'], [1, '1×'], [.75, '0.75× (fastest)']] },
     { note: 'Auto starts as sharp as the screen (up to 2×) and steps down when the frame rate drops, but only while that makes it faster. The resolution in use is shown next to the frame rate, top right.' },
   ] },
-];
+]);
+
+// A group with `parent` is a fold inside its parent's page, not a menu item of its own: a header that opens and
+// closes it, then its items, each marked with the fold it belongs to (see Panel).
+function nest(groups) {
+  const out = groups.filter(g => !g.parent);
+  for (const g of groups.filter(g => g.parent)) {
+    const host = out.find(h => h.onoff === g.parent), fold = g.parent + 'Fold';
+    host.items.push({ fold, label: g.group }, ...g.items.map(it => ({ ...it, inFold: fold })));
+  }
+  return out;
+}
+
