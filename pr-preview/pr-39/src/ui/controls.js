@@ -17,6 +17,7 @@ const boosting = (p, t) => p.flareAmount > 0 && Object.values(t.flareOn).some(Bo
 
 const pace = v => v < .05 ? 'still' : v < .45 ? 'very slow' : v < .8 ? 'slow' : v < 1.3 ? 'normal' : v < 2.2 ? 'fast' : 'very fast';
 const times = v => `× ${v.toFixed(2)}`;
+const off = v => v < .01 ? 'off' : times(v);
 const paced = v => `${pace(v)} · ${v.toFixed(2)}`;
 const length = v => `${v < .35 ? 'short' : v < .7 ? 'medium' : 'long'} · ${Math.round(v * 100)} %`;
 const count = (one, many) => v => `${Math.round(v)} ${Math.round(v) === 1 ? one : many}`;
@@ -142,16 +143,24 @@ export const controls = tempoOf => nest([
     { slider: 'flowSpeed', label: 'Speed', min: 0, max: 4, step: .01, fmt: paced, when: p => p.flowAmount > 0 },
     { slider: 'flowBright', label: 'Brightness', min: 0, max: 3, step: .01, when: p => p.flowAmount > 0 },
     { slider: 'flowTrail', label: 'Streaks', min: 0, max: 4, step: .01, fmt: v => v < .01 ? 'dots only' : times(v), when: p => p.flowAmount > 0 },
-    { sub: 'Physics' },
-    { slider: 'flowInertia', label: 'Inertia', min: 0, max: 1, step: .01, fmt: v => v < .01 ? 'none' : num(v), when: p => p.flowAmount > 0 },
-    { slider: 'flowStir', label: 'Pointer stirs', min: 0, max: 3, step: .01, fmt: v => v < .01 ? 'off' : times(v) },
-    { slider: 'flowShock', label: 'Shockwave', min: 0, max: 3, step: .01, fmt: v => v < .01 ? 'off' : times(v) },
-    { slider: 'recoil', label: 'Recoil', min: 0, max: 3, step: .01, fmt: v => v < .01 ? 'off' : times(v) },
-    { note: 'Shockwaves and a jolt come with every boost and tap. Recoil also pushes her back against the flow.' },
     { sub: 'What else follows it' },
     { slider: 'flowSparks', label: 'Sparks', min: 0, max: 3, step: .01, fmt: v => v < .01 ? 'ignore it' : times(v) },
     { slider: 'flowRibbons', label: 'Swirls & swirl dust bend', min: 0, max: 2, step: .01, fmt: v => v < .01 ? 'ignore it' : times(v) },
     { slider: 'flowPull', label: 'Wisps bend', min: 0, max: 2, step: .01, fmt: v => v < .01 ? 'ignore it' : times(v) },
+  ] },
+  { group: 'Physics', icon: 'physics', onoff: 'physics', items: [
+    { sub: 'The air', hint: 'each one off at 0' },
+    { slider: 'flowTurb', label: 'Turbulence', min: 0, max: 2, step: .01, fmt: off },
+    { slider: 'shellDrag', label: 'Shell drags the air', min: 0, max: 3, step: .01, fmt: off },
+    { slider: 'flowStir', label: 'Pointer stirs', min: 0, max: 3, step: .01, fmt: off },
+    { slider: 'flowShock', label: 'Shockwave', min: 0, max: 3, step: .01, fmt: off },
+    { sub: 'The flow dust' },
+    { slider: 'flowInertia', label: 'Inertia', min: 0, max: 1, step: .01, fmt: v => v < .01 ? 'off' : num(v) },
+    { slider: 'flowBounce', label: 'Bounce off plates', min: 0, max: 1, step: .01, fmt: v => v < .01 ? 'off' : num(v), when: p => p.flowInertia > 0 },
+    { slider: 'flowHeat', label: 'Heat rises', min: 0, max: 2, step: .01, fmt: off },
+    { sub: 'The orb' },
+    { slider: 'recoil', label: 'Recoil', min: 0, max: 3, step: .01, fmt: off },
+    { note: 'Shockwaves and a jolt come with every boost and tap; recoil also pushes her against the flow. Bounce needs Inertia. These ride the Flow group: with Flow off they do nothing.' },
   ] },
   { group: 'Hits &amp; arcs', icon: 'electric', onoff: 'electric', items: [
     { sub: 'Hits', hint: 'small flashes where wisps and swirls run across a plate' },
