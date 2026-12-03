@@ -47,14 +47,14 @@ const VIS_FRAG = `
     vec3 T = vec3(1.); float hit = 1., best = 0.;
     for (int i = 0; i < MAX_PLATES; i++) {
       if (i >= uPlateCount) break;
-      mat4 M = uPlateIn[i];
+      mat4 M = plateIn(i);
       vec3 a = M[3].xyz, d = mat3(M) * u;            // the core and the direction, in the plate's rest frame
       float b = dot(a, d), c = dot(a, a) - 1., disc = b * b - c;
       if (disc < 0.) continue;
       float t = -b + sqrt(disc);                      // where the light leaves the plate's sphere
       if (t <= 0.) continue;
       vec3 s = a + d * t;
-      if (dot(s, uCentres[i]) < uPlateCos[i]) continue;
+      if (dot(s, plateC(i)) < uPlateCos[i]) continue;
       float cov = smoothstep(-.004, .03, plateMargin(s, i));
       if (cov <= 0.) continue;
       T *= 1. - cov * mix(vec3(.72, .62, .45), vec3(1.), uOpacity);
