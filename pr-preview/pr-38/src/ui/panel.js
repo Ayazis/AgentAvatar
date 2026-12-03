@@ -29,6 +29,7 @@ function itemHTML(it) {
   if (it.lockRays) return `<label class="check"><input id="lockRays" type="checkbox" checked> ${it.lockRays}</label>`;
   if (it.sub) return `<div class="sub">${it.sub}${it.hint ? ` <span>${it.hint}</span>` : ''}</div>`;
   if (it.note) return `<div class="note">${it.note}</div>`;
+  if (it.fold) return `<button type="button" class="fold" data-fold="${it.fold}" aria-expanded="false">${it.label}</button>`;
   if (it.flares) return `<div class="ticks">${Object.entries(it.flares).map(([k, t]) => `<label class="check"><input type="checkbox" data-flare="${k}"> ${t}</label>`).join('')}</div>`;
   if (it.button) return `<div class="actions inline"><button id="${it.button}" type="button">${it.label}</button></div>`;
   throw new Error(`Unknown control: ${JSON.stringify(it)}`);
@@ -50,7 +51,7 @@ export class Panel {
     this.root = root; this.settings = settings; this.orb = orb;
     const groups = controls(tempoOf);
     root.querySelector('#nav').innerHTML = groups.map((g, i) =>
-      `<div class="navitem${g.parent ? ' child' : ''}" data-page="${i}"${g.parent ? ` data-parent="${g.parent}"` : ''}>${g.onoff ? `<label class="switch" title="Switch ${g.group} on or off"><input type="checkbox" data-group="${g.onoff}" aria-label="${g.group} on"><i></i></label>` : '<span class="switch"></span>'}` +
+      `<div class="navitem" data-page="${i}">${g.onoff ? `<label class="switch" title="Switch ${g.group} on or off"><input type="checkbox" data-group="${g.onoff}" aria-label="${g.group} on"><i></i></label>` : '<span class="switch"></span>'}` +
       `<button type="button" role="tab">${icon(g.icon)}<span>${g.group}</span></button></div>`).join('');
     root.querySelectorAll('#controls .page').forEach((el, i) => { if (groups[i].onoff) el.dataset.group = groups[i].onoff; });
     root.querySelector('#controls').innerHTML = groups.map((g, i) =>
@@ -59,16 +60,26 @@ export class Panel {
     // each item is one element of its page (after the group-name heading, when the page has one): keep the ones that
     // only work under some settings
     root.querySelectorAll('#controls .page').forEach((d, gi) => [...d.children].slice(groups[gi].items[0].sub ? 0 : 1).forEach((el, i) => {
-      const { when } = groups[gi].items[i];
+      const { when, inFold } = groups[gi].items[i];
       if (when) this.#conditional.push({ el, when });
+      if (inFold) el.dataset.inFold = inFold;
     }));
+
+    // folds (Per swirl settings, Per wisp settings): closed until opened, and remembered between visits
+    const folds = (() => { try { return JSON.parse(localStorage.getItem('rosie.folds')) || {}; } catch { return {}; } })();
+    const showFold = b => {
+      const open = !!folds[b.dataset.fold];
+      b.setAttribute('aria-expanded', open);
+      root.querySelectorAll(`[data-in-fold="${b.dataset.fold}"]`).forEach(el => el.classList.toggle('folded', !open));
+    };
+    root.querySelectorAll('#controls .fold').forEach(b => {
+      showFold(b);
+      b.onclick = () => { folds[b.dataset.fold] = !folds[b.dataset.fold]; showFold(b); try { localStorage.setItem('rosie.folds', JSON.stringify(folds)); } catch {} };
+    });
 
     // one group at a time, picked from the nav; remembered between visits
     const showPage = i => {
       root.querySelectorAll('[data-page]').forEach(el => el.classList.toggle('on', el.dataset.page === String(i)));
-      // a submenu (a group with a parent) shows under its parent while the parent or the submenu itself is open
-      const g = groups[i], open = g.parent || g.onoff;
-      root.querySelectorAll('#nav .navitem.child').forEach(el => el.hidden = el.dataset.parent !== open);
       root.querySelector('#controls').scrollTop = 0;
       try { localStorage.setItem('rosie.tunePage', i); } catch {}
     };
