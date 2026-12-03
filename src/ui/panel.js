@@ -2,6 +2,7 @@
 // Sliders edit the preset of the state on screen; build settings are shared by every state.
 import { STATES, REBUILDS_SHELL, tempoOf } from '../rosie/config.js';
 import { controls, num } from './controls.js';
+import { DEMOS } from './demos.js';
 
 const title = s => s[0].toUpperCase() + s.slice(1);
 
@@ -143,6 +144,16 @@ export class Panel {
       if (!text) return;
       try { settings.paste(text); } catch { say('Not valid'); return; }
       location.reload();   // every control, switch and group shows the pasted values
+    };
+    // demos: ready-made settings (see demos.js), loaded like pasted settings
+    const demo = $('demo');
+    demo.innerHTML = '<option value="">Pick one…</option>' + DEMOS.map((d, i) => `<option value="${i}" title="${d.about}">${d.name}</option>`).join('');
+    demo.onchange = () => {
+      const d = DEMOS[+demo.value];
+      if (!d) return;
+      if (!confirm(`${d.name}: ${d.about}\n\nThis replaces your settings. Copy settings first to keep them.`)) { demo.value = ''; return; }
+      settings.loadDemo(d);
+      location.reload();
     };
     this.#showPreset();
   }
