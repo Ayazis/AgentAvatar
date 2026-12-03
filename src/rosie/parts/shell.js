@@ -82,7 +82,7 @@ function buildPlate(layout, i, gap, density, rnd) {
     along(hem, hemDs, (p, L) => push(p, r + (rnd() - .5) * .004, KIND.hem, b, 0, L)));
 
   // stitches: two rows of dashes, like the orange double topstitch on the jeans
-  for (const level of [.04, .066]) along(contour(level), .0036 / Math.sqrt(density), (p, L) => {
+  for (const level of [.065, .092]) along(contour(level), .0036 / Math.sqrt(density), (p, L) => {
     if ((L / .034) % 1 < .58) push(p, 1.009, KIND.stitch, 1, 0, L);
   });
 

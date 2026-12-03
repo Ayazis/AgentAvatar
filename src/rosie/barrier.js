@@ -23,25 +23,20 @@ const f = v => v.toFixed(4);
 
 /** GLSL for the shader particles: the plate uniforms and keepSide(p, ref). */
 export const BARRIER_GLSL = `
-  #define MAX_PLATES ${MAX_PLATES}
-  uniform mat4 uPlateIn[MAX_PLATES];      // this layer's frame -> each plate's rest frame (a rigid move)
-  uniform vec3 uCentres[MAX_PLATES];
-  uniform vec4 uPlateShape[MAX_PLATES];   // each plate's U axis, and its shape's radius
-  uniform int uPlateCount, uShape;
-  uniform float uGap, uSolid;
+  uniform float uSolid;
   ${MARGIN_GLSL}
   // p, kept on the same side of every plate as ref: pushed out to the face where a plate covers it
   vec3 keepSide(vec3 p, vec3 ref){
     if (uSolid < .5) return p;
     for (int i = 0; i < MAX_PLATES; i++) {
       if (i >= uPlateCount) break;
-      mat4 M = uPlateIn[i];
+      mat4 M = plateIn(i);
       vec3 q = (M * vec4(p, 1.)).xyz;
       bool outside = length((M * vec4(ref, 1.)).xyz) >= 1.;
       float r = length(q), surf = outside ? ${f(R_OUT)} : ${f(R_IN)};
       if (outside ? r >= surf : r <= surf) continue;
       vec3 n = q / max(r, 1e-5);
-      if (dot(n, uCentres[i]) < ${f(FACING)}) continue;
+      if (dot(n, plateC(i)) < ${f(FACING)}) continue;
       float cov = smoothstep(${f(EDGE_LO)}, ${f(EDGE_HI)}, plateMargin(n, i));
       if (cov <= 0.) continue;
       p = transpose(mat3(M)) * (n * mix(r, surf, cov) - M[3].xyz);   // back out of the rest frame
@@ -50,7 +45,13 @@ export const BARRIER_GLSL = `
   }`;
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const identity = () => Array.from({ length: MAX_PLATES }, () => new THREE.Matrix4());
+// a layer's plates as a float texture (see PLATES_GLSL in plates.js): 6 texels a plate, one plate a row
+const PLATE_TEXELS = 6;
+const plateTexture = () => {
+  const t = new THREE.DataTexture(new Float32Array(PLATE_TEXELS * MAX_PLATES * 4), PLATE_TEXELS, MAX_PLATES, THREE.RGBAFormat, THREE.FloatType);
+  t.needsUpdate = true;
+  return t;
+};
 
 export class Barrier {
   solid = true;
@@ -71,9 +72,7 @@ export class Barrier {
     this.centres = [];
     this.toOrb = []; this.fromOrb = [];       // per plate, as column-major arrays for the CPU
     this.bounds = [];                         // per plate: a sphere round it in orb space, { x, y, z, r2 }
-    this.shared = { uCentres: { value: Array.from({ length: MAX_PLATES }, () => new THREE.Vector3()) },
-                    uPlateShape: { value: Array.from({ length: MAX_PLATES }, () => new THREE.Vector4()) },
-                    uPlateCount: { value: 0 }, uShape: { value: 0 }, uGap: { value: 0 }, uSolid: { value: 1 } };
+    this.shared = { uPlateCount: { value: 0 }, uShape: { value: 0 }, uGap: { value: 0 }, uSolid: { value: 1 } };
     this.layers = [];                         // { object, uniforms }: shader layers and the frame they draw in
     this.#m = new THREE.Matrix4(); this.#mi = new THREE.Matrix4();
   }
@@ -84,7 +83,7 @@ export class Barrier {
    * orb), or null when it draws in the orb's own frame.
    */
   uniformsFor(object = null) {
-    const uniforms = { uPlateIn: { value: identity() }, ...this.shared };
+    const uniforms = { uPlates: { value: plateTexture() }, ...this.shared };
     this.layers.push({ object, uniforms });
     return uniforms;
   }
@@ -96,8 +95,12 @@ export class Barrier {
     this.gap = shell.gap;
     this.centres = layout.centres;
     this.centres.forEach((c, i) => {
-      this.shared.uCentres.value[i].copy(c);
-      const U = layout.U[i]; this.shared.uPlateShape.value[i].set(U.x, U.y, U.z, layout.R[i]);
+      const U = layout.U[i];
+      for (const { uniforms } of this.layers) {
+        const d = uniforms.uPlates.value.image.data, o = (i * PLATE_TEXELS + 4) * 4;
+        d[o] = c.x; d[o + 1] = c.y; d[o + 2] = c.z; d[o + 4] = U.x; d[o + 5] = U.y; d[o + 6] = U.z; d[o + 7] = layout.R[i];
+        uniforms.uPlates.value.needsUpdate = true;
+      }
     });
     this.shared.uPlateCount.value = this.count;
     this.shared.uShape.value = layout.shape;
@@ -131,7 +134,12 @@ export class Barrier {
     }
     for (const { object, uniforms } of this.layers) {
       if (object) { object.updateMatrix(); mi.copy(object.matrix).invert(); } else mi.identity();
-      for (let i = 0; i < this.count; i++) uniforms.uPlateIn.value[i].multiplyMatrices(mi, toOrb[i]).invert();   // the layer's frame -> rest
+      const tex = uniforms.uPlates.value, d = tex.image.data;
+      for (let i = 0; i < this.count; i++) {
+        m.multiplyMatrices(mi, toOrb[i]).invert();   // the layer's frame -> rest
+        for (let e = 0; e < 16; e++) d[i * PLATE_TEXELS * 4 + e] = m.elements[e];
+      }
+      tex.needsUpdate = true;
     }
   }
 

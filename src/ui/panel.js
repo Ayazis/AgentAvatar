@@ -10,6 +10,7 @@ const ICONS = {
   shell: '<path d="M12 4 3 8.5l9 4.5 9-4.5z"/><path d="m3 12.5 9 4.5 9-4.5M3 16.5l9 4.5 9-4.5"/>',
   core: '<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
   particles: '<circle cx="12" cy="4" r="1.3"/><circle cx="6" cy="10" r="1.3"/><circle cx="18" cy="10" r="1.3"/><circle cx="12" cy="13" r="1.3"/><circle cx="4" cy="17" r="1.3"/><circle cx="20" cy="17" r="1.3"/><circle cx="12" cy="20" r="1.3"/>',
+  wisps: '<path d="M4 18c2-6 6-9 10-8 3 .8 3.6 4.4 1 5.4-2 .8-3.6-1-2.8-2.6"/><path d="M8 21c3-2 7-2 11-6"/>',
   ribbons: '<path d="M3 10c3-3 6-3 9 0s6 3 9 0M3 15c3-3 6-3 9 0s6 3 9 0"/>',
   mood: '<path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 1.5-2.2-.6-1.4.3-2.8 1.8-2.8H18a3 3 0 0 0 3-3c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>',
   pulse: '<path d="M2 12h5l2.5-6 4 13 3-7H22"/>',
@@ -28,6 +29,7 @@ function itemHTML(it) {
   if (it.lockRays) return `<label class="check"><input id="lockRays" type="checkbox" checked> ${it.lockRays}</label>`;
   if (it.sub) return `<div class="sub">${it.sub}${it.hint ? ` <span>${it.hint}</span>` : ''}</div>`;
   if (it.note) return `<div class="note">${it.note}</div>`;
+  if (it.fold) return `<button type="button" class="fold" data-fold="${it.fold}" aria-expanded="false">${it.label}</button>`;
   if (it.flares) return `<div class="ticks">${Object.entries(it.flares).map(([k, t]) => `<label class="check"><input type="checkbox" data-flare="${k}"> ${t}</label>`).join('')}</div>`;
   if (it.button) return `<div class="actions inline"><button id="${it.button}" type="button">${it.label}</button></div>`;
   throw new Error(`Unknown control: ${JSON.stringify(it)}`);
@@ -58,9 +60,22 @@ export class Panel {
     // each item is one element of its page (after the group-name heading, when the page has one): keep the ones that
     // only work under some settings
     root.querySelectorAll('#controls .page').forEach((d, gi) => [...d.children].slice(groups[gi].items[0].sub ? 0 : 1).forEach((el, i) => {
-      const { when } = groups[gi].items[i];
+      const { when, inFold } = groups[gi].items[i];
       if (when) this.#conditional.push({ el, when });
+      if (inFold) el.dataset.inFold = inFold;
     }));
+
+    // folds (Per swirl settings, Per wisp settings): closed until opened, and remembered between visits
+    const folds = (() => { try { return JSON.parse(localStorage.getItem('rosie.folds')) || {}; } catch { return {}; } })();
+    const showFold = b => {
+      const open = !!folds[b.dataset.fold];
+      b.setAttribute('aria-expanded', open);
+      root.querySelectorAll(`[data-in-fold="${b.dataset.fold}"]`).forEach(el => el.classList.toggle('folded', !open));
+    };
+    root.querySelectorAll('#controls .fold').forEach(b => {
+      showFold(b);
+      b.onclick = () => { folds[b.dataset.fold] = !folds[b.dataset.fold]; showFold(b); try { localStorage.setItem('rosie.folds', JSON.stringify(folds)); } catch {} };
+    });
 
     // one group at a time, picked from the nav; remembered between visits
     const showPage = i => {
