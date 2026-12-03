@@ -79,10 +79,20 @@ const FLOW_VERT = `
 
 export const MAX_FLOW = 4000;
 
+// Streaks: each dust particle drags a glowing tail of where it has been, so the stream reads as moving air rather
+// than as loose dots. A tail point is laid down every TAIL_STEP seconds; the newest segment always reaches the head.
+const TAIL = 7, TAIL_STEP = 1 / 30;
+const STREAK = {
+  vertexShader: `attribute float aB; uniform float uPower, uFlowBright, uTrail; varying float vB;
+    void main(){ vB = aB * uPower * uFlowBright * uTrail; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+  fragmentShader: `varying float vB; void main(){ gl_FragColor = vec4(vec3(.55, .95, 2.2) * vB, 0.); }`,
+};
+
 export class FlowDust {
   constructor(barrier, hits) {
     const N = MAX_FLOW, rnd = this.rnd = mulberry32(57);
     this.barrier = barrier; this.hits = hits;
+    this.tail = new Float32Array(N * TAIL * 3);   // per particle: TAIL past positions, newest first
     this.pos = new Float32Array(N * 3); this.life = new Float32Array(N); this.dur = new Float32Array(N);
     this.held = new Uint8Array(N); this.lean = [];
     const seed = new Float32Array(N);
@@ -91,8 +101,16 @@ export class FlowDust {
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('aLife', new THREE.BufferAttribute(this.life, 1).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
-    this.uniforms = { ...commonUniforms(), uFlowBright: { value: 1 } };
+    this.uniforms = { ...commonUniforms(), uFlowBright: { value: 1 }, uTrail: { value: 1 } };
     this.object = points(g, pointsMaterial(this.uniforms, FLOW_VERT));
+    // the streaks: TAIL segments per particle
+    this.tailT = 0;
+    const sg = this.streakGeometry = new THREE.BufferGeometry();
+    this.sPos = new Float32Array(N * TAIL * 2 * 3); this.sB = new Float32Array(N * TAIL * 2);
+    sg.setAttribute('position', new THREE.BufferAttribute(this.sPos, 3).setUsage(THREE.DynamicDrawUsage));
+    sg.setAttribute('aB', new THREE.BufferAttribute(this.sB, 1).setUsage(THREE.DynamicDrawUsage));
+    this.streaks = new THREE.LineSegments(sg, new THREE.ShaderMaterial({ uniforms: this.uniforms, ...STREAK, ...ADDITIVE, depthWrite: false, transparent: true }));
+    this.streaks.frustumCulled = false;
   }
 
   // a new particle, where the stream starts in this mode
@@ -104,13 +122,19 @@ export class FlowDust {
     else r = out ? .08 + rnd() * .15 : 1.3 + rnd() * .9;
     this.pos[i * 3] = d.x * r; this.pos[i * 3 + 1] = d.y * r; this.pos[i * 3 + 2] = d.z * r;
     this.life[i] = 0; this.dur[i] = 2.5 + rnd() * 5; this.held[i] = 0;
+    const T = this.tail, o = i * TAIL * 3;
+    for (let k = 0; k < TAIL; k++) { T[o + k * 3] = d.x * r; T[o + k * 3 + 1] = d.y * r; T[o + k * 3 + 2] = d.z * r; }
   }
 
   update({ dt, live, tempo, flow }) {
     const n = Math.min(MAX_FLOW, Math.round(live.flowAmount));
     this.geometry.setDrawRange(0, n);
     this.uniforms.uFlowBright.value = live.flowBright;
+    this.uniforms.uTrail.value = live.flowTrail ?? 1;
+    this.streakGeometry.setDrawRange(0, n * TAIL * 2);
     if (!n) return;
+    this.tailT += dt;
+    const shift = this.tailT >= TAIL_STEP; if (shift) this.tailT %= TAIL_STEP;
     const B = this.barrier, P = this.pos, k = dt * live.flowSpeed * tempo, slide = dt * .5;
     for (let i = 0; i < n; i++) {
       this.life[i] += dt / this.dur[i];
@@ -125,9 +149,34 @@ export class FlowDust {
       const held = B.constrain(x, y, z, x + flow.vx * k, y + flow.vy * k, z + flow.vz * k, slide, l.x, l.y, l.z);
       this.held[i] = held ? 1 : 0;
       P[i * 3] = B.x; P[i * 3 + 1] = B.y; P[i * 3 + 2] = B.z;
+      if (Math.abs(B.x - x) + Math.abs(B.y - y) + Math.abs(B.z - z) > .5) {   // jumped (through the core): no streak across
+        const T = this.tail, o = i * TAIL * 3;
+        for (let q = 0; q < TAIL; q++) { T[o + q * 3] = B.x; T[o + q * 3 + 1] = B.y; T[o + q * 3 + 2] = B.z; }
+      }
     }
+    this.#streaks(n, shift);
     this.geometry.attributes.position.needsUpdate = true;
     this.geometry.attributes.aLife.needsUpdate = true;
+  }
+
+  // lay down tail points and build the streak segments: brightest at the head, fading along the tail and with life
+  #streaks(n, shift) {
+    const P = this.pos, T = this.tail, S = this.sPos, SB = this.sB;
+    for (let i = 0; i < n; i++) {
+      const o = i * TAIL * 3, hx = P[i * 3], hy = P[i * 3 + 1], hz = P[i * 3 + 2];
+      if (shift) { T.copyWithin(o + 3, o, o + (TAIL - 1) * 3); T[o] = hx; T[o + 1] = hy; T[o + 2] = hz; }
+      const L = this.life[i], fade = Math.max(0, Math.sin(Math.min(1, L) * Math.PI)) * (.6 + .5 / (Math.hypot(hx, hy, hz) + .3));
+      let px = hx, py = hy, pz = hz;
+      for (let k = 0; k < TAIL; k++) {
+        const s = (i * TAIL + k) * 6, qx = T[o + k * 3], qy = T[o + k * 3 + 1], qz = T[o + k * 3 + 2];
+        S[s] = px; S[s + 1] = py; S[s + 2] = pz; S[s + 3] = qx; S[s + 4] = qy; S[s + 5] = qz;
+        const b = (i * TAIL + k) * 2;
+        SB[b] = fade * (1 - k / TAIL) * .5; SB[b + 1] = fade * (1 - (k + 1) / TAIL) * .5;
+        px = qx; py = qy; pz = qz;
+      }
+    }
+    this.streakGeometry.attributes.position.needsUpdate = true;
+    this.streakGeometry.attributes.aB.needsUpdate = true;
   }
 }
 

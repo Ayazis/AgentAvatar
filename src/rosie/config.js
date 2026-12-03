@@ -26,7 +26,7 @@ const SHARED = {
   dustAmount: 700, dustSpeed: 1, dustBright: 1,
   ...PER_RIBBON, ...PER_WISP,   // per ribbon (Swirl details): rib1Bright .. rib10Amount, × the shared values
   // the flow (the core as a vacuum), the hits on the plates and the arcs: see parts/flow.js
-  flowStrength: .6, flowAmount: 1200, flowSpeed: 1, flowSwirl: .5, flowBreath: .6, flowBright: 1, flowSparks: .5, flowPull: .3, flowRibbons: .3,
+  flowStrength: 1, flowAmount: 1600, flowSpeed: 1.4, flowSwirl: .7, flowBreath: .6, flowBright: 1.4, flowTrail: 1.5, flowSparks: .5, flowPull: .3, flowRibbons: .3,
   hitChance: .35, hitGlow: 1, hitSize: 1, hitLife: .5,
   arcRate: .8, arcLength: .5, arcJitter: 1, arcBranch: .4, arcBright: 1, arcWidth: 1, flicker: .5,
 };
@@ -35,7 +35,7 @@ export const DEFAULTS = {
              power: .16, halo: .12, energy: 0, lit: 0, bloom: .7, flowStrength: .25, flowAmount: 400, arcRate: 0 },
   idle:    { ...SHARED, open: .32, spin: .12, core: 1, rays: .66, hemRays: .66, swirls: 3, power: 1, halo: .7, energy: .25, lit: 1 },
   working: { ...SHARED, breathRate: 1.37, flareEvery: 4, ribSpeed: 1.07, ribWidthMin: 1.25, ribWidthMax: 1.25, dustSpeed: 1.07, dustBright: 1.6,
-             flowStrength: .9, arcRate: 1.6, open: 1, spin: .156, core: 1.55, rays: 2, hemRays: 1.3, swirls: 7, power: 1.1, halo: 1.15, energy: 1, lit: 1.75 },
+             flowStrength: 1.4, arcRate: 1.6, open: 1, spin: .156, core: 1.55, rays: 2, hemRays: 1.3, swirls: 7, power: 1.1, halo: 1.15, energy: 1, lit: 1.75 },
 };
 
 // ---------------------------------------------------------------- build settings

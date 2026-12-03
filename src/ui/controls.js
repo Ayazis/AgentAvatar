@@ -141,6 +141,7 @@ export const controls = tempoOf => nest([
     { slider: 'flowAmount', label: 'Amount', min: 0, max: 4000, step: 50, fmt: particles },
     { slider: 'flowSpeed', label: 'Speed', min: 0, max: 4, step: .01, fmt: paced, when: p => p.flowAmount > 0 },
     { slider: 'flowBright', label: 'Brightness', min: 0, max: 3, step: .01, when: p => p.flowAmount > 0 },
+    { slider: 'flowTrail', label: 'Streaks', min: 0, max: 4, step: .01, fmt: v => v < .01 ? 'dots only' : times(v), when: p => p.flowAmount > 0 },
     { sub: 'What else follows it' },
     { slider: 'flowSparks', label: 'Sparks', min: 0, max: 3, step: .01, fmt: v => v < .01 ? 'ignore it' : times(v) },
     { slider: 'flowRibbons', label: 'Swirls & swirl dust bend', min: 0, max: 2, step: .01, fmt: v => v < .01 ? 'ignore it' : times(v) },

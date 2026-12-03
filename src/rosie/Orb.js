@@ -86,7 +86,7 @@ export class Orb {
     this.spin.add(this.shell.group);
     this.swirlFrame.add(this.swirls.object);
     this.orb.add(this.spin, this.swirlFrame, ...this.core.objects, this.halo.group, this.sparks.object, this.ribbons.object, this.rays.light,
-             this.flowDust.object, this.hits.object, ...this.arcs.objects);
+             this.flowDust.object, this.flowDust.streaks, this.hits.object, ...this.arcs.objects);
     this.scene.add(this.orb);
     // the particles outside the shell are drawn after the plates, so they show in front of them (see splitAtShell)
     for (const obj of [this.ribbons.object, this.swirls.object, this.sparks.object, this.flowDust.object, this.arcs.dots, this.halo.group.children[0]])
