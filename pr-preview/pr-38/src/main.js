@@ -26,6 +26,22 @@ requestAnimationFrame(function count(now) {
 const canvas = document.getElementById('c');
 const settings = new Settings();
 orb = new Orb(canvas, settings);
+
+// Shader problems on screen: a layer whose shader fails to build is silently left out by three.js, so show the
+// error (and the GPU's vertex uniform limit) in a box at the bottom of the page instead, where it can be read on a phone.
+{
+  const box = Object.assign(document.createElement('pre'), { className: 'shader-errors' });
+  box.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;max-height:40vh;overflow:auto;margin:0;padding:8px;'
+    + 'background:#200c;color:#fcc;font:11px/1.35 monospace;white-space:pre-wrap;z-index:99;display:none';
+  document.body.append(box);
+  const say = t => { box.style.display = 'block'; box.textContent += t + '\n'; };
+  const r = orb.renderer, gl = r.getContext();
+  r.debug.onShaderError = (gl, program, vs, fs) => {
+    const log = [gl.getProgramInfoLog(program), gl.getShaderInfoLog(vs), gl.getShaderInfoLog(fs)].filter(Boolean).join('\n');
+    say(`Shader error (max vertex uniform vectors ${gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS)}):\n${log.trim().slice(0, 1500)}`);
+  };
+  console.info('max vertex uniform vectors', gl.getParameter(gl.MAX_VERTEX_UNIFORM_VECTORS));
+}
 const setZoom = bindZoom(document.getElementById('zoom'), orb, canvas);
 bindInput(canvas, orb, setZoom);
 bindView(document.querySelector('.app'));
