@@ -10,6 +10,8 @@ export const DIST = 1 / (Math.tan(FOV * Math.PI / 360) * 2 * ORB_R);   // camera
 export const MAX_RIBBONS = 10, MAX_WISPS = 10;
 const PER_RIBBON = Object.fromEntries(Array.from({ length: MAX_RIBBONS }, (_, i) =>
   ['Bright', 'Speed', 'Width', 'Orbit', 'Amount'].map(k => [`rib${i + 1}${k}`, 1])).flat());
+const PER_WISP = Object.fromEntries(Array.from({ length: MAX_WISPS }, (_, i) =>
+  ['Bright', 'Speed', 'Reach'].map(k => [`wisp${i + 1}${k}`, 1])).flat());
 
 // ---------------------------------------------------------------- states
 // Each state is a full preset: every value it has is on a slider, and the panel edits the state on screen.
@@ -22,7 +24,7 @@ const SHARED = {
   breathRate: 1, breathDepth: 1, pulse: 1, flareEvery: 8, flareLen: 1, flareAmount: .8,
   ribCount: 3, ribAmount: 1500, ribSpeed: 1, ribBright: 1, ribWidthMin: 1, ribWidthMax: 1, ribOrbitMin: 1, ribOrbitMax: 1,
   dustAmount: 700, dustSpeed: 1, dustBright: 1,
-  ...PER_RIBBON,   // per ribbon (Swirl details): rib1Bright .. rib10Amount, × the shared values
+  ...PER_RIBBON, ...PER_WISP,   // per ribbon (Swirl details): rib1Bright .. rib10Amount, × the shared values
   // the flow (the core as a vacuum), the hits on the plates and the arcs: see parts/flow.js
   flowStrength: .6, flowAmount: 1200, flowSpeed: 1, flowSwirl: .5, flowBreath: .6, flowBright: 1, flowSparks: .5, flowPull: .3, flowRibbons: .3,
   hitChance: .35, hitGlow: 1, hitSize: 1, hitLife: .5,

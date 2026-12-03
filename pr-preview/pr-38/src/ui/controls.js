@@ -82,6 +82,19 @@ export const controls = tempoOf => [
     { slider: 'swirlReach', label: 'Wisp reach', min: .6, max: 2, step: .01, fmt: v => `× ${v.toFixed(2)}`, when: p => Math.round(p.swirls) > 0 },
     { slider: 'swirlSpeed', label: 'Wisp speed', min: 0, max: 3, step: .01, fmt: paced, when: p => Math.round(p.swirls) > 0 },
   ] },
+  { group: 'Wisp details', icon: 'wisps', parent: 'wisps', items: [
+    { note: 'No wisps to tune: set Wisps above 0.', when: p => Math.round(p.swirls) < 1 },
+    { note: 'Each wisp on its own: every value multiplies the shared one under Wisps (1 = as shared).' },
+    ...Array.from({ length: MAX_WISPS }, (_, i) => {
+      const n = i + 1, when = p => Math.round(p.swirls) >= n;
+      return [
+        { sub: `Wisp ${n}`, when },
+        { slider: `wisp${n}Bright`, label: 'Brightness', min: 0, max: 3, step: .01, fmt: times, when },
+        { slider: `wisp${n}Speed`, label: 'Speed', min: 0, max: 3, step: .01, fmt: times, when },
+        { slider: `wisp${n}Reach`, label: 'Reach', min: .5, max: 1.6, step: .01, fmt: times, when },
+      ];
+    }).flat(),
+  ] },
   { group: 'Swirls &amp; swirl dust', icon: 'ribbons', onoff: 'ribbons', items: [
     { note: 'No swirls or swirl dust while Brightness (in Mood) is at Off’s level, 0.16 or lower: raise it to tune them.', when: p => !awake(p) },
     { sub: 'Swirls', hint: 'from the main console', when: awake },
@@ -98,7 +111,7 @@ export const controls = tempoOf => [
     { slider: 'dustBright', label: 'Brightness', min: 0, max: 3, step: .01, when: p => awake(p) && p.dustAmount > 0 },
     { slider: 'dustSpeed', label: 'Speed', min: 0, max: 4, step: .01, fmt: paced, when: p => awake(p) && p.dustAmount > 0 },
   ] },
-  { group: 'Swirl details', icon: 'ribbons', items: [
+  { group: 'Swirl details', icon: 'ribbons', parent: 'ribbons', items: [
     { note: 'No swirls to tune: raise Brightness (in Mood) above Off’s level and set Swirls above 0.', when: p => !(ribbonsOn(p) && p.ribAmount > 0) },
     { note: 'Each swirl on its own: every value multiplies the shared one under Swirls & swirl dust (1 = as shared).' },
     ...Array.from({ length: MAX_RIBBONS }, (_, i) => {
