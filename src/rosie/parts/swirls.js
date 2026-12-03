@@ -26,7 +26,7 @@ const SWIRL_VERT = `
   // the centre line of wisp s, d radians of path behind its head. Slot k is the last point the head passed,
   // uHeadFrac of a step ago; slot k + 1 holds the head itself.
   // The wisp's own values sit in the two texels after its trail, not in uniform arrays: with the plates' arrays
-  // (see barrier.js) those took the shader past the 256 vertex uniform vectors many GPUs allow, phones especially,
+  // they took the shader past the 256 vertex uniform vectors many GPUs allow (see PLATES_GLSL in plates.js),
   // and a shader that fails to link is silently left out, so the swirls vanished.
   // head: (slot k, how far past it, path position u, how far out a wisp coming in is); state: (shown, held light)
   vec4 head(int s){ return texelFetch(tHist, ivec2(${HIST}, s), 0); }
