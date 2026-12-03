@@ -29,7 +29,7 @@ const SWIRL_VERT = `
   // The wisp's own values sit in the two texels after its trail, not in uniform arrays: with the plates' arrays
   // they took the shader past the 256 vertex uniform vectors many GPUs allow (see PLATES_GLSL in plates.js),
   // and a shader that fails to link is silently left out, so the swirls vanished.
-  // head: (slot k, how far past it, path position u, how far out a wisp coming in is); state: (shown, held light)
+  // head: (slot k, how far past it, path position u, how far out a wisp coming in is); state: (shown, held light, own brightness)
   vec4 head(int s){ return texelFetch(tHist, ivec2(${HIST}, s), 0); }
   vec4 state(int s){ return texelFetch(tHist, ivec2(${HIST + 1}, s), 0); }
   vec3 line(int s, float d){
@@ -58,7 +58,7 @@ const SWIRL_VERT = `
     p = keepSide(p, c);
     float b = pow(1. - T, 1.3) * smoothstep(0., .03, T + .01);
     b *= 1. - smoothstep(H.w - .25, H.w, d);                        // a wisp coming in: no tail yet behind where it left the core
-    float on = S.x;                                                  // shown, coming in or being drawn back (see update)
+    float on = S.x * S.z;                                                // shown (and its own Brightness)                                                  // shown, coming in or being drawn back (see update)
     float tw = .75 + .25 * sin(uTime * (2. + aSeed * 6.) + aSeed * 40.);
     vec3 warm = mix(vec3(2.2, 1.3, .55), vec3(1.4, .32, .04), smoothstep(0., .5, T));
     vec3 cool = mix(vec3(.9, 1.6, 2.2), vec3(.12, .5, 1.5), smoothstep(0., .5, T));
@@ -106,7 +106,7 @@ export class Swirls {
     this.texture = new THREE.DataTexture(this.hist, W, STREAMS, THREE.RGBAFormat, THREE.FloatType);
     this.uniforms = { ...commonUniforms(), ...barrier.uniformsFor(frame), uSwirl: { value: 1 }, tHist: { value: this.texture } };
     this.object = points(shaderPointsGeometry(a.aT.length, a), pointsMaterial(this.uniforms, SWIRL_VERT));
-    this.clock = 0; this.reach = 1;
+    this.reach = 1;
     this.#toFrame = new THREE.Matrix4();
   }
   #toFrame;
@@ -114,7 +114,7 @@ export class Swirls {
   // the head's own path: a loop round the stream's axis, dipping inside the shell and back out (orb space)
   #path(st, u, out) {
     // Swirl reach widens the loop (and its rise and fall with it), so more of it runs outside the shell
-    const R = this.reach, r = (.85 + .49 * Math.sin(u * .63 + st.shape * 6.28)) * R;
+    const R = this.reach * (st.reach ?? 1), r = (.85 + .49 * Math.sin(u * .63 + st.shape * 6.28)) * R;
     const h = (.38 * Math.sin(u * 1.37 + st.shape * 9) + .12 * Math.sin(u * 3.1)) * R;
     const c = Math.cos(u) * r, s = Math.sin(u) * r;
     return out.set(st.e1.x * c + st.e2.x * s + st.n.x * h, st.e1.y * c + st.e2.y * s + st.n.y * h, st.e1.z * c + st.e2.z * s + st.n.z * h);
@@ -127,7 +127,7 @@ export class Swirls {
    * Call after the barrier has moved this frame.
    */
   update({ dt, live, target, tempo, flow }) {
-    this.clock += dt * .44 * tempo * live.swirlSpeed;
+    const step = dt * .44 * tempo * live.swirlSpeed;
     this.reach = live.swirlReach ?? 1;
     const B = this.barrier, M = this.#toFrame.copy(this.frame.matrix).invert();   // orb -> the turning frame
     const catchUp = 1 - Math.exp(-dt * 3), slide = dt * .45 * Math.max(.3, tempo);
@@ -145,7 +145,11 @@ export class Swirls {
         st.vis = true; st.going = false;
       } else if (!want && st.vis && !st.going) { st.going = true; st.shrink = 0; st.goneU = null; st.hold = this.uniforms.uPower.value; }
       if (st.going) st.extra = (st.extra || 0) + dt * 1.6;
-      const u = this.clock * st.speed + st.phase + (st.extra || 0), k = Math.floor(u / DU);
+      // each wisp's own Speed, Reach and Brightness (Wisp details), × the shared ones; its own clock, so changing its
+      // speed changes its pace and doesn't jump it along its path
+      const m = k => live[`wisp${s + 1}${k}`] ?? 1;
+      st.clock = (st.clock || 0) + step * m('Speed'); st.reach = m('Reach');
+      const u = st.clock * st.speed + st.phase + (st.extra || 0), k = Math.floor(u / DU);
       if (st.fromCore && st.bornU === null) st.bornU = u;
       this.#path(st, u, raw);
       if (flow && live.flowPull > 0) {   // the flow bends the wisp's path (see parts/flow.js)
@@ -174,7 +178,7 @@ export class Swirls {
       st.k = k; st.u = u; st.h.copy(head);
       const o = (s * W + HIST) * 4, V = this.hist;      // the wisp's own values (see head() and state() in the shader)
       V[o] = ((k % HIST) + HIST) % HIST; V[o + 1] = u / DU - k; V[o + 2] = u; V[o + 3] = st.fromCore ? u - st.bornU : 99;
-      V[o + 4] = st.vis ? 1 : 0; V[o + 5] = st.going ? st.hold : 0;
+      V[o + 4] = st.vis ? 1 : 0; V[o + 5] = st.going ? st.hold : 0; V[o + 6] = m('Bright');
     });
     this.#clearPlates();
     this.texture.needsUpdate = true;

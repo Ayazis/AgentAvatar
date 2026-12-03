@@ -50,7 +50,7 @@ export class Panel {
     this.root = root; this.settings = settings; this.orb = orb;
     const groups = controls(tempoOf);
     root.querySelector('#nav').innerHTML = groups.map((g, i) =>
-      `<div class="navitem" data-page="${i}">${g.onoff ? `<label class="switch" title="Switch ${g.group} on or off"><input type="checkbox" data-group="${g.onoff}" aria-label="${g.group} on"><i></i></label>` : '<span class="switch"></span>'}` +
+      `<div class="navitem${g.parent ? ' child' : ''}" data-page="${i}"${g.parent ? ` data-parent="${g.parent}"` : ''}>${g.onoff ? `<label class="switch" title="Switch ${g.group} on or off"><input type="checkbox" data-group="${g.onoff}" aria-label="${g.group} on"><i></i></label>` : '<span class="switch"></span>'}` +
       `<button type="button" role="tab">${icon(g.icon)}<span>${g.group}</span></button></div>`).join('');
     root.querySelectorAll('#controls .page').forEach((el, i) => { if (groups[i].onoff) el.dataset.group = groups[i].onoff; });
     root.querySelector('#controls').innerHTML = groups.map((g, i) =>
@@ -66,6 +66,9 @@ export class Panel {
     // one group at a time, picked from the nav; remembered between visits
     const showPage = i => {
       root.querySelectorAll('[data-page]').forEach(el => el.classList.toggle('on', el.dataset.page === String(i)));
+      // a submenu (a group with a parent) shows under its parent while the parent or the submenu itself is open
+      const g = groups[i], open = g.parent || g.onoff;
+      root.querySelectorAll('#nav .navitem.child').forEach(el => el.hidden = el.dataset.parent !== open);
       root.querySelector('#controls').scrollTop = 0;
       try { localStorage.setItem('rosie.tunePage', i); } catch {}
     };
