@@ -114,3 +114,26 @@ label.check input { accent-color: var(--accent); margin: 0; }
 
 .demo { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--faint); }
 .demo select { flex: 1; }
+
+/* v2: the value she is drawn with right now, under each slider (after the breath, taps and bursts) */
+label.slider { position: relative; }
+label.slider .live { grid-column: 1 / -1; position: relative; height: 3px; margin-top: -4px; pointer-events: none; }
+label.slider .live::after { content: ''; position: absolute; left: var(--at, 0%); top: 0; width: 2px; height: 3px; margin-left: -1px;
+                            border-radius: 1px; background: #8fd0ff; opacity: 0; transition: opacity .3s; }
+label.slider .live.moved::after { opacity: .9; }
+
+/* the response table: a row per part, a column per driver, with the drivers live above it */
+.drivers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 6px 0 14px; }
+.driver { display: grid; gap: 4px; color: var(--dim); font-size: 12px; }
+.driver i { position: relative; height: 6px; border-radius: 3px; background: #3a2d3c; overflow: hidden; }
+.driver i::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: var(--at, 0%); background: #8fd0ff; transition: width .1s; }
+.driver i.neg::after { background: #f39a3e; }
+.rx { display: grid; gap: 2px; }
+.rxhead, .rxrow { display: grid; grid-template-columns: minmax(90px, 1.1fr) repeat(3, minmax(0, 1fr)); gap: 10px; align-items: center; }
+.rxhead span { color: var(--faint); font-size: 12px; }
+.rxrow > span { font-size: 13.5px; }
+label.rxcell { display: grid; grid-template-columns: 1fr; gap: 0; margin: 4px 0; }
+label.rxcell output { font-size: 11px; color: var(--dim); }
+.note.imported { color: #8fd0ff; }
+.shader-errors { position: fixed; left: 8px; right: 8px; bottom: 8px; max-height: 40vh; overflow: auto; margin: 0; padding: 8px;
+                 background: #200c; color: #fcc; font: 11px/1.35 monospace; white-space: pre-wrap; z-index: 99; display: none; }

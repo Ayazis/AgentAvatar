@@ -92,7 +92,7 @@ const loader = bitmaps
   ? new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
   : new THREE.TextureLoader();
 const baseTexture = (name, srgb = true, onLoad) => {
-  const url = new URL(`../../assets/base/scarf-${name}.webp`, import.meta.url).href;
+  const url = new URL(`../../../../assets/base/scarf-${name}.webp`, import.meta.url).href;
   let t;
   if (bitmaps) {
     t = new THREE.Texture();
