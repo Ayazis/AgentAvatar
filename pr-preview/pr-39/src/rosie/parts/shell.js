@@ -311,7 +311,7 @@ const backingMaterial = plateUniforms => new THREE.ShaderMaterial({
 // sheet per plate, so nothing stacks up; only the near side's is drawn, so the core is covered once; and the plates'
 // own glow is drawn after it, on top. Alpha (the extra bloom, see sprites.js) is dimmed the same way.
 const filmMaterial = plateUniforms => new THREE.ShaderMaterial({
-  uniforms: { ...plateUniforms, uOpacity: { value: 0 }, uBackTint: { value: new THREE.Color(.02, .05, .14) } },
+  uniforms: { ...plateUniforms, uOpacity: { value: 0 }, uBackTint: { value: new THREE.Color(.02, .05, .14) }, uInnerTint: { value: new THREE.Color(.11, .08, .13) } },
   depthTest: true, depthWrite: false, transparent: true, side: THREE.DoubleSide,
   blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
   blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
@@ -326,8 +326,12 @@ const filmMaterial = plateUniforms => new THREE.ShaderMaterial({
     }`,
   fragmentShader: `
     uniform float uOpacity; uniform vec3 uBackTint; varying float vFace;
+    uniform vec3 uInnerTint;
     void main(){
-      if (vFace < 0.) discard;
+      // the plate's inside (an open plate seen from within, or the far side through a gap): its lining, lit warm by
+      // the core. Added, not laid over (alpha 0), so it never covers the core's glow drawn before it; it was left
+      // unpainted, and the solid backing showed there as black
+      if (vFace < 0.) { gl_FragColor = vec4(uInnerTint * min(uOpacity, 1.), 0.); return; }
       gl_FragColor = vec4(uBackTint, min(uOpacity, 1.));
     }`,
 });
