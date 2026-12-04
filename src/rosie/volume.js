@@ -40,7 +40,7 @@ const VIS_FRAG = `
   varying vec2 vUv;
   ${BARRIER_GLSL}
   uniform float uPlateCos[MAX_PLATES];   // skip plates whose centre is farther than this from the direction
-  uniform float uOpacity;
+  uniform float uOpacity, uSoft;
   ${OCT_GLSL}
   void main(){
     vec3 u = octDecode(vUv);
@@ -55,7 +55,8 @@ const VIS_FRAG = `
       if (t <= 0.) continue;
       vec3 s = a + d * t;
       if (dot(s, plateC(i)) < uPlateCos[i]) continue;
-      float cov = smoothstep(-.004, .03, plateMargin(s, i));
+      // Shadow softness: the core is a glowing ball, not a point, so a plate's shadow edge blurs (a penumbra)
+      float cov = smoothstep(-.004 - .05 * uSoft, .03 + .12 * uSoft, plateMargin(s, i));
       if (cov <= 0.) continue;
       T *= 1. - cov * mix(vec3(.72, .62, .45), vec3(1.), uOpacity);
       if (cov > best) { best = cov; hit = t; }
@@ -69,7 +70,7 @@ const MARCH_FRAG = `
   uniform sampler2D tOcc;            // the front plates as the camera sees them (the rays' core mask, see rays.js)
   uniform mat4 uClipToOrb;           // clip space -> the orb's frame
   uniform vec3 uCamOrb;              // the camera, in the orb's frame
-  uniform float uGain, uLen, uOpacity, uFloor, uG;
+  uniform float uGain, uLen, uOpacity, uFloor, uG, uS, uSoft;   // uS: the shell's radius (Shell size)
   ${OCT_GLSL}
   const int N = 48;
   vec4 vis(vec3 p){ return texture2D(tVis, octEncode(p)); }
@@ -90,7 +91,8 @@ const MARCH_FRAG = `
   void main(){
     vec4 far = uClipToOrb * vec4(vUv * 2. - 1., 1., 1.);
     vec3 ro = uCamOrb, rd = normalize(far.xyz / far.w - ro);
-    vec2 span = sphere(ro, rd, 1.2 + 2.6 * uLen);
+    float R = 1.2 * uS + 2.6 * uLen;                                 // how far the haze can reach
+    vec2 span = sphere(ro, rd, R);
     if (span.x > span.y) { gl_FragColor = vec4(0.); return; }
     span.x = max(span.x, 0.);
     if (rd.y < 0.) span.y = min(span.y, (uFloor - ro.y) / rd.y);     // stop at the scarf
@@ -103,7 +105,7 @@ const MARCH_FRAG = `
     // where the ray comes within reach of the plates (they lift and swing out to about 1.3), or past that, from its
     // closest point to the core; the little haze in front of a plate is in its shadow anyway.
     float tf = 1e9, tb = 1e9, Vf = 1., Vb = 1.;
-    vec2 sh = sphere(ro, rd, 1.), reachS = sphere(ro, rd, 1.3);
+    vec2 sh = sphere(ro, rd, uS), reachS = sphere(ro, rd, 1.3 * uS);
     float front = texture2D(tOcc, vUv).a;
     if (front > 0.) { Vf = 1. - front; tf = reachS.x <= reachS.y ? reachS.x : -dot(ro, rd); }
     if (sh.x <= sh.y) Vb = crossing(ro, rd, sh.y, true, tb);
@@ -118,16 +120,23 @@ const MARCH_FRAG = `
       float r = max(length(x), 1e-4);
       vec4 v = vis(x);
       vec3 light = r < v.a ? vec3(1.) : v.rgb;                       // past a plate, only what it lets through
+      light = mix(light, vec3(1.), .18 * uSoft);                     // light bounced round the haze: shadows aren't black
       // the haze: none inside the shell (the core's own glow is drawn there), thinning out away from it
-      float dens = smoothstep(.95, 1.3, r) * exp(-max(r - 1., 0.) / (uLen * .8 + .05)) * smoothstep(uFloor, uFloor + .35, x.y);
+      // (and fading out to nothing before the edge of its reach, so the shafts never end on a circle)
+      float dens = smoothstep(.95 * uS, 1.3 * uS, r) * exp(-max(r - uS, 0.) / (uLen * .8 + .05)) * smoothstep(uFloor, uFloor + .35, x.y)
+                 * smoothstep(R, R * .6, r);
       float cosT = dot(x / r, -rd);                                  // light scattered towards the camera
       float phase = (1. - g2) / pow(1. + g2 - 2. * uG * cosT, 1.5);
-      vec3 col = mix(vec3(1., .4, .09), vec3(1., .74, .44), exp(-max(r - 1., 0.) * 2.5));
+      vec3 col = mix(vec3(1., .4, .09), vec3(1., .74, .44), exp(-max(r - uS, 0.) * 2.5));
       float seen = t > tb ? Vf * Vb : t > tf ? Vf : 1.;
-      acc += col * light * (dens * phase * seen / (r * r + .04));
+      // the light falls off with the square of the distance in shell radii, so a small shell is as bright at its
+      // plates as a full one (in orb units a small shell's haze sat so close to the core that it saturated into a
+      // flat disc with a hard edge)
+      float rs = r / uS;
+      acc += col * light * (dens * phase * seen / (rs * rs + .04));
     }
     acc *= dt * uGain;
-    gl_FragColor = vec4(acc / (1. + dot(acc, vec3(.3, .59, .11)) * 1.2), 1.);   // a gap facing the camera glows, not floods
+    gl_FragColor = vec4(acc / (1. + dot(acc, vec3(.3, .59, .11)) * 1.2), 1.);   // a gap facing the camera glows, not floods   // a gap facing the camera glows, not floods
   }`;
 
 export class VolumeRays {
@@ -138,12 +147,12 @@ export class VolumeRays {
     this.visRT = new THREE.WebGLRenderTarget(MAP_SIZE, MAP_SIZE, { ...rtOpts, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     this.target = new THREE.WebGLRenderTarget(1, 1, rtOpts);
     this.visMaterial = new THREE.ShaderMaterial({
-      uniforms: { ...barrier.uniformsFor(null), uPlateCos: { value: new Array(MAX_PLATES).fill(1) }, uOpacity: { value: 1 } },
+      uniforms: { ...barrier.uniformsFor(null), uPlateCos: { value: new Array(MAX_PLATES).fill(1) }, uOpacity: { value: 1 }, uSoft: { value: .5 } },
       depthTest: false, depthWrite: false, vertexShader: FULLSCREEN_VERT, fragmentShader: VIS_FRAG,
     });
     this.march = new THREE.ShaderMaterial({
       uniforms: { tVis: { value: this.visRT.texture }, tOcc: { value: null }, uClipToOrb: { value: new THREE.Matrix4() }, uCamOrb: { value: new THREE.Vector3() },
-                  uGain: { value: 1 }, uLen: { value: .85 }, uOpacity: { value: 1 }, uFloor: { value: -1.15 }, uG: { value: .3 } },
+                  uGain: { value: 1 }, uLen: { value: .85 }, uOpacity: { value: 1 }, uFloor: { value: -1.15 }, uG: { value: .3 }, uS: { value: 1 }, uSoft: { value: .5 } },
       depthTest: false, depthWrite: false, vertexShader: FULLSCREEN_VERT, fragmentShader: MARCH_FRAG,
     });
     this.visScene = quad(this.visMaterial);
@@ -166,8 +175,9 @@ export class VolumeRays {
    * @param length   the Length slider: how far the haze reaches
    * @param opacity  how solid the shell is: solid plates stop all light and hide what is behind them
    */
-  update(gain, length, opacity) {
+  update(gain, length, opacity, shellSize = 1, soft = .5) {
     const u = this.march.uniforms;
+    u.uS.value = shellSize; u.uSoft.value = soft; this.visMaterial.uniforms.uSoft.value = soft;
     u.uGain.value = gain * .55; u.uLen.value = length; u.uOpacity.value = opacity;
     this.visMaterial.uniforms.uOpacity.value = opacity;
   }

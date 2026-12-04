@@ -198,11 +198,11 @@ export class Ribbons {
       p.grow = Math.min(1, (p.grow || 0) + dt / .5);
       for (let k = 0; k < RIB_TRAIL; k++) {
         const sk = sPos - k * Math.sign(rb.speed) * .022 * (.4 + .6 * rb.spd);
-        const r = 1.55 + .14 * Math.sin(3 * sk + t * .5 + rb.phase) + .07 * Math.sin(5 * sk - t * .35) + .04 * breath + .1 * pulse;
+        const r = 1.55 + .14 * Math.sin(3 * sk + t * .5 + rb.phase) + .07 * Math.sin(5 * sk - t * .35) + .04 * breath * L.breathRibbons + .1 * pulse;
         const cs = Math.cos(sk), ss = Math.sin(sk);
         let x = r * cs, y = r * ss;
         let z = .26 * Math.sin(2 * sk + t * .4 + rb.phase) + .07 * Math.sin(5 * sk - t * 1.4 + rb.phase);
-        const width = 1.8 * rb.width * (.11 + .07 * Math.sin(sk * 2 + t * .7)) * (.9 + .15 * breath);
+        const width = 1.8 * rb.width * (.11 + .07 * Math.sin(sk * 2 + t * .7)) * (.9 + .15 * breath * L.breathRibbons);
         const twa = sk * 1.2 + t * .55 + rb.phase, ct = Math.cos(twa) * width * p.v;
         x += cs * ct; y += ss * ct; z += Math.sin(twa) * width * p.v;
         const y1 = y * rb.cx - z * rb.sx, z1 = y * rb.sx + z * rb.cx;

@@ -23,9 +23,19 @@ export class FlowField {
   vx = 0; vy = 0; vz = 0;
   ax = 0; ay = 1; az = 0;   // the axis: the dipole's exhaust pole, the spiral's axis
   strength = 0; mode = 2; twist = 0; sign = -1;
+  /** Shockwaves: pressure rings running out from the core (radius, strength), started by shock(). */
+  waves = [];
+  /** The pointer as a line through the orb (origin o, direction d, in orb space) and how fast it moves (v). */
+  stir = { on: false, o: new THREE.Vector3(), d: new THREE.Vector3(0, 0, -1), v: new THREE.Vector3(), k: 0 };
+
+  /** A pressure ring from the core, this strong (about 1). */
+  /** Turbulence (a cheap curl field: swirls that never bunch up) and the air the spinning shell carries round. */
+  turb = 0; time = 0; dragRate = 0; spinAx = new THREE.Vector3(0, 1, 0);
+
+  shock(amp) { if (amp > 0) { this.waves.push({ r: .1, a: amp }); if (this.waves.length > 4) this.waves.shift(); } }
 
   /** Set up the field for this frame. */
-  update({ t, live, breath }, tune) {
+  update({ t, dt, live, breath }, tune) {
     this.mode = +tune.flowMode;
     const axis = +tune.flowAxis;
     let x = 0, y = 1, z = 0;
@@ -35,9 +45,18 @@ export class FlowField {
     // breathing swells the pull on the in-breath; in Breathe mode the breath sets the way it goes
     const depth = Math.max(live.breathDepth, .01);
     this.sign = this.mode === 0 ? -1 : this.mode === 1 ? 1 : this.mode === 3 ? -Math.max(-1, Math.min(1, breath / depth)) : 1;
-    this.strength = live.flowStrength * Math.max(0, 1 + live.flowBreath * breath * (this.mode === 3 ? 0 : .6));
+    // an exponential, not 1 + k * breath clamped at 0: that cut the flow off at the bottom of a deep breath, and the
+    // swirls sat on their usual paths for a moment (a pause) before the next breath took them out again
+    this.strength = live.flowStrength * Math.exp(live.flowBreath * breath * (this.mode === 3 ? 0 : .45));
     if (this.mode === 3) this.strength *= .25 + .75 * Math.abs(this.sign);
     this.twist = live.flowSwirl;
+    // the rings run out at 2.8 units a second and fade as they go
+    for (let i = this.waves.length - 1; i >= 0; i--) {
+      const w = this.waves[i]; w.r += 2.8 * dt; w.a *= Math.exp(-dt * 1.2);
+      if (w.r > 3.2 || w.a < .01) this.waves.splice(i, 1);
+    }
+    this.stir.k = live.flowStir;
+    this.turb = live.flowTurb; this.time = t;
   }
 
   /** The flow at (x, y, z), left in vx, vy, vz. */
@@ -57,18 +76,49 @@ export class FlowField {
     this.vx = dx * speed + (ay * nz - az * ny) * tw;
     this.vy = dy * speed + (az * nx - ax * nz) * tw;
     this.vz = dz * speed + (ax * ny - ay * nx) * tw;
+    // turbulence: the curl of two layers of waves, so it churns without piling the dust up; stronger near the core
+    if (this.turb > 0) {
+      const T = this.time, a = this.turb * (.25 + .35 / (r + .4));
+      let k = 2.3, cx = 0, cy = 0, cz = 0;
+      for (let o = 0; o < 2; o++, k *= 2.1) {
+        const s = o ? .6 : 1, ta = T * (o ? .9 : .5);
+        cx += s * (Math.cos(k * z + ta) - Math.cos(k * y + ta * 1.3));
+        cy += s * (Math.cos(k * x + ta * 1.1) - Math.cos(k * z + ta * .7));
+        cz += s * (Math.cos(k * y + ta * .8) - Math.cos(k * x + ta * 1.2));
+      }
+      this.vx += cx * a; this.vy += cy * a; this.vz += cz * a;
+    }
+    // the spinning shell carries the air near it round with it (a boundary layer)
+    if (this.dragRate !== 0) {
+      const d = (r - 1) / .35, f = this.dragRate * Math.exp(-d * d), s = this.spinAx;
+      this.vx += (s.y * z - s.z * y) * f; this.vy += (s.z * x - s.x * z) * f; this.vz += (s.x * y - s.y * x) * f;
+    }
+    // a shockwave pushes outwards where its ring is passing
+    for (const w of this.waves) {
+      const d = (r - w.r) / .3, p = w.a * 3.5 * Math.exp(-d * d);
+      this.vx += nx * p; this.vy += ny * p; this.vz += nz * p;
+    }
+    // the pointer drags the air near the line under it, as a hand through smoke
+    const s = this.stir;
+    if (s.on && s.k > 0) {
+      const ox = x - s.o.x, oy = y - s.o.y, oz = z - s.o.z, along = ox * s.d.x + oy * s.d.y + oz * s.d.z;
+      const qx = ox - s.d.x * along, qy = oy - s.d.y * along, qz = oz - s.d.z * along;
+      const f = s.k * Math.exp(-(qx * qx + qy * qy + qz * qz) / .12);
+      this.vx += s.v.x * f; this.vy += s.v.y * f; this.vz += s.v.z * f;
+    }
   }
 }
 
 // ---------------------------------------------------------------- flow dust
 const FLOW_VERT = `
-  attribute float aLife, aSeed;
+  attribute float aLife, aSeed, aHeat;
   uniform float uPower, uSize, uPx, uDist, uFlowBright;
   varying vec3 vCol; varying float vHot;
   void main(){
     float r = length(position);
     float b = pow(max(sin(clamp(aLife, 0., 1.) * 3.1415), 0.), 1.2) * (.6 + .5 / (r + .3));
     vec3 col = aSeed < .25 ? vec3(2., 1.1, .45) : mix(vec3(.5, .9, 2.), vec3(1.3, 1.6, 2.2), fract(aSeed * 7.3));
+    col = mix(col, vec3(2.6, 1., .3), clamp(aHeat, 0., 1.));   // hot dust glows orange
     col *= b * uFlowBright * uPower * .45;
     vec4 mv = modelViewMatrix * vec4(position, 1.);
     gl_Position = projectionMatrix * mv;
@@ -77,22 +127,43 @@ const FLOW_VERT = `
     vCol = col;
   }`;
 
-export const MAX_FLOW = 4000;
+export const MAX_FLOW = 20000;
+
+// Streaks: each dust particle drags a glowing tail of where it has been, so the stream reads as moving air rather
+// than as loose dots. A tail point is laid down every TAIL_STEP seconds; the newest segment always reaches the head.
+const TAIL = 7, TAIL_STEP = 1 / 30;
+const STREAK = {
+  vertexShader: `attribute float aB; uniform float uPower, uFlowBright, uTrail; varying float vB;
+    void main(){ vB = aB * uPower * uFlowBright * uTrail; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+  fragmentShader: `varying float vB; void main(){ gl_FragColor = vec4(vec3(.55, .95, 2.2) * vB, 0.); }`,
+};
 
 export class FlowDust {
   constructor(barrier, hits) {
     const N = MAX_FLOW, rnd = this.rnd = mulberry32(57);
     this.barrier = barrier; this.hits = hits;
+    this.tail = new Float32Array(N * TAIL * 3);   // per particle: TAIL past positions, newest first
     this.pos = new Float32Array(N * 3); this.life = new Float32Array(N); this.dur = new Float32Array(N);
     this.held = new Uint8Array(N); this.lean = [];
+    this.vel = new Float32Array(N * 3);
+    this.heat = new Float32Array(N);      // 0 cold .. 1 hot: heated by the core, it rises (Heat)   // each particle's own velocity: it lags behind the air (Inertia)
     const seed = new Float32Array(N);
     for (let i = 0; i < N; i++) { seed[i] = rnd(); this.lean.push(randomDir(rnd)); this.#spawn(i, null); this.life[i] = rnd(); }
     const g = this.geometry = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('aLife', new THREE.BufferAttribute(this.life, 1).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
-    this.uniforms = { ...commonUniforms(), uFlowBright: { value: 1 } };
+    g.setAttribute('aHeat', new THREE.BufferAttribute(this.heat, 1).setUsage(THREE.DynamicDrawUsage));
+    this.uniforms = { ...commonUniforms(), uFlowBright: { value: 1 }, uTrail: { value: 1 } };
     this.object = points(g, pointsMaterial(this.uniforms, FLOW_VERT));
+    // the streaks: TAIL segments per particle
+    this.tailT = 0;
+    const sg = this.streakGeometry = new THREE.BufferGeometry();
+    this.sPos = new Float32Array(N * TAIL * 2 * 3); this.sB = new Float32Array(N * TAIL * 2);
+    sg.setAttribute('position', new THREE.BufferAttribute(this.sPos, 3).setUsage(THREE.DynamicDrawUsage));
+    sg.setAttribute('aB', new THREE.BufferAttribute(this.sB, 1).setUsage(THREE.DynamicDrawUsage));
+    this.streaks = new THREE.LineSegments(sg, new THREE.ShaderMaterial({ uniforms: this.uniforms, ...STREAK, ...ADDITIVE, depthWrite: false, transparent: true }));
+    this.streaks.frustumCulled = false;
   }
 
   // a new particle, where the stream starts in this mode
@@ -104,14 +175,24 @@ export class FlowDust {
     else r = out ? .08 + rnd() * .15 : 1.3 + rnd() * .9;
     this.pos[i * 3] = d.x * r; this.pos[i * 3 + 1] = d.y * r; this.pos[i * 3 + 2] = d.z * r;
     this.life[i] = 0; this.dur[i] = 2.5 + rnd() * 5; this.held[i] = 0;
+    if (this.vel) { this.vel[i * 3] = this.vel[i * 3 + 1] = this.vel[i * 3 + 2] = 0; this.heat[i] = 0; }
+    const T = this.tail, o = i * TAIL * 3;
+    for (let k = 0; k < TAIL; k++) { T[o + k * 3] = d.x * r; T[o + k * 3 + 1] = d.y * r; T[o + k * 3 + 2] = d.z * r; }
   }
 
   update({ dt, live, tempo, flow }) {
     const n = Math.min(MAX_FLOW, Math.round(live.flowAmount));
     this.geometry.setDrawRange(0, n);
     this.uniforms.uFlowBright.value = live.flowBright;
+    this.uniforms.uTrail.value = live.flowTrail ?? 1;
+    this.streakGeometry.setDrawRange(0, n * TAIL * 2);
     if (!n) return;
-    const B = this.barrier, P = this.pos, k = dt * live.flowSpeed * tempo, slide = dt * .5;
+    this.tailT += dt;
+    const shift = this.tailT >= TAIL_STEP; if (shift) this.tailT %= TAIL_STEP;
+    const B = this.barrier, P = this.pos, k = dt * live.flowSpeed * tempo, slide = dt * .5, Vl = this.vel;
+    // Inertia 0: they follow the air exactly; 1: heavy, they take about a second to catch up and swing wide on bends
+    const H = this.heat, heatK = live.flowHeat, cool = Math.exp(-dt * .8), bounce = Math.min(1, live.flowBounce);
+    const catchUp = 1 - Math.exp(-dt * live.flowSpeed * tempo * (1.2 + 40 * (1 - Math.min(1, live.flowInertia)) ** 2));
     for (let i = 0; i < n; i++) {
       this.life[i] += dt / this.dur[i];
       let x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
@@ -122,12 +203,54 @@ export class FlowDust {
       }
       flow.vel(x, y, z);
       const l = this.lean[i];
-      const held = B.constrain(x, y, z, x + flow.vx * k, y + flow.vy * k, z + flow.vz * k, slide, l.x, l.y, l.z);
+      const v = i * 3;
+      // heat: soaked up near the core, lost slowly; hot dust rises, cold dust sinks a little
+      let lift = 0;
+      if (heatK > 0) { H[i] = H[i] * cool + (r < .5 ? dt * 3 * (1 - r * 2) : 0); if (H[i] > 1) H[i] = 1; lift = heatK * (H[i] - .15) * .9; }
+      else H[i] = 0;
+      Vl[v] += (flow.vx - Vl[v]) * catchUp; Vl[v + 1] += (flow.vy + lift - Vl[v + 1]) * catchUp; Vl[v + 2] += (flow.vz - Vl[v + 2]) * catchUp;
+      const held = B.constrain(x, y, z, x + Vl[v] * k, y + Vl[v + 1] * k, z + Vl[v + 2] * k, slide, l.x, l.y, l.z);
       this.held[i] = held ? 1 : 0;
+      if (held) {
+        if (bounce > 0) {   // bounce off the plate: the part going into it turns round (Bounce), the rest drags on the face
+          const nx = x / (r || 1), ny = y / (r || 1), nz = z / (r || 1), vr = Vl[v] * nx + Vl[v + 1] * ny + Vl[v + 2] * nz;
+          if (B.struckOutside ? vr < 0 : vr > 0) {
+            const kr = (1 + bounce) * vr;
+            Vl[v] = (Vl[v] - kr * nx) * .85; Vl[v + 1] = (Vl[v + 1] - kr * ny) * .85; Vl[v + 2] = (Vl[v + 2] - kr * nz) * .85;
+            if (Math.abs(vr) > .4) this.hits.add(B.ox, B.oy, B.oz, B.plate, B.rx, B.ry, B.rz, Math.abs(vr) * .5, live, .25);
+          }
+        } else { Vl[v] *= .6; Vl[v + 1] *= .6; Vl[v + 2] *= .6; }   // a plate in the way soaks up some speed
+      }
       P[i * 3] = B.x; P[i * 3 + 1] = B.y; P[i * 3 + 2] = B.z;
+      if (Math.abs(B.x - x) + Math.abs(B.y - y) + Math.abs(B.z - z) > .5) {   // jumped (through the core): no streak across
+        const T = this.tail, o = i * TAIL * 3;
+        for (let q = 0; q < TAIL; q++) { T[o + q * 3] = B.x; T[o + q * 3 + 1] = B.y; T[o + q * 3 + 2] = B.z; }
+      }
     }
+    this.#streaks(n, shift);
     this.geometry.attributes.position.needsUpdate = true;
     this.geometry.attributes.aLife.needsUpdate = true;
+    this.geometry.attributes.aHeat.needsUpdate = true;
+  }
+
+  // lay down tail points and build the streak segments: brightest at the head, fading along the tail and with life
+  #streaks(n, shift) {
+    const P = this.pos, T = this.tail, S = this.sPos, SB = this.sB;
+    for (let i = 0; i < n; i++) {
+      const o = i * TAIL * 3, hx = P[i * 3], hy = P[i * 3 + 1], hz = P[i * 3 + 2];
+      if (shift) { T.copyWithin(o + 3, o, o + (TAIL - 1) * 3); T[o] = hx; T[o + 1] = hy; T[o + 2] = hz; }
+      const L = this.life[i], fade = Math.max(0, Math.sin(Math.min(1, L) * Math.PI)) * (.6 + .5 / (Math.hypot(hx, hy, hz) + .3));
+      let px = hx, py = hy, pz = hz;
+      for (let k = 0; k < TAIL; k++) {
+        const s = (i * TAIL + k) * 6, qx = T[o + k * 3], qy = T[o + k * 3 + 1], qz = T[o + k * 3 + 2];
+        S[s] = px; S[s + 1] = py; S[s + 2] = pz; S[s + 3] = qx; S[s + 4] = qy; S[s + 5] = qz;
+        const b = (i * TAIL + k) * 2;
+        SB[b] = fade * (1 - k / TAIL) * .5; SB[b + 1] = fade * (1 - (k + 1) / TAIL) * .5;
+        px = qx; py = qy; pz = qz;
+      }
+    }
+    this.streakGeometry.attributes.position.needsUpdate = true;
+    this.streakGeometry.attributes.aB.needsUpdate = true;
   }
 }
 

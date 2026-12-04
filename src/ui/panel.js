@@ -2,6 +2,7 @@
 // Sliders edit the preset of the state on screen; build settings are shared by every state.
 import { STATES, REBUILDS_SHELL, tempoOf } from '../rosie/config.js';
 import { controls, num } from './controls.js';
+import { DEMOS } from './demos.js';
 
 const title = s => s[0].toUpperCase() + s.slice(1);
 
@@ -16,6 +17,8 @@ const ICONS = {
   pulse: '<path d="M2 12h5l2.5-6 4 13 3-7H22"/>',
   scarf: '<path d="M3 9c3-3 5 1 9-1s6-3 9 0v6c-3-3-5-2-9 0s-6-2-9 1z"/>',
   flow: '<circle cx="12" cy="12" r="2.5"/><path d="M12 2v5m0 10v5M9 5l3 3 3-3M9 19l3-3 3 3M7 9c-4 1-4 5 0 6M17 9c4 1 4 5 0 6"/>',
+  breath: '<path d="M12 3v7M12 10c-2 0-4 2-5 5-1 3-3 5-4 5 0-6 2-12 6-12M12 10c2 0 4 2 5 5 1 3 3 5 4 5 0-6-2-12-6-12"/>',
+  physics: '<circle cx="7" cy="16" r="4"/><path d="M11 13l6-6M14 7h3v3M3 5h4M2 9h3"/>',
   electric: '<path d="M13 2 5 13h6l-1 9 8-11h-6z"/>',
   backdrop: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M4.5 7.5h15M4.5 16.5h15"/>',
   performance: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 14H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.7 1.7 0 0 0 21 10h.1a2 2 0 1 1 0 4z"/>',
@@ -143,6 +146,16 @@ export class Panel {
       if (!text) return;
       try { settings.paste(text); } catch { say('Not valid'); return; }
       location.reload();   // every control, switch and group shows the pasted values
+    };
+    // demos: ready-made settings (see demos.js), loaded like pasted settings
+    const demo = $('demo');
+    demo.innerHTML = '<option value="">Pick one…</option>' + DEMOS.map((d, i) => `<option value="${i}" title="${d.about}">${d.name}</option>`).join('');
+    demo.onchange = () => {
+      const d = DEMOS[+demo.value];
+      if (!d) return;
+      if (!confirm(`${d.name}: ${d.about}\n\nThis replaces your settings. Copy settings first to keep them.`)) { demo.value = ''; return; }
+      settings.loadDemo(d);
+      location.reload();
     };
     this.#showPreset();
   }
