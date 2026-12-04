@@ -129,10 +129,16 @@ const MARCH_FRAG = `
       float phase = (1. - g2) / pow(1. + g2 - 2. * uG * cosT, 1.5);
       vec3 col = mix(vec3(1., .4, .09), vec3(1., .74, .44), exp(-max(r - uS, 0.) * 2.5));
       float seen = t > tb ? Vf * Vb : t > tf ? Vf : 1.;
-      acc += col * light * (dens * phase * seen / (r * r + .04));
+      // the light falls off with the square of the distance in shell radii, so a small shell is as bright at its
+      // plates as a full one (in orb units a small shell's haze sat so close to the core that it saturated into a
+      // flat disc with a hard edge)
+      float rs = r / uS;
+      acc += col * light * (dens * phase * seen / (rs * rs + .04));
     }
     acc *= dt * uGain;
-    gl_FragColor = vec4(acc / (1. + dot(acc, vec3(.3, .59, .11)) * 1.2), 1.);   // a gap facing the camera glows, not floods
+    // a gentle shoulder: bright haze rolls off slowly instead of flattening into a disc
+    float L = dot(acc, vec3(.3, .59, .11));
+    gl_FragColor = vec4(acc * (1. - exp(-L * 1.6)) / max(L * 1.6, 1e-4) * .9, 1.);   // a gap facing the camera glows, not floods
   }`;
 
 export class VolumeRays {
