@@ -136,9 +136,7 @@ const MARCH_FRAG = `
       acc += col * light * (dens * phase * seen / (rs * rs + .04));
     }
     acc *= dt * uGain;
-    // a gentle shoulder: bright haze rolls off slowly instead of flattening into a disc
-    float L = dot(acc, vec3(.3, .59, .11));
-    gl_FragColor = vec4(acc * (1. - exp(-L * 1.6)) / max(L * 1.6, 1e-4) * .9, 1.);   // a gap facing the camera glows, not floods
+    gl_FragColor = vec4(acc / (1. + dot(acc, vec3(.3, .59, .11)) * 1.2), 1.);   // a gap facing the camera glows, not floods   // a gap facing the camera glows, not floods
   }`;
 
 export class VolumeRays {
