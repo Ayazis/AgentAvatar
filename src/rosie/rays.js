@@ -131,14 +131,14 @@ export class Rays {
   get lightUV() { return this.smear.uniforms.uLight.value; }
 
   update({ live, breath }) {
-    const u = this.smear.uniforms, gain = live.rays * (1 + .18 * breath);
+    const u = this.smear.uniforms, gain = live.rays * (1 + .18 * breath * live.breathRays);
     u.uLen.value = live.rayLength;
     u.uHemLen.value = live.hemLength;
     u.uGain.value = this.model ? 0 : gain;      // the volume model draws the core rays itself
-    this.volume.update(this.model ? gain : 0, live.rayLength, Math.min(1, Math.max(0, live.shellOpacity)));
+    this.volume.update(this.model ? gain : 0, live.rayLength, Math.min(1, Math.max(0, live.shellOpacity)), live.shellSize, live.raySoft);
     // .52: until build 22, size-0 points of the fabric were drawn as black pixels over the hems and ate about half
     // of the hem rays; the presets were tuned like that, so the hem rays keep the strength they had
-    u.uHemGain.value = live.hemRays * .52 * this.hemScale * (1 + .18 * breath);
+    u.uHemGain.value = live.hemRays * .52 * this.hemScale * (1 + .18 * breath * live.breathRays);
     this.uniforms.uHemAmount.value = live.hemAmount;
     this.uniforms.uRayAmount.value = live.rayAmount;
     this.uniforms.uOpacity.value = Math.min(1, Math.max(0, live.shellOpacity));
@@ -148,7 +148,7 @@ export class Rays {
   /** @param orb  the orb's group: the core is at its origin */
   render(renderer, scene, camera, orb) {
     this.light.quaternion.copy(camera.quaternion);
-    this._lightPos.set(0, orb.position.y, 0).project(camera);
+    this._lightPos.copy(orb.position).project(camera);   // the core, wherever the recoil has pushed her
     this.lightUV.set(this._lightPos.x * .5 + .5, this._lightPos.y * .5 + .5);
     camera.layers.set(1);
     renderer.setRenderTarget(this.occRT); renderer.setClearColor(0x000000, 0); renderer.clear();

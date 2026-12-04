@@ -60,6 +60,12 @@ export class Settings {
   /** Change a value of the state on screen right away, with no glide. */
   set(key, value) { this.presets[this.editing][key] = value; this.live[key] = value; }
 
+  /** Load a demo (see ui/demos.js): its values on top of the defaults, in Idle and Working, and its build settings. */
+  loadDemo({ preset, tune }) {
+    this.#apply({ presets: { idle: preset, working: preset }, tune: { ...tune, groupOn: { ...tune.groupOn } } });
+    this.#snap();
+  }
+
   resetState() { this.presets[this.editing] = { ...DEFAULTS[this.editing] }; this.#snap(); }
   resetAll() { for (const st in DEFAULTS) this.presets[st] = { ...DEFAULTS[st] }; this.#snap(); }
   #snap() { Object.assign(this.live, this.target); this.save(); }

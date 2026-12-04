@@ -12,9 +12,16 @@ export class Breath {
   phase = 0;
   value = 0;
   update(dt, live) {
-    this.phase = (this.phase + dt * (.04 + .96 * aliveOf(live.power)) * live.breathRate / 5.2) % 1;
-    const p = this.phase;
-    this.value = ((p < .42 ? smooth(p / .42) : 1 - smooth((p - .42) / .58)) * 2 - 1) * live.breathDepth;
+    // one breath: in, a hold at the top, out, a hold at the bottom. In-breath is its share of the moving part
+    // (0.42: a slower in, a longer out); the holds are in seconds and come on top
+    const move = 5.2 / Math.max(live.breathRate, .01), share = Math.min(.9, Math.max(.1, live.breathIn));
+    const tIn = move * share, tOut = move - tIn, hTop = Math.max(0, live.breathHoldIn), hBot = Math.max(0, live.breathHoldOut);
+    const total = tIn + hTop + tOut + hBot;
+    const rate = live.breathRate > .01 ? (.04 + .96 * aliveOf(live.power)) : 0;
+    this.phase = (this.phase + dt * rate / total) % 1;
+    const s = this.phase * total;
+    const v = s < tIn ? smooth(s / tIn) : s < tIn + hTop ? 1 : s < tIn + hTop + tOut ? 1 - smooth((s - tIn - hTop) / tOut) : 0;
+    this.value = (v * 2 - 1) * live.breathDepth;
     return this.value;
   }
 }
@@ -39,9 +46,12 @@ export class Boosts {
 
   /** @param flareOn which values random boosts may raise ({ key: bool }, from the build settings) */
   constructor(flareOn) { this.flareOn = flareOn; }
+  /** How many boosts and taps there have been (the orb sends a shockwave with each new one). */
+  flares = 0; taps = 0;
 
   /** Greet her. A tap while the last one is still glowing rises on from where it is, without a jump. */
   tap() {
+    this.taps++;
     let lo = 0, hi = 1;                                      // where on the rise the swell is now (bisection)
     for (let i = 0; i < 20; i++) { const m = (lo + hi) / 2; if (smoother(m) < this.#level) lo = m; else hi = m; }
     this.tapAge = lo * TAP_RISE;
@@ -50,6 +60,7 @@ export class Boosts {
 
   /** Start a boost on one of the ticked values now. */
   flare(now, live) {
+    this.flares++;
     const keys = FLARE_TARGETS.filter(k => this.flareOn[k]);
     if (!keys.length) return;
     const key = keys[(Math.random() * keys.length) | 0];

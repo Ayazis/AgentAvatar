@@ -311,7 +311,7 @@ const backingMaterial = plateUniforms => new THREE.ShaderMaterial({
 // sheet per plate, so nothing stacks up; only the near side's is drawn, so the core is covered once; and the plates'
 // own glow is drawn after it, on top. Alpha (the extra bloom, see sprites.js) is dimmed the same way.
 const filmMaterial = plateUniforms => new THREE.ShaderMaterial({
-  uniforms: { ...plateUniforms, uOpacity: { value: 0 }, uBackTint: { value: new THREE.Color(.02, .05, .14) } },
+  uniforms: { ...plateUniforms, uOpacity: { value: 0 }, uBackTint: { value: new THREE.Color(.02, .05, .14) }, uInnerTint: { value: new THREE.Color(.11, .08, .13) } },
   depthTest: true, depthWrite: false, transparent: true, side: THREE.DoubleSide,
   blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
   blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
@@ -326,8 +326,12 @@ const filmMaterial = plateUniforms => new THREE.ShaderMaterial({
     }`,
   fragmentShader: `
     uniform float uOpacity; uniform vec3 uBackTint; varying float vFace;
+    uniform vec3 uInnerTint;
     void main(){
-      if (vFace < 0.) discard;
+      // the plate's inside (an open plate seen from within, or the far side through a gap): its lining, lit warm by
+      // the core. Added, not laid over (alpha 0), so it never covers the core's glow drawn before it; it was left
+      // unpainted, and the solid backing showed there as black
+      if (vFace < 0.) { gl_FragColor = vec4(uInnerTint * min(uOpacity, 1.), 0.); return; }
       gl_FragColor = vec4(uBackTint, min(uOpacity, 1.));
     }`,
 });
@@ -366,7 +370,8 @@ export class Shell {
   }
 
   /** (Re)build the plates from the build settings: count, shape, shape size, gap and density. */
-  build({ count, shape, shapeSize, gap, density }, open) {
+  build({ count, shape, shapeSize, gap, density, petalLayout = 1 }, open) {
+    this.pinwheel = +petalLayout === 1;
     for (const p of this.plates) { this.group.remove(p.obj, p.occ, p.back, p.sheet, p.film); p.obj.geometry.dispose(); p.sheet.geometry.dispose(); }
     const layout = this.layout = new PlateLayout(count, +shape, shapeSize), rnd = mulberry32(11), tiltRnd = mulberry32(17);
     const inside = i => p => layout.marginAt(p, i, gap) > 0;
@@ -388,7 +393,14 @@ export class Shell {
       obj.renderOrder = 6;                                                          // the plate's glow on top of it
       this.group.add(obj, occ, back, sheet, film);
       // each plate opens like a petal: it swings out about a hinge on one of its edges
-      const ang = rnd() * Math.PI * 2;
+      // Pinwheel: every plate hinges on the side it turns towards about the shell's axis, so each free edge lifts over
+      // its neighbour's hinged edge, like roof tiles, and no two plates swing into each other. Random: any edge.
+      let ang = rnd() * Math.PI * 2;
+      if (this.pinwheel) {
+        const t = new V3(0, 1, 0).cross(c);
+        if (t.lengthSq() < .02) t.set(1, 0, 0).cross(c);   // at the poles: any steady way round
+        ang = Math.atan2(t.dot(W), t.dot(U));
+      }
       const dir = new V3().addScaledVector(U, Math.cos(ang)).addScaledVector(W, Math.sin(ang));
       const d = reach(r => at(Math.cos(ang) * r, Math.sin(ang) * r), inside(i));
       const pivot = at(Math.cos(ang) * d, Math.sin(ang) * d);
@@ -429,7 +441,7 @@ export class Shell {
   update({ t, live, target, breath, openBoost, ease }, density) {
     for (const p of this.plates) {
       p.open += (target.open - p.open) * ease(p.lag * 1.3);
-      this.#place(p, t, live.power, breath, openBoost, live.tilt * Math.PI / 180, live.petal);
+      this.#place(p, t, live.power, breath * live.breathPlates, openBoost, live.tilt * Math.PI / 180, live.petal);
       p.occ.matrix.copy(p.obj.matrix); p.back.matrix.copy(p.obj.matrix); p.sheet.matrix.copy(p.obj.matrix); p.film.matrix.copy(p.obj.matrix);
     }
     const opacity = Math.min(1, Math.max(0, live.shellOpacity));
@@ -447,7 +459,9 @@ export class Shell {
     const lean = Math.min(1, Math.max(petal, Math.abs(tilt) / (15 * Math.PI / 180)));
     const pushOut = o * (.03 + .1 * p.k) * (1 + 1.2 * (1 - lean)) + .006 * Math.sin(t * .9 + p.phase) * power + .012 * breath;   // plates part on the in-breath
     const flap = lean * (o * (.26 + .38 * p.k) + .02 * Math.sin(t * .7 + p.phase) * o);
-    const twirl = lean * o * .3 * (p.k2 - .5);
+    const twirl = lean * o * .3 * (p.k2 - .5) * (this.pinwheel ? .2 : 1);   // turning in place runs into the neighbours
+    // a plate leaning askew dips one edge into the shell: lift it by as much, so that edge clears its neighbours
+    const lift = this.pinwheel ? Math.abs(Math.sin(tilt * p.tiltK)) * Math.min(p.alpha, 1) * .6 + lean * o * .05 * p.k : 0;
     const M = p.obj.matrix, P = p.pivot;
     M.makeRotationAxis(p.c, twirl);                                                    // turn a little in place
     if (tilt) {                                                                        // lean askew, about its centre
@@ -458,7 +472,8 @@ export class Shell {
     }
     m1.makeTranslation(-P.x, -P.y, -P.z);
     m2.makeRotationAxis(p.hinge, flap);
-    m3.makeTranslation(P.x + p.c.x * pushOut, P.y + p.c.y * pushOut, P.z + p.c.z * pushOut);
+    const out = pushOut + lift;
+    m3.makeTranslation(P.x + p.c.x * out, P.y + p.c.y * out, P.z + p.c.z * out);
     M.premultiply(m1).premultiply(m2).premultiply(m3);                                 // swing out on the hinge, lift off
   }
 }

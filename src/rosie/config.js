@@ -19,14 +19,15 @@ const PER_WISP = Object.fromEntries(Array.from({ length: MAX_WISPS }, (_, i) =>
 export const STATES = ['off', 'idle', 'working'];
 
 const SHARED = {
-  shellOpacity: 1, shellSize: 1, tilt: 0, petal: 0, size: 1, bloom: 1, rayLength: .85, rayAmount: 7, hemLength: .85, hemAmount: 1, swirlSpeed: 1, swirlReach: 1, wispBright: 1, scarfLight: 1, scarfShimmer: 1,
+  shellOpacity: 1, shellSize: 1, tilt: 0, petal: 0, size: 1, bloom: 1, rayLength: .85, raySoft: .5, rayAmount: 7, hemLength: .85, hemAmount: 1, swirlSpeed: 1, swirlReach: 1, wispBright: 1, scarfLight: 1, scarfShimmer: 1,
   plateBloom: 1, scarfCore: 1, scarfRays: 1, scarfBloom: 1, scarfDots: 1,
-  breathRate: 1, breathDepth: 1, pulse: 1, flareEvery: 8, flareLen: 1, flareAmount: .8,
+  breathRate: 1, breathDepth: 1, breathIn: .42, breathHoldIn: 0, breathHoldOut: 0,
+  breathSwell: 1, breathPlates: 1, breathCore: 1, breathHalo: 1, breathRays: 1, breathGlow: 1, breathRibbons: 1, breathScarf: 1, pulse: 1, flareEvery: 8, flareLen: 1, flareAmount: .8,
   ribCount: 3, ribAmount: 1500, ribSpeed: 1, ribBright: 1, ribWidthMin: 1, ribWidthMax: 1, ribOrbitMin: 1, ribOrbitMax: 1,
   dustAmount: 700, dustSpeed: 1, dustBright: 1,
   ...PER_RIBBON, ...PER_WISP,   // per ribbon (Swirl details): rib1Bright .. rib10Amount, × the shared values
   // the flow (the core as a vacuum), the hits on the plates and the arcs: see parts/flow.js
-  flowStrength: .6, flowAmount: 1200, flowSpeed: 1, flowSwirl: .5, flowBreath: .6, flowBright: 1, flowSparks: .5, flowPull: .3, flowRibbons: .3,
+  flowStrength: 1, flowAmount: 1600, flowSpeed: 1.4, flowSwirl: .7, flowBreath: .6, flowBright: 1.4, flowTrail: 1.5, flowInertia: .5, flowStir: 1, flowShock: 1, recoil: 1, flowTurb: .3, shellDrag: 1, flowHeat: .5, flowBounce: .4, flowSparks: .5, flowPull: .3, flowRibbons: .3,
   hitChance: .35, hitGlow: 1, hitSize: 1, hitLife: .5,
   arcRate: .8, arcLength: .5, arcJitter: 1, arcBranch: .4, arcBright: 1, arcWidth: 1, flicker: .5,
 };
@@ -35,7 +36,7 @@ export const DEFAULTS = {
              power: .16, halo: .12, energy: 0, lit: 0, bloom: .7, flowStrength: .25, flowAmount: 400, arcRate: 0 },
   idle:    { ...SHARED, open: .32, spin: .12, core: 1, rays: .66, hemRays: .66, swirls: 3, power: 1, halo: .7, energy: .25, lit: 1 },
   working: { ...SHARED, breathRate: 1.37, flareEvery: 4, ribSpeed: 1.07, ribWidthMin: 1.25, ribWidthMax: 1.25, dustSpeed: 1.07, dustBright: 1.6,
-             flowStrength: .9, arcRate: 1.6, open: 1, spin: .156, core: 1.55, rays: 2, hemRays: 1.3, swirls: 7, power: 1.1, halo: 1.15, energy: 1, lit: 1.75 },
+             flowStrength: 1.4, arcRate: 1.6, open: 1, spin: .156, core: 1.55, rays: 2, hemRays: 1.3, swirls: 7, power: 1.1, halo: 1.15, energy: 1, lit: 1.75 },
 };
 
 // ---------------------------------------------------------------- build settings
@@ -43,19 +44,20 @@ export const DEFAULTS = {
 export const FLARE_TARGETS = ['bloom', 'core', 'rays', 'hemRays', 'open', 'swirls', 'ribBright', 'dustBright', 'energy'];
 export const TUNE_DEFAULTS = {
   backdrop: .5, showScarf: 1, scarfMode: 1, scarfRelief: 1, rayModel: 1, count: 6, shape: 0, shapeSize: 1, gap: .03, density: 1, solidPlates: 1, shellMaterial: 0, flakeSize: 3.6, flakeAmount: .4,
-  flowMode: 2, flowAxis: 0, hitColor: 0, arcTarget: 3, arcColor: 0,
+  petalLayout: 1, flowMode: 2, flowAxis: 0, hitColor: 0, arcTarget: 3, arcColor: 0,
   resolution: 0, metalSheet: 0, metalShine: 1, metalPolish: 1, metalHammer: .22, metalBrush: .45, metalSparkle: 1, metalGlow: 1,
-  groupOn: { shell: true, core: true, particles: true, wisps: true, ribbons: true, mood: true, pulse: true, scarf: true, backdrop: true, flow: true, electric: true },
+  groupOn: { shell: true, core: true, particles: true, wisps: true, ribbons: true, mood: true, pulse: true, scarf: true, backdrop: true, flow: true, physics: true, breath: true, electric: true },
   flareOn: { bloom: true, core: true, rays: true, hemRays: true, open: false, swirls: true, ribBright: true, dustBright: true, energy: false },
 };
 // The on/off switch beside each group in the Tune panel. Off, a group's preset values are drawn as 0 (the presets
 // themselves are kept); the shell is rebuilt with no plates and the scarf is hidden (see Orb.js).
 export const GROUP_OFF = {
   shell: [], core: ['core', 'rays', 'hemRays'], particles: ['bloom', 'plateBloom'], wisps: ['swirls'], ribbons: ['ribBright', 'dustBright'],
-  mood: ['halo', 'breathDepth'], pulse: ['pulse', 'flareEvery'], scarf: [], backdrop: [],
-  flow: ['flowStrength', 'flowAmount', 'flowSparks', 'flowPull', 'flowRibbons'], electric: ['hitGlow', 'arcRate', 'flicker'],
+  mood: ['halo'], breath: ['breathDepth'], pulse: ['pulse', 'flareEvery'], scarf: [], backdrop: [],
+  flow: ['flowStrength', 'flowAmount', 'flowSparks', 'flowPull', 'flowRibbons'],
+  physics: ['flowInertia', 'flowStir', 'flowShock', 'recoil', 'flowTurb', 'shellDrag', 'flowHeat', 'flowBounce'], electric: ['hitGlow', 'arcRate', 'flicker'],
 };
-export const REBUILDS_SHELL = ['gap', 'density', 'count', 'shape', 'shapeSize'];
+export const REBUILDS_SHELL = ['gap', 'density', 'count', 'shape', 'shapeSize', 'petalLayout'];
 
 export const STORE = 'rosie-particle-orb-presets-v4';   // v4: the shell is solid by default
 export const OLD_STORE = 'rosie-particle-orb-presets-v3';   // carried over into v4, with the shell made solid
