@@ -1,5 +1,13 @@
 # Rosie: code assessment and rebuild plan
 
+> **Status, 4 Dec 2026 (build 87):** rebuilt on `claude/rosie-v2`. Done: steps 0 to 7, and part of 8 (the scarf and
+> metal code are gone from `src/`; old branches, `Summary.md` and the jacket assets are left for later).
+> Two decisions changed while building, see "Changed while building" at the end.
+> Measured on the same machine, same window (1012 x 675 at 1.25x): a whole frame (CPU and GPU) takes **1.8 ms** in v2
+> against **~20 ms** in v1; the CPU's share is **0.7 ms** against **12.6 ms**. `checks.html` passes: every shader
+> compiles, JS and GLSL agree, no NaN at the sliders' extremes, and a burst moves the swirls, swirl dust, flow dust,
+> sparks, halo dust, plates and wisps.
+
 Written at build 86 (main, 4 Dec 2026). Covers the particle orb in `index.html` + `src/`, not the older versions in `versions/`.
 
 ## In one paragraph
@@ -287,3 +295,17 @@ Steps 2 and 3 can run side by side; 5 depends on 3 and 4; 6 depends on 4 and 5.
 2. **Where the orb sits** now that the scarf is gone: centred on the stage, or kept high as now?
 3. **The other experiments** from §7: solid or ghost plates, Pinwheel or Random hinges, the 4 flow modes and 4 flow
    axes, the 7 plate shapes. Keep all as sliders (they're cheap once the sim and geometry are shared), or pick?
+
+## Changed while building
+
+1. **WebGL2, not WebGPU.** three.js's WebGPU renderer only runs shaders written in its own node language (TSL), so
+   every GLSL shader that makes Rosie's look (denim stipple, hems, volume rays) would have had to be rewritten, which is
+   the opposite of "keep the look". The simulation runs on WebGL2 instead (float textures, one pass a frame), and the
+   Low tier is the screen rays and half the particles, not a different renderer.
+2. **Responses are per state**, like every other slider, not shared by all states. v1's breathing sliders were per
+   state, so the values tuned there carry over exactly, and every slider works the same way: it edits the state on
+   screen.
+3. **Orb height** is a slider (Background > Orb height), centred by default now the scarf is gone.
+4. Found and fixed on the way: the shell's tilt and Shell size broke the plate walls and the volume shadows when Shell
+   size was not 1 (the plate frame's scale was ignored); anything that turned faster with more energy jumped its phase
+   when the energy changed late in a session (now a summed clock); several Rosies on one page shared their uniforms.

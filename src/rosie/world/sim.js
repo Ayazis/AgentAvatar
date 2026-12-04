@@ -48,6 +48,8 @@ const FRAG = `
   ${AIR_GLSL}
   ${PATHS_GLSL}
 
+  // a hit flash, as often as Hits > Chance says, scaled per kind so that each gives about as many flashes a second
+  // as v1 did (it capped them at ~60 a second; thousands of particles striking at once washed the plates white)
   void flash(inout vec4 s2, float chance, float id){
     if (uHitOn > .5 && s2.w <= 0. && hash(id, uSeed) < chance * uHitChance) s2.w = 1e-3;
   }
@@ -77,7 +79,7 @@ const FRAG = `
         float e = ribOut(b, id);
         vec3 raw = ribbonPath(b, id, 0., 0.) * e;
         raw += airFlow(raw) * uFollowRibbons * .4 + airShock(raw) * .3;
-        follow(raw, id, 3., uDt * .5 * max(.3, uTempo), .04, s0, s1, s2);
+        follow(raw, id, 3., uDt * .5 * max(.3, uTempo), .02, s0, s1, s2);
         s0.w = min(1., s0.w + uDt / .5);
       }
     } else if (row < ${ROWS.flow}.) {                                       // ---- swirl dust
@@ -115,7 +117,7 @@ const FRAG = `
             vec3 n = p / max(r, 1e-4); float vr = dot(v, n);
             if (outside > .5 ? vr < 0. : vr > 0.) {
               v = (v - (1. + min(1., uBounce)) * vr * n) * .85;
-              if (abs(vr) > .4 && outside > .5) flash(s2, .5, id);
+              if (abs(vr) > .4 && outside > .5) flash(s2, .04, id);
             }
           } else v *= .6;
         }
@@ -140,7 +142,7 @@ const FRAG = `
         vec3 n = p + p * out_ + turn * cross(ax, p) + (airFlow(p) * uFollowSparks + airShock(p) * .8) * uDt;
         float held, outside;
         vec3 q = constrainStep(p, n, uDt * (.5 + .6 * uEnergy), hashDir(id, 25.), held, outside);
-        if (held > .5 && s1.w < .5 && outside > .5) flash(s2, .3, id);
+        if (held > .5 && s1.w < .5 && outside > .5) flash(s2, .15, id);
         s0 = vec4(q, life); s1.w = held;
       }
     } else {                                                                 // ---- halo dust

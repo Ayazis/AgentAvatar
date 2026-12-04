@@ -47,7 +47,7 @@ export const ARC_TARGETS = [[0, 'Hit to hit, over the shell'], [1, 'Out into the
 export const DRIVERS = [['breath', 'Breath'], ['tap', 'Tap'], ['burst', 'Burst']];
 export const RESPONSES = [
   { row: 'swell',    label: 'Orb swells',           base: { breath: .014, tap: .05, burst: .035 } },
-  { row: 'open',     label: 'Plates open',          base: { breath: .012, tap: .35, burst: .45 } },
+  { row: 'open',     label: 'Plates open',          base: { breath: .012, tap: .35, burst: .25 } },
   { row: 'core',     label: 'Core glow',            base: { breath: .14,  tap: .7,  burst: .6 } },
   { row: 'rays',     label: 'Rays',                 base: { breath: .18,  tap: .7,  burst: .8 } },
   { row: 'bloom',    label: 'Bloom',                base: { breath: .06,  tap: .35, burst: .35 } },

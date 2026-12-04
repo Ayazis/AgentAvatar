@@ -204,7 +204,7 @@ export class Shell {
       // the shockwave passing the plate's radius: an outward kick and a rock, each on its own spring
       for (const w of waves) {
         const near = Math.exp(-(((w.r - 1) / .25) ** 2));
-        if (near > .02) { p.kickV += w.a * near * dt * 9 * wobble * (.7 + .6 * p.k); p.rockV += w.a * near * dt * 14 * wobble * (p.k2 - .5); }
+        if (near > .02) { p.kickV += w.a * near * dt * 3.5 * wobble * (.7 + .6 * p.k); p.rockV += w.a * near * dt * 7 * wobble * (p.k2 - .5); }
       }
       p.kickV += (-30 * p.kick - 3.2 * p.kickV) * dt; p.kick += p.kickV * dt;
       p.rockV += (-26 * p.rock - 2.6 * p.rockV) * dt; p.rock += p.rockV * dt;
