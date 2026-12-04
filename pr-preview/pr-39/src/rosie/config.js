@@ -21,7 +21,8 @@ export const STATES = ['off', 'idle', 'working'];
 const SHARED = {
   shellOpacity: 1, shellSize: 1, tilt: 0, petal: 0, size: 1, bloom: 1, rayLength: .85, rayAmount: 7, hemLength: .85, hemAmount: 1, swirlSpeed: 1, swirlReach: 1, wispBright: 1, scarfLight: 1, scarfShimmer: 1,
   plateBloom: 1, scarfCore: 1, scarfRays: 1, scarfBloom: 1, scarfDots: 1,
-  breathRate: 1, breathDepth: 1, pulse: 1, flareEvery: 8, flareLen: 1, flareAmount: .8,
+  breathRate: 1, breathDepth: 1, breathIn: .42, breathHoldIn: 0, breathHoldOut: 0,
+  breathSwell: 1, breathPlates: 1, breathCore: 1, breathHalo: 1, breathRays: 1, breathGlow: 1, breathRibbons: 1, breathScarf: 1, pulse: 1, flareEvery: 8, flareLen: 1, flareAmount: .8,
   ribCount: 3, ribAmount: 1500, ribSpeed: 1, ribBright: 1, ribWidthMin: 1, ribWidthMax: 1, ribOrbitMin: 1, ribOrbitMax: 1,
   dustAmount: 700, dustSpeed: 1, dustBright: 1,
   ...PER_RIBBON, ...PER_WISP,   // per ribbon (Swirl details): rib1Bright .. rib10Amount, × the shared values
@@ -45,14 +46,14 @@ export const TUNE_DEFAULTS = {
   backdrop: .5, showScarf: 1, scarfMode: 1, scarfRelief: 1, rayModel: 1, count: 6, shape: 0, shapeSize: 1, gap: .03, density: 1, solidPlates: 1, shellMaterial: 0, flakeSize: 3.6, flakeAmount: .4,
   flowMode: 2, flowAxis: 0, hitColor: 0, arcTarget: 3, arcColor: 0,
   resolution: 0, metalSheet: 0, metalShine: 1, metalPolish: 1, metalHammer: .22, metalBrush: .45, metalSparkle: 1, metalGlow: 1,
-  groupOn: { shell: true, core: true, particles: true, wisps: true, ribbons: true, mood: true, pulse: true, scarf: true, backdrop: true, flow: true, physics: true, electric: true },
+  groupOn: { shell: true, core: true, particles: true, wisps: true, ribbons: true, mood: true, pulse: true, scarf: true, backdrop: true, flow: true, physics: true, breath: true, electric: true },
   flareOn: { bloom: true, core: true, rays: true, hemRays: true, open: false, swirls: true, ribBright: true, dustBright: true, energy: false },
 };
 // The on/off switch beside each group in the Tune panel. Off, a group's preset values are drawn as 0 (the presets
 // themselves are kept); the shell is rebuilt with no plates and the scarf is hidden (see Orb.js).
 export const GROUP_OFF = {
   shell: [], core: ['core', 'rays', 'hemRays'], particles: ['bloom', 'plateBloom'], wisps: ['swirls'], ribbons: ['ribBright', 'dustBright'],
-  mood: ['halo', 'breathDepth'], pulse: ['pulse', 'flareEvery'], scarf: [], backdrop: [],
+  mood: ['halo'], breath: ['breathDepth'], pulse: ['pulse', 'flareEvery'], scarf: [], backdrop: [],
   flow: ['flowStrength', 'flowAmount', 'flowSparks', 'flowPull', 'flowRibbons'],
   physics: ['flowInertia', 'flowStir', 'flowShock', 'recoil', 'flowTurb', 'shellDrag', 'flowHeat', 'flowBounce'], electric: ['hitGlow', 'arcRate', 'flicker'],
 };

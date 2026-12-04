@@ -429,7 +429,7 @@ export class Shell {
   update({ t, live, target, breath, openBoost, ease }, density) {
     for (const p of this.plates) {
       p.open += (target.open - p.open) * ease(p.lag * 1.3);
-      this.#place(p, t, live.power, breath, openBoost, live.tilt * Math.PI / 180, live.petal);
+      this.#place(p, t, live.power, breath * live.breathPlates, openBoost, live.tilt * Math.PI / 180, live.petal);
       p.occ.matrix.copy(p.obj.matrix); p.back.matrix.copy(p.obj.matrix); p.sheet.matrix.copy(p.obj.matrix); p.film.matrix.copy(p.obj.matrix);
     }
     const opacity = Math.min(1, Math.max(0, live.shellOpacity));
