@@ -17,6 +17,7 @@ const ICONS = {
   pulse: '<path d="M2 12h5l2.5-6 4 13 3-7H22"/>',
   scarf: '<path d="M3 9c3-3 5 1 9-1s6-3 9 0v6c-3-3-5-2-9 0s-6-2-9 1z"/>',
   flow: '<circle cx="12" cy="12" r="2.5"/><path d="M12 2v5m0 10v5M9 5l3 3 3-3M9 19l3-3 3 3M7 9c-4 1-4 5 0 6M17 9c4 1 4 5 0 6"/>',
+  breath: '<path d="M12 3v7M12 10c-2 0-4 2-5 5-1 3-3 5-4 5 0-6 2-12 6-12M12 10c2 0 4 2 5 5 1 3 3 5 4 5 0-6-2-12-6-12"/>',
   physics: '<circle cx="7" cy="16" r="4"/><path d="M11 13l6-6M14 7h3v3M3 5h4M2 9h3"/>',
   electric: '<path d="M13 2 5 13h6l-1 9 8-11h-6z"/>',
   backdrop: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M4.5 7.5h15M4.5 16.5h15"/>',

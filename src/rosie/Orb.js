@@ -292,7 +292,7 @@ export class Orb {
     this.orb.position.set(rc.p.x, .025 * Math.sin(t * .8) + rc.p.y, rc.p.z);
     // the wobble: she leans the way she's thrown, and swings back with the spring
     _q.setFromEuler(_e.set(rc.v.z * .35 - rc.p.z * .6, 0, -rc.v.x * .35 + rc.p.x * .6)); this.spin.quaternion.premultiply(_q);
-    this.orb.scale.setScalar(1 + .014 * breath + .05 * pulse);                 // the shell swells as she breathes in
+    this.orb.scale.setScalar(1 + .014 * breath * live.breathSwell + .05 * pulse);                 // the shell swells as she breathes in
     // the whole orb, as turned with the right button
     const view = this.view;
     _q.setFromAxisAngle(_up, view.dx); this.orb.quaternion.premultiply(_q);
@@ -313,8 +313,8 @@ export class Orb {
     const shellR = this.orb.scale.x * live.shellSize;
     for (const u of this.allUniforms) {
       if (u.uShellC) { u.uShellC.value.copy(_shellC); u.uShellR.value = shellR; }
-      u.uTime.value = t; u.uPower.value = live.power; u.uCore.value = live.core * (1 + .14 * breath);
-      u.uEnergy.value = live.energy; u.uSize.value = live.size; u.uHalo.value = live.halo * (1 + .2 * breath);
+      u.uTime.value = t; u.uPower.value = live.power; u.uCore.value = live.core * (1 + .14 * breath * live.breathCore);
+      u.uEnergy.value = live.energy; u.uSize.value = live.size; u.uHalo.value = live.halo * (1 + .2 * breath * live.breathHalo);
     }
 
     // the scarf and the glow
@@ -326,7 +326,7 @@ export class Orb {
     // flickers with its heart; Scarf shimmer deepens that and the flashes of passing sparks.
     su.uShimmer.value = live.scarfShimmer;
     const heart = 1 + live.scarfShimmer * 1.5 * (.08 * Math.sin(t * 2.1) * Math.sin(t * .73 + 1));
-    su.uCoreLight.value = live.core * live.power * (1 + .14 * breath) * heart * live.scarfCore * 2.1;
+    su.uCoreLight.value = live.core * live.power * (1 + .14 * breath * live.breathScarf) * heart * live.scarfCore * 2.1;
     su.uRayLight.value = live.scarfRays;
     su.uBloomLight.value = live.scarfBloom;
     su.uDotLight.value = live.scarfDots;
@@ -342,7 +342,7 @@ export class Orb {
     // source by its own share, so Plate bloom still makes the plate faces glow with Bloom at 0. (The plate share is
     // what it was at Bloom 1; how much the plates glow is Plate bloom, already in the sprites' alpha.)
     // The strength follows its target slowly, so boosts and breathing swell the glow calmly instead of jumping.
-    const glowS = .45 * Math.pow(Math.max(live.bloom, 0), 1.6) * (1 + .06 * breath);   // gentle near 1, lower ceiling
+    const glowS = .45 * Math.pow(Math.max(live.bloom, 0), 1.6) * (1 + .06 * breath * live.breathGlow);   // gentle near 1, lower ceiling
     this.#glowS = this.#glowS < 0 ? glowS : this.#glowS + (glowS - this.#glowS) * ease(1.5);
     const plateS = live.plateBloom > 0 ? .45 : 0;
     const S = Math.max(this.#glowS, plateS, 1e-4);

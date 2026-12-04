@@ -12,9 +12,16 @@ export class Breath {
   phase = 0;
   value = 0;
   update(dt, live) {
-    this.phase = (this.phase + dt * (.04 + .96 * aliveOf(live.power)) * live.breathRate / 5.2) % 1;
-    const p = this.phase;
-    this.value = ((p < .42 ? smooth(p / .42) : 1 - smooth((p - .42) / .58)) * 2 - 1) * live.breathDepth;
+    // one breath: in, a hold at the top, out, a hold at the bottom. In-breath is its share of the moving part
+    // (0.42: a slower in, a longer out); the holds are in seconds and come on top
+    const move = 5.2 / Math.max(live.breathRate, .01), share = Math.min(.9, Math.max(.1, live.breathIn));
+    const tIn = move * share, tOut = move - tIn, hTop = Math.max(0, live.breathHoldIn), hBot = Math.max(0, live.breathHoldOut);
+    const total = tIn + hTop + tOut + hBot;
+    const rate = live.breathRate > .01 ? (.04 + .96 * aliveOf(live.power)) : 0;
+    this.phase = (this.phase + dt * rate / total) % 1;
+    const s = this.phase * total;
+    const v = s < tIn ? smooth(s / tIn) : s < tIn + hTop ? 1 : s < tIn + hTop + tOut ? 1 - smooth((s - tIn - hTop) / tOut) : 0;
+    this.value = (v * 2 - 1) * live.breathDepth;
     return this.value;
   }
 }
