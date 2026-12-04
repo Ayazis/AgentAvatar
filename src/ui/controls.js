@@ -66,6 +66,7 @@ export const controls = tempoOf => nest([
     { slider: 'rayAmount', label: 'Shafts (screen)', min: 2, max: 14, step: 1, stepper: true, fmt: v => `${Math.round(v)} · ${v < 4 ? 'broad' : v < 9 ? 'mixed' : 'fine'}`, when: (p, t) => !+t.rayModel && p.rays > 0 },
     { slider: 'rays', label: 'Intensity', min: 0, max: 3, step: .01 },
     { slider: 'rayLength', label: 'Length', min: .1, max: 1, step: .01, fmt: length, when: p => p.rays > 0 },
+    { slider: 'raySoft', label: 'Shadow softness', min: 0, max: 2, step: .01, fmt: v => v < .01 ? 'hard' : times(v), when: (p, t) => +t.rayModel && p.rays > 0 },
     { sub: 'Hem rays', hint: 'from the plate edges' },
     { slider: 'hemAmount', label: 'Amount', min: 0, max: 1, step: .01, fmt: v => `${Math.round(v * 100)} % of the edge`, when: p => p.hemRays > 0 },
     { slider: 'hemRays', label: 'Intensity', min: 0, max: 3, step: .01 },
