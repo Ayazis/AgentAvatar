@@ -1,6 +1,7 @@
-// Auto resolution: how many pixels the orb is drawn at, lowered when the frames come too slowly and raised again
-// when there is room. Most of the work is per pixel (the bloom, the ray masks and haze, the scarf and the sprites
-// themselves), so on a phone at 2x this is where the frame time goes.
+// Auto quality: how many pixels the orb is drawn at, lowered when the frames come too slowly and raised again when
+// there is room; and when the lowest resolution is still too slow, the Low quality tier (screen rays, fewer
+// particles). Most of the work is per pixel (the bloom, the rays, the sprites), so on a phone at 2x this is where the
+// frame time goes.
 //
 // Every second it looks at the frame rate. Two slow seconds in a row: one step down. After a step down it checks the
 // next two seconds: if it got no faster, the pixels weren't the problem (the phone is busy elsewhere), so it goes back
@@ -19,13 +20,15 @@ export class Resolution {
   }
 
   get ratio() { return this.levels[this.level]; }
+  /** Frames per second over the last second measured. */
+  fps = 60;
 
   /** Count a frame of dt seconds; returns the pixel ratio to draw at. */
   update(dt) {
     if (dt > .25) { this.frames = 0; this.time = 0; return this.ratio; }   // a hidden tab or a stall, not a frame rate
     this.frames++; this.time += dt;
     if (this.time < 1) return this.ratio;
-    const fps = this.frames / this.time;
+    const fps = this.fps = this.frames / this.time;
     this.frames = 0; this.time = 0;
     if (this.skip > 0) { this.skip--; return this.ratio; }   // the first seconds, and the second after a change
     // 54 fps. A screen held at 30 Hz (power saving) never gets there, but no step down makes it faster either, so
@@ -57,5 +60,23 @@ export class Resolution {
     this.check = { from: this.level, before: fps, down: by > 0, left: 2, sum: 0 };
     this.level += by;
     this.skip = 1; this.slow = this.good = 0;
+  }
+}
+
+/**
+ * The quality tier: High (volume rays, every particle) or Low (screen rays, half the particles). Auto starts High and
+ * drops to Low once the resolution is at its lowest and the frames are still slow; it never comes back up by itself
+ * in the same visit (that would flicker between the two).
+ */
+export class Tier {
+  high = true;
+  #slow = 0;
+  /** @param setting  the Quality build value: 0 Auto, 1 High, 2 Low */
+  update(setting, resolution, fps) {
+    if (+setting === 1) return (this.high = true);
+    if (+setting === 2) return (this.high = false);
+    if (this.high && resolution.level >= resolution.bottom && fps && fps < 40) { if (++this.#slow > 180) this.high = false; }
+    else this.#slow = 0;
+    return this.high;
   }
 }

@@ -1,6 +1,6 @@
 // Demos: ready-made combinations of settings that show off one feature each. Picking one replaces the settings
-// (Idle and Working get the same overrides on top of their defaults; Off stays as it is) and reloads the page.
-// Copy settings first to keep your own.
+// (Idle and Working get the same overrides on top of their defaults; Off stays as it is). Written in v1's shape
+// ({ preset, tune }), which the settings carry over. Copy settings first to keep your own.
 export const DEMOS = [
   { name: 'Physics playground', about: 'No swirls, ribbons or arcs: just lots of free dust with every physics mechanic on, so you see the air itself. Move the pointer, tap, spin her.',
     preset: { flowAmount: 10000, flowTrail: 2.2, flowBright: 1.6, flowStrength: .9, flowSparks: 1.5, swirls: 0, flareEvery: 6,
@@ -18,7 +18,7 @@ export const DEMOS = [
   { name: 'Stir the smoke', about: 'Calm, heavy air: move the pointer through it and watch the streaks follow your hand.',
     preset: { flowStrength: .3, flowStir: 3, flowInertia: .9, flowAmount: 4000, flowTrail: 3, flowSpeed: 1.2, flowSwirl: .2, arcRate: 0, flareEvery: 0, swirls: 1 },
     tune: { flowMode: 2 } },
-  { name: 'Shockwaves', about: 'A boost every second or two: a pressure ring blasts the dust out and she recoils. Tap her too.',
+  { name: 'Shockwaves', about: 'A burst every second or two: a pressure ring blasts the dust out and she recoils. Tap her too.',
     preset: { flareEvery: 1.5, flareAmount: 1.2, flowShock: 3, recoil: 3, flowStrength: .6, flowAmount: 2500, flowTrail: 2, flowInertia: .6 },
     tune: {} },
   { name: 'Electric storm', about: 'Arcs everywhere, hits on every plate, the glow stuttering, with shockwaves on top.',
@@ -36,7 +36,4 @@ export const DEMOS = [
   { name: 'Spin and bounce', about: 'A fast-spinning shell drags the air round; heavy dust bounces off the plates and sparks on them.',
     preset: { spin: .6, shellDrag: 3, flowBounce: 1, flowInertia: .8, flowStrength: 1.5, flowAmount: 3000, hitChance: .8, flowTrail: 2 },
     tune: { flowMode: 1 } },
-  { name: 'Molten gold', about: 'A gold shell with warm hits and arcs, and slow, heavy air.',
-    preset: { flowStrength: .8, flowInertia: .8, arcRate: 1.5, hitGlow: 1.5, flowTrail: 1.5 },
-    tune: { shellMaterial: 2, metalShine: 1.6, hitColor: 1, arcColor: 1 } },
 ];

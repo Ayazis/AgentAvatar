@@ -1,5 +1,6 @@
-// Where the plates sit on the sphere and what shape each one is. Shared by the shell (which lays its particles out
-// inside each plate) and the barrier (which keeps the moving particles out of them).
+// Where the plates sit on the sphere and what shape each one is: the one definition of a plate, in JavaScript (for the
+// shell's own particles and the few things moved on the CPU) and in GLSL (for the particle simulation, the hits and
+// the rays). The two are kept identical by hand; checks.html compares them on the GPU.
 //
 // Each plate has a centre on the unit sphere. Its cell is the part of the sphere nearer to its centre than to any
 // other (rounded at the corners), so cells always fit together, whatever the count. The plate is its cell, cut to
@@ -11,11 +12,10 @@
 import * as THREE from 'three';
 
 const V3 = THREE.Vector3;
-export const MAX_PLATES = 40;
+import { MAX_PLATES, SHAPES } from '../brain/schema.js';
+export { MAX_PLATES, SHAPES };
 export const K = .022;                 // the soft max that rounds the cell corners
 export const S = Math.SQRT2;           // margin units: as the 6-plate shell
-export const SHAPES = [[0, 'Cells (fit together)'], [1, 'Round'], [2, 'Triangles'], [3, 'Squares'], [4, 'Diamonds'],
-                       [5, 'Pentagons'], [6, 'Hexagons'], [7, 'Petals']];
 
 /** The centres: the regular solids where a count has one, otherwise spread evenly (a Fibonacci spiral). */
 export function plateCentres(n) {
@@ -93,10 +93,10 @@ export class PlateLayout {
 }
 
 /**
- * GLSL: the plates for a shader, read from a small float texture (see Barrier.uniformsFor) rather than uniform
- * arrays: 40 plates' matrices, centres and shapes as uniforms took 240 of the 256 vertex uniform vectors many GPUs
- * allow, and a shader past the limit fails to link and is silently left out. One row per plate: texels 0-3 the
- * layer's frame -> the plate's rest frame (a mat4, by column), 4 its centre, 5 its U axis and shape radius.
+ * GLSL: the plates for a shader, read from one small float texture (see Shell.texture) rather than uniform arrays:
+ * 40 plates' matrices, centres and shapes as uniforms took 240 of the 256 vertex uniform vectors many GPUs allow, and
+ * a shader past the limit fails to link. One row per plate: texels 0-3 the orb's frame -> the plate's rest frame (a
+ * mat4, by column), 4 its centre, 5 its U axis and shape radius.
  */
 export const PLATES_GLSL = `
   #define MAX_PLATES ${MAX_PLATES}

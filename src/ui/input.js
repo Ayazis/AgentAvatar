@@ -2,7 +2,7 @@
 // which stays where it is put; the wheel zooms (see ui/zoom.js).
 // On a touch screen: press and hold, then drag, for the right-drag (the whole orb); pinch with two fingers to zoom.
 // A tap (a press that doesn't move) greets her with a pulse. Let go while still moving and
-// she keeps spinning at the speed of the throw, slowing down by herself (see Orb.frame): flick her round, or over.
+// she keeps spinning at the speed of the throw, slowing down by herself (see Rosie.js): flick her round, or over.
 const TAP_SLOP = 8;     // px a press may move and still count as a tap
 const PER_PX = .008;    // radians the orb turns per px dragged
 const WINDOW = 90;      // ms of movement before the release that set the throw's speed
@@ -10,6 +10,7 @@ const THROW = .35;      // how much of the pointer's speed she takes on
 const MAX_SPIN = 8;     // radians per second, the fastest throw
 const HOLD = 380;       // ms a touch must stay still to become a right-drag
 
+/** @param orb  a Rosie (its drag, view, pointer, zoom and tap) */
 export function bindInput(canvas, orb, setZoom) {
   const drag = orb.drag;
   const touches = new Map();   // pointerId -> { x, y }
@@ -52,7 +53,7 @@ export function bindInput(canvas, orb, setZoom) {
       return;
     }
     if (!drag.active) return;
-    drag.dx += (e.clientX - lastX) * PER_PX; drag.dy += (e.clientY - lastY) * PER_PX;   // turned about the screen's axes in Orb.frame
+    drag.dx += (e.clientX - lastX) * PER_PX; drag.dy += (e.clientY - lastY) * PER_PX;   // turned about the screen's axes in Rosie.js
     lastX = e.clientX; lastY = e.clientY;
     trail.push({ t: e.timeStamp, x: e.clientX, y: e.clientY });
     while (trail.length > 2 && e.timeStamp - trail[0].t > WINDOW) trail.shift();
