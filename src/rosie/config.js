@@ -44,7 +44,7 @@ export const DEFAULTS = {
 export const FLARE_TARGETS = ['bloom', 'core', 'rays', 'hemRays', 'open', 'swirls', 'ribBright', 'dustBright', 'energy'];
 export const TUNE_DEFAULTS = {
   backdrop: .5, showScarf: 1, scarfMode: 1, scarfRelief: 1, rayModel: 1, count: 6, shape: 0, shapeSize: 1, gap: .03, density: 1, solidPlates: 1, shellMaterial: 0, flakeSize: 3.6, flakeAmount: .4,
-  flowMode: 2, flowAxis: 0, hitColor: 0, arcTarget: 3, arcColor: 0,
+  petalLayout: 1, flowMode: 2, flowAxis: 0, hitColor: 0, arcTarget: 3, arcColor: 0,
   resolution: 0, metalSheet: 0, metalShine: 1, metalPolish: 1, metalHammer: .22, metalBrush: .45, metalSparkle: 1, metalGlow: 1,
   groupOn: { shell: true, core: true, particles: true, wisps: true, ribbons: true, mood: true, pulse: true, scarf: true, backdrop: true, flow: true, physics: true, breath: true, electric: true },
   flareOn: { bloom: true, core: true, rays: true, hemRays: true, open: false, swirls: true, ribBright: true, dustBright: true, energy: false },
@@ -57,7 +57,7 @@ export const GROUP_OFF = {
   flow: ['flowStrength', 'flowAmount', 'flowSparks', 'flowPull', 'flowRibbons'],
   physics: ['flowInertia', 'flowStir', 'flowShock', 'recoil', 'flowTurb', 'shellDrag', 'flowHeat', 'flowBounce'], electric: ['hitGlow', 'arcRate', 'flicker'],
 };
-export const REBUILDS_SHELL = ['gap', 'density', 'count', 'shape', 'shapeSize'];
+export const REBUILDS_SHELL = ['gap', 'density', 'count', 'shape', 'shapeSize', 'petalLayout'];
 
 export const STORE = 'rosie-particle-orb-presets-v4';   // v4: the shell is solid by default
 export const OLD_STORE = 'rosie-particle-orb-presets-v3';   // carried over into v4, with the shell made solid

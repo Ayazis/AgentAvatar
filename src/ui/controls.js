@@ -45,6 +45,7 @@ export const controls = tempoOf => nest([
     { slider: 'shellOpacity', label: 'Opacity', min: 0, max: 1, step: .01, fmt: v => v < .01 ? 'see-through' : v > .99 ? 'solid' : `${Math.round(v * 100)} % solid` },
     { slider: 'shellSize', label: 'Size', min: .5, max: 1.8, step: .01, fmt: times },
     { slider: 'open', label: 'Opening', min: 0, max: 1.6, step: .01, fmt: v => v < .01 ? 'sealed' : `${Math.round(v * 100)} % open` },
+    { select: 'petalLayout', label: 'Hinges', options: [[1, 'Pinwheel: overlap like roof tiles'], [0, 'Random: any edge (may pass through)']] },
     { slider: 'petal', label: 'Petal opening', min: 0, max: 1, step: .01, fmt: v => v < .01 ? 'straight out' : `${Math.round(v * 100)} % petal`, when: p => p.open > 0 },
     { note: 'How the plates open: straight out along their centres at 0, swinging out on a hinge like petals at 100 %. Angle deviation adds the swing as well.', when: p => p.open > 0 },
     { slider: 'tilt', label: 'Angle deviation', min: 0, max: 45, step: .5, fmt: v => v < .25 ? 'aligned' : `up to ${v.toFixed(1)}°` },
