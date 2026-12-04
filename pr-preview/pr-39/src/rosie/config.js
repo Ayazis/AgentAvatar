@@ -19,7 +19,7 @@ const PER_WISP = Object.fromEntries(Array.from({ length: MAX_WISPS }, (_, i) =>
 export const STATES = ['off', 'idle', 'working'];
 
 const SHARED = {
-  shellOpacity: 1, shellSize: 1, tilt: 0, petal: 0, size: 1, bloom: 1, rayLength: .85, rayAmount: 7, hemLength: .85, hemAmount: 1, swirlSpeed: 1, swirlReach: 1, wispBright: 1, scarfLight: 1, scarfShimmer: 1,
+  shellOpacity: 1, shellSize: 1, tilt: 0, petal: 0, size: 1, bloom: 1, rayLength: .85, raySoft: .5, rayAmount: 7, hemLength: .85, hemAmount: 1, swirlSpeed: 1, swirlReach: 1, wispBright: 1, scarfLight: 1, scarfShimmer: 1,
   plateBloom: 1, scarfCore: 1, scarfRays: 1, scarfBloom: 1, scarfDots: 1,
   breathRate: 1, breathDepth: 1, breathIn: .42, breathHoldIn: 0, breathHoldOut: 0,
   breathSwell: 1, breathPlates: 1, breathCore: 1, breathHalo: 1, breathRays: 1, breathGlow: 1, breathRibbons: 1, breathScarf: 1, pulse: 1, flareEvery: 8, flareLen: 1, flareAmount: .8,
