@@ -45,7 +45,9 @@ export class FlowField {
     // breathing swells the pull on the in-breath; in Breathe mode the breath sets the way it goes
     const depth = Math.max(live.breathDepth, .01);
     this.sign = this.mode === 0 ? -1 : this.mode === 1 ? 1 : this.mode === 3 ? -Math.max(-1, Math.min(1, breath / depth)) : 1;
-    this.strength = live.flowStrength * Math.max(0, 1 + live.flowBreath * breath * (this.mode === 3 ? 0 : .6));
+    // an exponential, not 1 + k * breath clamped at 0: that cut the flow off at the bottom of a deep breath, and the
+    // swirls sat on their usual paths for a moment (a pause) before the next breath took them out again
+    this.strength = live.flowStrength * Math.exp(live.flowBreath * breath * (this.mode === 3 ? 0 : .45));
     if (this.mode === 3) this.strength *= .25 + .75 * Math.abs(this.sign);
     this.twist = live.flowSwirl;
     // the rings run out at 2.8 units a second and fade as they go
