@@ -1,7 +1,8 @@
 # Rosie: code assessment and rebuild plan
 
-> **Status, 4 Dec 2026 (build 87):** rebuilt on `claude/rosie-v2`. Done: steps 0 to 7, and part of 8 (the scarf and
-> metal code are gone from `src/`; old branches, `Summary.md` and the jacket assets are left for later).
+> **Status, 4 Dec 2026 (build 88):** rebuilt on `claude/rosie-v2`, steps 0 to 7 and part of 8. Not done: type
+> checking (step 1); the comparison with v1's reference frames is by eye, side by side, not an automated screenshot
+> test; the Low tier has not been tried on a phone yet; old branches and the jacket assets are left as they are.
 > Two decisions changed while building, see "Changed while building" at the end.
 > Measured on the same machine, same window (1012 x 675 at 1.25x): a whole frame (CPU and GPU) takes **1.8 ms** in v2
 > against **~20 ms** in v1; the CPU's share is **0.7 ms** against **12.6 ms**. `checks.html` passes: every shader
