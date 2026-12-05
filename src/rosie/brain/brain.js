@@ -5,12 +5,13 @@
 //      part's response to the drivers applied (see RESPONSES in schema.js).
 // Every part of the orb draws from the frame and nothing else, and nothing writes to it, so the order in which the
 // parts update can't change what they see.
-import { STATES, STATE_KEYS, GROUP_OFF, RESPONSES, DRIVERS, rxKey, tempoOf, aliveOf } from './schema.js';
+import { STATES, STATE_KEYS, PARAMS, GROUP_OFF, RESPONSES, DRIVERS, rxKey, tempoOf, aliveOf } from './schema.js';
 
 const smooth = v => v * v * (3 - 2 * v);
 const smoother = v => v * v * v * (v * (v * 6 - 15) + 10);   // eases in and out, softer at both ends than smooth
 const TAP_RISE = 1.4, TAP_FALL = 2.6;                           // seconds
 const GLIDE = { open: 1.6 };                                    // how fast each value glides to a new state (default 1.3)
+const SNAP = Object.fromEntries(STATE_KEYS.map(k => [k, (PARAMS[k].max - PARAMS[k].min) * 1e-4]));
 
 /** Breathing: a slower in, a longer softer out, running -1 .. 1 (times Depth). It nearly stops when she is off. */
 export class Breath {
@@ -146,15 +147,23 @@ export class Brain {
     for (const k of STATE_KEYS) {
       const to = target[k];
       if (live[k] === undefined) live[k] = to;
-      else live[k] += (to - live[k]) * (1 - Math.exp(-dt * (GLIDE[k] ?? 1.3)));
+      else {
+        live[k] += (to - live[k]) * (1 - Math.exp(-dt * (GLIDE[k] ?? 1.3)));
+        // land on the target once close: a glide never reaches it, and a value meant to be 0 (Burst How often, Arcs
+        // How often) would otherwise stay a hair above it and keep its part running
+        if (Math.abs(to - live[k]) < SNAP[k]) live[k] = to;
+      }
     }
     const shocks = [];
     while (this.#queued.taps > 0) { this.#queued.taps--; this.tap.start(); shocks.push(.7); }
     while (this.#queued.bursts > 0) { this.#queued.bursts--; this.bursts.start(t, live); shocks.push(1); }
+    // How often is a schedule, not a look: it follows the preset at once (gliding from 8 s to off it would pass
+    // through every interval down to 0 and fire about once a second on the way)
+    const sched = { ...live, flareEvery: target.flareEvery };
     const breath = S.groupOn.breath === false ? 0 : this.breath.update(dt, live);
     const tapOn = S.groupOn.pulse !== false;
     const tapLevel = this.tap.update(dt);
-    const b = tapOn ? this.bursts.update(t, live) : { level: 0, started: false };
+    const b = tapOn ? this.bursts.update(t, sched) : { level: 0, started: false };
     if (b.started) shocks.push(1);
     const drivers = { breath, tap: tapOn ? tapLevel * live.pulse : 0, burst: b.level * live.flareAmount };
     const { v, mod, push } = resolve(live, S.groupOn, drivers);

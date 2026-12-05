@@ -1,7 +1,7 @@
 // The paths the swirls (ribbons) and the swirl dust follow, and the per-swirl state that decides which are out:
 // computed once a frame on the CPU for the ten swirls (cheap), and handed to the GPU as uniforms. RIBBON_GLSL has the
 // path itself, used by the simulation (where each particle is) and by the drawing (its trail behind it).
-import { MAX_RIBBONS, aliveOf } from '../brain/schema.js';
+import { MAX_RIBBONS } from '../brain/schema.js';
 import { mulberry32 } from './random.js';
 
 export const RIB_PER = 8192;       // particles a swirl can have (Amount 4000 x Amount share 2)
@@ -26,7 +26,9 @@ const BANDS = [
   });
 }
 const SPREAD = [.15, .85, .5, .3, .7, .05, .95, .4, .6, .2];
-const ribA = (v, alive) => alive ** 1.5 * .85 * v.ribBright;
+// Swirls and swirl dust follow their own sliders only: Mood > Brightness dims them (as it dims everything) but
+// doesn't switch them off or slow them down.
+const ribA = v => .85 * v.ribBright;
 
 export class Paths {
   yaw = 0; dustClock = 0;
@@ -45,10 +47,10 @@ export class Paths {
   /** Advance the swirls and the dust for this frame. Returns how many particles each swirl uses (for the simulation). */
   update(F) {
     const { dt, t, v, target, tempo, mod } = F;
-    const alive = F.alive, T = target, Ta = aliveOf(T.power);
-    this.yaw += dt * .22 * (.15 + .85 * alive) * v.ribSpeed * tempo;
-    const pace = .12 + .88 * alive;
-    const A = ribA(v, alive), used = [];
+    const T = target;
+    this.yaw += dt * .22 * v.ribSpeed * tempo;
+    const pace = 1;
+    const A = ribA(v), used = [];
     const u = this.uniforms;
     this.bands.forEach((rb, i) => {
       const f = Math.min(1, Math.max(0, SPREAD[i] + .25 * Math.sin(t * .05 + rb.phase * 1.7)));
@@ -63,7 +65,7 @@ export class Paths {
       const ax = rb.tx + .16 * Math.sin(t * .13 + rb.phase), az = rb.tz + .22 * Math.sin(t * .11 + rb.phase * 1.3);
       // whether it should be out: read from the preset it is heading for, so it starts going at once
       const mt = k => T[`rib${i + 1}${k}`] ?? 1;
-      const want = ribA(T, Ta) > .002 && T.ribCount - i > 0 && mt('Bright') > 0 && mt('Amount') > 0 && F.groupOn.ribbons !== false;
+      const want = ribA(T) > .002 && T.ribCount - i > 0 && mt('Bright') > 0 && mt('Amount') > 0 && F.groupOn.ribbons !== false;
       if (rb.shown === undefined) rb.shown = want;
       if (want && (!rb.shown || rb.diedAt != null)) { if (!rb.shown) rb.bornAt = rb.head; rb.diedAt = null; rb.shown = true; }
       else if (!want && rb.shown && rb.diedAt == null) {
@@ -83,11 +85,11 @@ export class Paths {
       u.uBandD.value.set([rA, vis, frac, on ? 1 : 0], i * 4);
       u.uBandE.value.set([rb.col[0], rb.col[1], 0, 0], i * 4);
     });
-    this.dustClock += dt * v.dustSpeed * (.1 + .9 * alive) * tempo;
+    this.dustClock += dt * v.dustSpeed * tempo;
     u.uPathT.value = t; u.uYaw.value = [Math.cos(this.yaw * .45), Math.sin(this.yaw * .45)];
     u.uSwirlOut.value = mod.swirlOut; u.uSwirlWiden.value = mod.swirlWiden;
-    u.uDustClock.value = this.dustClock; u.uDustOut.value = mod.dustOut; u.uDustSpeed.value = v.dustSpeed; u.uAlive.value = alive;
-    const dustOn = alive > .002 && F.groupOn.ribbons !== false;
+    u.uDustClock.value = this.dustClock; u.uDustOut.value = mod.dustOut; u.uDustSpeed.value = v.dustSpeed; u.uAlive.value = 1;
+    const dustOn = F.groupOn.ribbons !== false;
     const dustN = dustOn ? Math.min(DUST_MAX, Math.round(v.dustAmount)) : 0;
     u.uDustFrac.value = dustN / DUST_MAX;
     return { ribbons: used, dust: dustN };

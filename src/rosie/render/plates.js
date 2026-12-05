@@ -91,9 +91,11 @@ const HEM_VERT = `
   }`;
 const HEM_FRAG = `varying vec3 vCol; void main(){ vec2 c = gl_PointCoord * 2. - 1.; if (dot(c, c) > 1.) discard; gl_FragColor = vec4(vCol, 1.); }`;
 
-// The plate view: each plate's sheet, a little inside it (so the plate's own particles stay in front), writing how
-// far away it is. The nearest plate wins (depth test).
-const VIEW_VERT = `varying float vDepth; void main(){ vec4 mv = modelViewMatrix * vec4(position * .945, 1.); vDepth = -mv.z; gl_Position = projectionMatrix * mv; }`;
+// The plate view: each plate's sheet, writing how far away it is (set back a little, so the plate's own particles
+// stay in front). The nearest plate wins (depth test).
+// The sheet keeps the plate's full outline (shrinking it pulled its edge inwards on screen, so a band along every edge
+// let what is behind show through); the plate's own particles stay in front through the depth it writes, set back.
+const VIEW_VERT = `varying float vDepth; void main(){ vec4 mv = modelViewMatrix * vec4(position * .995, 1.); vDepth = -mv.z + .045; gl_Position = projectionMatrix * mv; }`;
 const VIEW_FRAG = `varying float vDepth; void main(){ gl_FragColor = vec4(vDepth, 0., 0., 1.); }`;
 
 // The lining: an open plate seen from inside (or the far side through a gap) shows its inner face, lit warm by the core

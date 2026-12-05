@@ -64,8 +64,7 @@ export const RESPONSES = [
 export const rxKey = (row, driver) => `rx_${row}_${driver}`;
 
 // ---------------------------------------------------------------- conditions
-const awake = p => aliveOf(p.power) > 0;
-const ribbonsOn = p => awake(p) && Math.round(p.ribCount) > 0 && p.ribAmount > 0;
+const ribbonsOn = p => Math.round(p.ribCount) > 0 && p.ribAmount > 0;
 const bursting = p => p.flareAmount > 0;
 const volume = (p, b) => +b.quality !== 2;     // High (or Auto at High): the volume rays
 const screen = (p, b) => +b.quality !== 1;     // Low (or Auto at Low): the screen rays
@@ -136,20 +135,19 @@ export const GROUPS = [
     ] },
   ] },
   { id: 'ribbons', label: 'Swirls &amp; swirl dust', icon: 'ribbons', off: ['ribBright', 'dustBright'], items: [
-    { note: 'No swirls or swirl dust while Brightness (in Mood) is at Off’s level, 0.16 or lower: raise it to tune them.', when: p => !awake(p) },
-    { sub: 'Swirls', when: awake },
-    S('ribCount', 'Count', 0, MAX_RIBBONS, 1, 3, { stepper: true, fmt: count('swirl', 'swirls'), when: awake }),
-    S('ribAmount', 'Amount', 0, 4000, 50, 1500, { fmt: particles, when: p => awake(p) && Math.round(p.ribCount) > 0 }),
+    { sub: 'Swirls' },
+    S('ribCount', 'Count', 0, MAX_RIBBONS, 1, { off: 0, idle: 3, working: 3 }, { stepper: true, fmt: count('swirl', 'swirls') }),
+    S('ribAmount', 'Amount', 0, 4000, 50, 1500, { fmt: particles, when: p => Math.round(p.ribCount) > 0 }),
     S('ribBright', 'Brightness', 0, 3, .01, 1, { when: ribbonsOn }),
     S('ribSpeed', 'Speed', 0, 4, .01, { off: 1, idle: 1, working: 1.07 }, { fmt: paced, when: ribbonsOn }),
     S('ribWidthMin', 'Width min', 0, 3, .01, { off: 1, idle: 1, working: 1.25 }, { when: ribbonsOn }),
     S('ribWidthMax', 'Width max', 0, 3, .01, { off: 1, idle: 1, working: 1.25 }, { when: ribbonsOn }),
     S('ribOrbitMin', 'Orbit size min', .5, 1.8, .01, 1, { when: ribbonsOn }),
     S('ribOrbitMax', 'Orbit size max', .5, 1.8, .01, 1, { when: ribbonsOn }),
-    { sub: 'Swirl dust', when: awake },
-    S('dustAmount', 'Amount', 0, 3000, 50, 700, { fmt: particles, when: awake }),
-    S('dustBright', 'Brightness', 0, 3, .01, { off: 1, idle: 1, working: 1.6 }, { when: p => awake(p) && p.dustAmount > 0 }),
-    S('dustSpeed', 'Speed', 0, 4, .01, { off: 1, idle: 1, working: 1.07 }, { fmt: paced, when: p => awake(p) && p.dustAmount > 0 }),
+    { sub: 'Swirl dust' },
+    S('dustAmount', 'Amount', 0, 3000, 50, { off: 0, idle: 700, working: 700 }, { fmt: particles }),
+    S('dustBright', 'Brightness', 0, 3, .01, { off: 1, idle: 1, working: 1.6 }, { when: p => p.dustAmount > 0 }),
+    S('dustSpeed', 'Speed', 0, 4, .01, { off: 1, idle: 1, working: 1.07 }, { fmt: paced, when: p => p.dustAmount > 0 }),
     { fold: 'ribbonFold', label: 'Per swirl settings', items: [
       { note: 'Each swirl on its own: every value multiplies the shared one above (1 = as shared).' },
       ...Array.from({ length: MAX_RIBBONS }, (_, i) => {

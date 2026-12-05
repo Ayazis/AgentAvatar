@@ -93,13 +93,13 @@ function platePoints(layout, i, gap, density, rnd) {
   return { g, ext };
 }
 
-/** A plate's outline as one continuous sheet (rings from the centre to just inside the hem): for hiding what it covers. */
+/** A plate's outline as one continuous sheet (rings from the centre out to the hem): for hiding what it covers. */
 function plateSheet(layout, i, gap) {
   const c = layout.centres[i], U = layout.U[i], W = layout.W[i], at = expAt(c, U, W);
   const N = 160, K = 14, pos = [c.x, c.y, c.z], idx = [];
   for (let s = 0; s < N; s++) {
     const ang = s / N * Math.PI * 2, dx = Math.cos(ang), dy = Math.sin(ang);
-    const d = reach(r => at(dx * r, dy * r), p => layout.marginAt(p, i, gap) > .004);
+    const d = reach(r => at(dx * r, dy * r), p => layout.marginAt(p, i, gap) > -.002);
     for (let k = 1; k <= K; k++) { const t = k / K; const p = at(dx * d * t, dy * d * t); pos.push(p.x, p.y, p.z); }
   }
   const v = (s, k) => k === 0 ? 0 : 1 + (s % N) * K + (k - 1);

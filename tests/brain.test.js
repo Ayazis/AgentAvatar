@@ -134,3 +134,21 @@ describe('brain', () => {
     }
   });
 });
+
+describe('glides that end at 0', () => {
+  it('no bursts after switching How often off, while it glides or after', () => {
+    const s = new Settings(memory()), br = new Brain(s, { random: () => .5 });
+    for (let i = 0; i < 600; i++) br.update(1 / 60);         // idle: bursts every ~8 s
+    s.set('flareEvery', 0);
+    let started = 0, prev = 0;
+    for (let i = 0; i < 60 * 30; i++) { const F = br.update(1 / 60); if (F.shocks.length) started++; prev = F; }
+    expect(started).toBe(0);
+    expect(br.live.flareEvery).toBe(0);
+  });
+  it('a value gliding to 0 lands on 0', () => {
+    const s = new Settings(memory()), br = new Brain(s);
+    s.setState('off');
+    for (let i = 0; i < 60 * 30; i++) br.update(1 / 60);
+    expect(br.live.arcRate).toBe(0);
+  });
+});
