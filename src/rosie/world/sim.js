@@ -143,34 +143,41 @@ const FRAG = `
         s0 = vec4(q, life); s1.w = held;
       }
     } else {                                                                 // ---- edge trails
-      // a contrail: each lives about a second. It is born just past the trailing edge of a plate (each its own plate
-      // and spot on the rim), as bright as that bit of the plate moves across its face (only a plate moving at an angle
-      // sheds a vortex), then rides the air the plates drag along (the vortex spins it) and fades. T1.w: its
-      // brightness; T2.xyz: its tail, chasing it, for the streak
+      // a wingtip vortex made visible. Each one is shed just past the trailing edge of a plate (each its own plate and
+      // spot on the rim) and then stays where it was shed, as the air there does once the plate has passed, circling
+      // round the way the plate was going in a slowly widening spiral, and fading over its life (about a second and a
+      // half). Shed one after another, they make a spiralling tube along the path the edge took. Bright as that bit of
+      // the plate moved across its face (only a plate moving at an angle sheds a vortex), turning the way the air
+      // spills round the edge.  T1: the plate's face (xyz), brightness (w); T2: where it was shed; T3: which way the
+      // plate went (xyz), and the spin's start angle and sense (w)
       float i = id - ${ROWS.trail * SIM_W}.;
-      float L = .8 + .7 * hash(id, 41.), life = fract(uTime / L + hash(id, 42.));
-      if (i >= uTrailN || uPlateCount < 1) { s0 = vec4(0., 0., 0., -1.); s1 = vec4(0.); s2 = vec4(0.); }
+      float L = 1.1 + .8 * hash(id, 41.), life = fract(uTime / L + hash(id, 42.));
+      if (i >= uTrailN || uPlateCount < 1) { s0 = vec4(0., 0., 0., -1.); s1 = vec4(0.); s2 = vec4(0.); s3 = vec4(0.); }
       else if (uInit > .5 || s0.w < 0. || life < s0.w) {
         int k = int(mod(i, float(uPlateCount)));
         mat4 M = plateIn(k); vec3 c = plateC(k); vec4 sh = plateShape(k);
         vec3 U = sh.xyz, W = cross(c, U);
         float th = hash(id, 43. + floor(uTime / L)) * TAU, kk = length(M[0].xyz);
-        vec3 q = normalize(c + (U * cos(th) + W * sin(th)) * sh.w * 1.05) * (1. + (hash(id, 44.) - .5) * .04);
+        vec3 rim = U * cos(th) + W * sin(th);
+        vec3 q = normalize(c + rim * sh.w * 1.02);
         vec3 now = transpose(mat3(M)) * (q - M[3].xyz) / (kk * kk), before = (platePrev(k) * vec4(q, 1.)).xyz;
         vec3 vel = (now - before) / uPlateDt, cen = transpose(mat3(M)) * (c - M[3].xyz) / (kk * kk);
-        // shed from the trailing edge only: a spot on the leading edge goes round to the other side
-        if (dot(now - cen, vel) > 0.) {
-          q = normalize(c - (U * cos(th) + W * sin(th)) * sh.w * 1.05) * (1. + (hash(id, 44.) - .5) * .04);
+        if (dot(now - cen, vel) > 0.) {                                      // shed from the trailing edge only
+          q = normalize(c - rim * sh.w * 1.02);
           now = transpose(mat3(M)) * (q - M[3].xyz) / (kk * kk); before = (platePrev(k) * vec4(q, 1.)).xyz;
           vel = (now - before) / uPlateDt;
         }
         vec3 N = normalize(transpose(mat3(M)) * q);
-        float b = length(vel) < 8. ? abs(dot(vel, N)) : 0.;
-        s0 = vec4(now, life); s1 = vec4(0., 0., 0., b); s2 = vec4(now, 0.);
+        float sp = length(vel), vn = dot(vel, N);
+        float b = sp < 8. && sp > 1e-4 ? abs(vn) : 0.;
+        s0 = vec4(now, life); s1 = vec4(N, b); s2 = vec4(now, 0.);
+        s3 = vec4(sp > 1e-4 ? vel / sp : vec3(0.), (hash(id, 46.) * TAU + 1.) * (vn < 0. ? -1. : 1.));
       } else {
-        float stir; vec3 wind = plateWind(s0.xyz, stir);
-        vec3 p = s0.xyz + (wind + airFlow(s0.xyz) * .3 + airShock(s0.xyz) * .5) * uDt;
-        s2.xyz += (p - s2.xyz) * (1. - exp(-uDt * 4.));
+        float age = life * L, ph = abs(s3.w) - 1., turn = s3.w < 0. ? -1. : 1.;
+        vec3 A = s3.xyz, N = s1.xyz, O = normalize(cross(A, N) + 1e-5);
+        float spin = ph + turn * age * (7. + 5. * hash(id, 47.)) * min(1. + s1.w, 2.);
+        float rad = (.012 + .07 * sqrt(age)) * (.6 + .8 * hash(id, 48.));
+        vec3 p = s2.xyz + (N * cos(spin) + O * sin(spin)) * rad - A * age * .04 + airShock(s2.xyz) * .2 * age;
         s0 = vec4(p, life);
       }
     }
