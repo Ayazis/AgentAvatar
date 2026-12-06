@@ -13,6 +13,9 @@ import * as THREE from 'three';
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const MAX_WAVES = 4;
 
+/** How strongly the turning shell carries the air at radius r: with it inside, then fading as 1 / r^3 (times r from the axis). */
+const dragProfile = r => r < 1 ? smooth(.15, 1, r) : 1 / (r * r * r);
+
 export class Air {
   /** The flow at the last vel() call, and its shock part on its own. */
   vx = 0; vy = 0; vz = 0; sx = 0; sy = 0; sz = 0;
@@ -55,7 +58,9 @@ export class Air {
       if (w.r > 3.2 || w.a < .01) this.waves.splice(i, 1);
     }
     this.turb = v.flowTurb; this.time = t;
-    this.dragRate = v.shellDrag * spinRate * 1.5;
+    // the turning shell (and a flick of it) is a big rotor: the air inside turns with it and a current runs on
+    // outside, fading with distance like the flow round a spinning ball (speed ~ 1 / r^2)
+    this.dragRate = v.shellDrag * spinRate * 3;
     this.spinAx = spinAx;
 
     const u = this.uniforms;
@@ -90,7 +95,7 @@ export class Air {
       vx += cx * a; vy += cy * a; vz += cz * a;
     }
     if (this.dragRate) {
-      const d = (r - 1) / .35, f = this.dragRate * Math.exp(-d * d), s = this.spinAx;
+      const f = this.dragRate * dragProfile(r), s = this.spinAx;
       vx += (s.y * z - s.z * y) * f; vy += (s.z * x - s.x * z) * f; vz += (s.x * y - s.y * x) * f;
     }
     let p = 0;
@@ -126,7 +131,7 @@ export const AIR_GLSL = `
       }
       v += c * a;
     }
-    if (uAirDrag != 0.) { float q = (r - 1.) / .35; v += cross(uAirSpinAx, p) * uAirDrag * exp(-q * q); }
+    if (uAirDrag != 0.) v += cross(uAirSpinAx, p) * uAirDrag * (r < 1. ? smoothstep(.15, 1., r) : 1. / (r * r * r));
     return v;
   }
   vec3 airShock(vec3 p){
