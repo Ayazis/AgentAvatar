@@ -13,22 +13,22 @@ import * as THREE from 'three';
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 export const MAX_WAVES = 4;
 
-/** How strongly the turning shell carries the air at radius r: with it inside, then fading as 1 / r^3 (times r from the axis). */
-const dragProfile = r => r < 1 ? smooth(.15, 1, r) : 1 / (r * r * r);
+/** How strongly the turning shell carries the air at radius r, for a shell of radius R: a thin layer that moves with
+ *  the plates, gone a fifth of the shell's radius either side (like the air right behind a hand). */
+const dragProfile = (r, R) => { const d = (r - R) / (.2 * R); return Math.exp(-d * d); };
 
 export class Air {
   /** The flow at the last vel() call, and its shock part on its own. */
   vx = 0; vy = 0; vz = 0; sx = 0; sy = 0; sz = 0;
   /** Shockwaves now: { r, a } (radius, strength). */
   waves = [];
-  /** How far the shell's current has turned the air round the up axis so far (radians, at full strength): what carries
-   *  things that keep a home, like the dust, round with it. */
-  carry = 0;
+  /** The shell's radius (orb units): where its current is. */
+  shellR = 1;
 
   constructor() {
     this.uniforms = {
       uAirMode: { value: 2 }, uAirAxis: { value: new THREE.Vector3(0, 1, 0) }, uAirStrength: { value: 0 }, uAirSign: { value: 1 },
-      uAirTwist: { value: 0 }, uAirTurb: { value: 0 }, uAirTime: { value: 0 }, uAirDrag: { value: 0 }, uAirCarry: { value: 0 }, uAirSpinAx: { value: new THREE.Vector3(0, 1, 0) },
+      uAirTwist: { value: 0 }, uAirTurb: { value: 0 }, uAirTime: { value: 0 }, uAirDrag: { value: 0 }, uAirShellR: { value: 1 }, uAirSpinAx: { value: new THREE.Vector3(0, 1, 0) },
       uWaves: { value: Array.from({ length: MAX_WAVES }, () => new THREE.Vector2(0, 0)) },
     };
   }
@@ -61,17 +61,16 @@ export class Air {
       if (w.r > 3.2 || w.a < .01) this.waves.splice(i, 1);
     }
     this.turb = v.flowTurb; this.time = t;
-    // the turning shell (and a flick of it) is a big rotor: the air inside turns with it and a current runs on
-    // outside, fading with distance like the flow round a spinning ball (speed ~ 1 / r^2)
-    // at 1 the air at the shell turns as fast as the shell itself (it can't really go faster); above 1 is for show
+    // the turning shell (and a flick of it) drags a thin layer of air along with the plates; at 1 that layer moves
+    // as fast as the plates (it can't really go faster), above 1 is for show
     this.dragRate = v.shellDrag * spinRate;
-    this.carry += this.dragRate * spinAx.y * dt;
+    this.shellR = v.shellSize;
     this.spinAx = spinAx;
 
     const u = this.uniforms;
     u.uAirMode.value = this.mode; u.uAirAxis.value.set(this.ax, this.ay, this.az); u.uAirStrength.value = this.strength;
     u.uAirSign.value = this.sign; u.uAirTwist.value = this.twist; u.uAirTurb.value = this.turb; u.uAirTime.value = t;
-    u.uAirDrag.value = this.dragRate; u.uAirSpinAx.value.copy(spinAx); u.uAirCarry.value = this.carry;
+    u.uAirDrag.value = this.dragRate; u.uAirSpinAx.value.copy(spinAx); u.uAirShellR.value = this.shellR;
     u.uWaves.value.forEach((w, i) => { const s = this.waves[i]; w.set(s ? s.r : 0, s ? s.a : 0); });
   }
 
@@ -100,7 +99,7 @@ export class Air {
       vx += cx * a; vy += cy * a; vz += cz * a;
     }
     if (this.dragRate) {
-      const f = this.dragRate * dragProfile(r), s = this.spinAx;
+      const f = this.dragRate * dragProfile(r, this.shellR), s = this.spinAx;
       vx += (s.y * z - s.z * y) * f; vy += (s.z * x - s.x * z) * f; vz += (s.x * y - s.y * x) * f;
     }
     let p = 0;
@@ -114,8 +113,8 @@ export class Air {
 export const AIR_GLSL = `
   uniform int uAirMode;
   uniform vec3 uAirAxis, uAirSpinAx;
-  uniform float uAirStrength, uAirSign, uAirTwist, uAirTurb, uAirTime, uAirDrag, uAirCarry;
-  float airDragProfile(float r){ return r < 1. ? smoothstep(.15, 1., r) : 1. / (r * r * r); }
+  uniform float uAirStrength, uAirSign, uAirTwist, uAirTurb, uAirTime, uAirDrag, uAirShellR;
+  float airDragProfile(float r){ float d = (r - uAirShellR) / (.2 * uAirShellR); return exp(-d * d); }
   uniform vec2 uWaves[${MAX_WAVES}];
   vec3 airFlow(vec3 p){
     float r = max(length(p), 1e-4); vec3 n = p / r, A = uAirAxis, d;

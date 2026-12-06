@@ -6,7 +6,7 @@
 // Textures, per particle:   T0 = position (orb frame), and life (sparks) or how far grown (the rest)
 //                           T1 = where its path or home was last frame (velocity unused), and held by a plate
 //                           T2 = the hit flash in w: 0 none, else how far it has faded
-//                           T3 = unused (kept for the four-target layout)
+//                           T3 = velocity (dust)
 import * as THREE from 'three';
 import { MAX_RIBBONS } from '../brain/schema.js';
 import { WALLS_GLSL } from './shell.js';
@@ -83,26 +83,36 @@ const FRAG = `
       }
     } else if (row < ${ROWS.spark}.) {                                      // ---- dust
       // each mote has a home (a direction and a radius, pushed out by breaths, taps and bursts), drifts a little round
-      // it, turns slowly round the up axis with Swirl (all one way), rides the air and stops at the plates
+      // it and turns slowly round the up axis with Swirl (all one way). It also has a weight and a velocity (T3): the
+      // air (the flow, and the thin layer the turning shell drags along) speeds it up, light motes quickly and heavy
+      // ones slowly; near the moving shell it is stirred by eddies of its own (the wake); out of the moving air it
+      // coasts on, slows down and settles back home. The plates stop it.
       float i = id - ${ROWS.dust * SIM_W}.;
-      if (i >= uDustN) { s0 = vec4(0.); s1 = vec4(0.); s2.w = 0.; }
+      if (i >= uDustN) { s0 = vec4(0.); s1 = vec4(0.); s2.w = 0.; s3 = vec4(0.); }
       else {
         float seed = hash(id, 33.), aR = (.45 + pow(hash(id, 31.), 1.3) * 1.3) * uDustOut;
         vec3 d = hashDir(id, 32.);
-        // its own slow swirl, and the turning shell's current carrying its home round (as much as Flow > Dust says)
-        float ang = uDustClock * uDustSwirl * (.05 + .08 * seed) / aR - uAirCarry * airDragProfile(aR) * min(uFollowDust, 1.), ca = cos(ang), sa = sin(ang);
+        float ang = uDustClock * uDustSwirl * (.05 + .08 * seed) / aR, ca = cos(ang), sa = sin(ang);
         d = vec3(d.x * ca - d.z * sa, d.y, d.x * sa + d.z * ca);
         float kk = hash(id, 34.) * TAU, dc = uDustClock * .25;
         vec3 want = d * aR + vec3(sin(dc * .9 + kk), sin(dc * .7 + kk * 1.7), sin(dc * .8 + kk * 2.3)) * .05;
         float g = min(1., max(s0.w, 0.) + uDt / 1.6);
-        if (uInit > .5 || s0.w <= 0.) { s0 = vec4(want * (uInit > .5 ? 1. : .2), max(uInit, 1e-3)); s1 = vec4(want, 0.); }
+        if (uInit > .5 || s0.w <= 0.) { s0 = vec4(want * (uInit > .5 ? 1. : .2), max(uInit, 1e-3)); s1 = vec4(want, 0.); s3 = vec4(0.); }
         else {
-          vec3 t = s0.xyz + want - s1.xyz + (airFlow(s0.xyz) * uFollowDust + airShock(s0.xyz) * .5) * uDt;
-          t += (want - t) * (1. - exp(-uDt * (1.2 + 2. * (1. - g))));
+          vec3 p = s0.xyz, vel = s3.xyz;
+          float r = length(p), light = pow(hash(id, 36.), 1.5), grab = .7 + 7. * light;   // how fast it takes on the air, 1/s
+          float band = airDragProfile(r);
+          // the wake: eddies behind the moving plates, each mote its own, as strong as the layer moving there
+          float T = uTime * (2. + 3. * hash(id, 37.)), ph = hash(id, 38.) * TAU;
+          vec3 eddy = vec3(sin(T + ph), sin(T * 1.31 + ph * 2.1), sin(T * .87 + ph * 3.7)) * abs(uAirDrag) * band * r * .7;
+          vec3 air = (airFlow(p) + eddy) * uFollowDust;
+          vel += (air - vel) * (1. - exp(-uDt * grab));
+          vec3 t = p + want - s1.xyz + vel * uDt + airShock(p) * .5 * uDt;
+          t += (want - t) * (1. - exp(-uDt * (.35 + 2. * (1. - g))));                   // settles home, slowly
           float held, outside;
-          vec3 q = constrainStep(s0.xyz, t, uDt * .4, hashDir(id, 35.), held, outside);
-          if (held > .5 && s1.w < .5 && outside > .5) flash(s2, .02, id);
-          s0 = vec4(q, g); s1 = vec4(want, held);
+          vec3 q = constrainStep(p, t, uDt * .4, hashDir(id, 35.), held, outside);
+          if (held > .5) { vel *= .5; if (s1.w < .5 && outside > .5) flash(s2, .02, id); }
+          s0 = vec4(q, g); s1 = vec4(want, held); s3 = vec4(vel, 0.);
         }
       }
     } else {                                                                 // ---- sparks
