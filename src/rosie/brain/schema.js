@@ -160,13 +160,15 @@ export const GROUPS = [
       }).flat(),
     ] },
   ] },
-  { id: 'dust', label: 'Dust', icon: 'dust', off: ['dustBright'], items: [
+  { id: 'dust', label: 'Dust', icon: 'dust', off: ['dustBright', 'halo'], items: [
     { sub: 'Swirl dust', hint: 'fine dust drifting round the swirls' },
     S('dustAmount', 'Amount', 0, 3000, 50, { off: 0, idle: 700, working: 700 }, { fmt: particles }),
     S('dustBright', 'Brightness', 0, 3, .01, { off: 1, idle: 1, working: 1.6 }, { when: p => p.dustAmount > 0 }),
     S('dustSpeed', 'Speed', 0, 4, .01, { off: 1, idle: 1, working: 1.07 }, { fmt: paced, when: p => p.dustAmount > 0 }),
     S('dustOrbit', 'Swirling', 0, 1, .01, 0, { fmt: v => v < .01 ? 'off: it hangs and drifts' : `${Math.round(v * 100)} %`, when: p => p.dustAmount > 0 }),
     { note: 'With Swirling off the dust only moves with the air (Flow), shockwaves and a slow drift.', when: p => p.dustAmount > 0 },
+    { sub: 'Halo dust', hint: 'the faint cloud round the shell' },
+    S('halo', 'Intensity', 0, 5, .01, { off: .12, idle: .7, working: 1.15 }),
   ] },
   { id: 'flow', label: 'Flow', icon: 'flow', off: ['flowStrength', 'flowSparks', 'flowPull', 'flowRibbons', 'flowHalo'], items: [
     { sub: 'The air', hint: 'every particle rides it' },
@@ -210,12 +212,11 @@ export const GROUPS = [
     S('flicker', 'Interference', 0, 3, .01, .5, { fmt: v => v < .01 ? 'none' : times(v), when: p => p.arcRate > 0 }),
     { note: 'Interference: while arcs burn, the bloom and the core’s light stutter.', when: p => p.arcRate > 0 },
   ] },
-  { id: 'mood', label: 'Mood', icon: 'mood', off: ['halo'], items: [
+  { id: 'mood', label: 'Mood', icon: 'mood', items: [
     S('power', 'Brightness', 0, 1.6, .01, { off: .16, idle: 1, working: 1.1 }),
     S('energy', 'Energy', 0, 1.5, .01, { off: 0, idle: .25, working: 1 },
       { fmt: v => `${v < .1 ? 'asleep' : v < .4 ? 'calm' : v < .8 ? 'lively' : v < 1.2 ? 'busy' : 'frantic'} · tempo ×${tempoOf(v).toFixed(2)}` }),
     { note: 'The tempo of everything that moves: the turning shell, wisps, swirls, dust, the air, core spiral, sparks, sheen and stitch light. The other speed sliders are relative to it.' },
-    S('halo', 'Halo dust', 0, 5, .01, { off: .12, idle: .7, working: 1.15 }),
     S('lit', 'Background glow', 0, 2, .01, { off: 0, idle: 1, working: 1.75 }),
     { note: 'The warm glow of her light on the background behind her.' },
   ] },
