@@ -170,14 +170,14 @@ export const GROUPS = [
     S('dustSpeed', 'Speed', 0, 4, .01, { off: 1, idle: 1, working: 1.07 }, { fmt: paced, when: p => p.dustAmount > 0 }),
     { note: 'Swirl turns the dust slowly round her, all one way; Speed is how fast it drifts and swirls. The air (Flow), shockwaves and the breath move it too.', when: p => p.dustAmount > 0 },
   ] },
-  { id: 'flow', label: 'Flow', icon: 'flow', off: ['flowStrength', 'flowSparks', 'flowPull', 'flowRibbons', 'flowDust'], items: [
+  { id: 'flow', label: 'Flow', icon: 'flow', off: ['flowStrength'], items: [
     { sub: 'The air', hint: 'every particle rides it' },
     sel('flowMode', 'Mode', FLOW_MODES, 0),
     sel('flowAxis', 'Axis', FLOW_AXES, 1),
     S('flowStrength', 'Strength', 0, 3, .01, { off: .25, idle: 3, working: .9 }, { fmt: v => v < .01 ? 'still' : times(v) }),
     S('flowSwirl', 'Spiral', 0, 3, .01, { off: .7, idle: .36, working: .5 }, { fmt: v => v < .01 ? 'straight' : times(v) }),
     { note: 'Breathe mode: the breath sets the way it goes. How much the air swells with the breath in the other modes is under Responses.' },
-    { sub: 'How much each kind rides it' },
+    { sub: 'How much each kind rides it', hint: 'the flow and the shell’s current' },
     S('flowSparks', 'Sparks', 0, 3, .01, .5, { fmt: offOr(times) }),
     S('flowRibbons', 'Swirls', 0, 2, .01, .3, { fmt: offOr(times) }),
     S('flowPull', 'Wisps', 0, 2, .01, .3, { fmt: offOr(times) }),

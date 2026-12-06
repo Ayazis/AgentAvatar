@@ -63,7 +63,8 @@ export class Air {
     this.turb = v.flowTurb; this.time = t;
     // the turning shell (and a flick of it) is a big rotor: the air inside turns with it and a current runs on
     // outside, fading with distance like the flow round a spinning ball (speed ~ 1 / r^2)
-    this.dragRate = v.shellDrag * spinRate * 3;
+    // at 1 the air at the shell turns as fast as the shell itself (it can't really go faster); above 1 is for show
+    this.dragRate = v.shellDrag * spinRate;
     this.carry += this.dragRate * spinAx.y * dt;
     this.spinAx = spinAx;
 
