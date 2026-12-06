@@ -4832,7 +4832,7 @@ void main() {
   uniform vec3 uCamOrb;
   uniform float uGain, uLen, uOpacity, uG, uS, uSoft;
   ${pd}
-  const int N = 48;
+  const int N = 64;
   // the plate edges in the map are about a texel wide: four taps a texel apart smooth out the steps that the
   // shadows would otherwise show where they run far out past the plates
   const float TX = ${(1/fd).toFixed(6)};
@@ -4919,7 +4919,8 @@ void main() {
     return acc * 3. / float(N) * exp(-out_ / (len * .55 + .02));
   }
   void main(){
-    float jit = fract(sin(dot(vUv, vec2(12.9898, 78.233))) * 43758.5453);
+    // interleaved gradient noise, not a white-noise hash: it averages out over a few pixels instead of clumping into grain
+    float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
     gl_FragColor = vec4((uGain > 0. ? smear(tOcc, uLen, jit) * uGain : vec3(0.)) + smear(tHem, uHemLen, jit) * uHemGain, 1.);
   }`,vd=class{model=1;constructor(e,t,n){let r=(e=1,t=1,n={})=>new kt(e,t,{type:g,depthBuffer:!1,...n});this.visRT=r(fd,fd,{minFilter:o,magFilter:o}),this.volumeRT=r(),this.occRT=r(),this.hemRT=r(),this.raysRT=r(),this.visMaterial=new Ci({uniforms:{...e.uniforms,uPlateCos:{value:Array(40).fill(1)},uOpacity:{value:1},uSoft:{value:.5}},depthTest:!1,depthWrite:!1,vertexShader:ld,fragmentShader:md}),this.march=new Ci({uniforms:{tVis:{value:this.visRT.texture},tPlateView:{value:t.texture},uClipToOrb:{value:new Mt},uCamOrb:{value:new K},uGain:{value:1},uLen:{value:.85},uOpacity:{value:1},uG:{value:.3},uS:{value:1},uSoft:{value:.5}},depthTest:!1,depthWrite:!1,vertexShader:ld,fragmentShader:hd}),this.light={uLight:{value:new G(.5,.5)},uHalf:{value:new G(.2,.3)},uCoreDepth:{value:1}},this.source=new Ci({uniforms:{...n,...this.light,tPlateView:{value:t.texture},uRayAmount:{value:7}},depthTest:!1,depthWrite:!1,vertexShader:ld,fragmentShader:gd}),this.smear=new Ci({uniforms:{...this.light,tOcc:{value:this.occRT.texture},tHem:{value:this.hemRT.texture},uLen:{value:.85},uGain:{value:1},uHemLen:{value:.85},uHemGain:{value:1}},depthTest:!1,depthWrite:!1,vertexShader:ld,fragmentShader:_d}),this.scenes={vis:ud(this.visMaterial),march:ud(this.march),source:ud(this.source),smear:ud(this.smear)},e.onBuild.add(e=>{let t=this.visMaterial.uniforms.uPlateCos.value;e.plates.slice(0,40).forEach((e,n)=>t[n]=Math.cos(Math.min(Math.PI,e.alpha+.06)))}),this._m=new Mt}setSize(e,t){for(let n of[this.volumeRT,this.occRT,this.hemRT,this.raysRT])n.setSize(Math.ceil(e/2),Math.ceil(t/2))}update(e){let{v:t}=e,n=Math.min(1,Math.max(0,t.shellOpacity)),r=this.smear.uniforms,i=this.march.uniforms;r.uLen.value=t.rayLength,r.uHemLen.value=t.hemLength,r.uGain.value=this.model?0:t.rays,r.uHemGain.value=t.hemRays*.52,i.uS.value=t.shellSize,i.uSoft.value=t.raySoft,i.uGain.value=(this.model?t.rays:0)*.55,i.uLen.value=t.rayLength,i.uOpacity.value=n,this.visMaterial.uniforms.uSoft.value=t.raySoft,this.visMaterial.uniforms.uOpacity.value=n,this.source.uniforms.uRayAmount.value=t.rayAmount}render(e,t,n){if(this.model){n.updateMatrixWorld();let r=this.march.uniforms;r.uClipToOrb.value.multiplyMatrices(t.projectionMatrix,t.matrixWorldInverse).multiply(n.matrixWorld).invert(),r.uCamOrb.value.setFromMatrixPosition(t.matrixWorld).applyMatrix4(this._m.copy(n.matrixWorld).invert()),e.setRenderTarget(this.visRT),e.render(this.scenes.vis,dd),e.setRenderTarget(this.volumeRT),e.render(this.scenes.march,dd)}else e.setRenderTarget(this.volumeRT),e.setClearColor(0,0),e.clear(),e.setRenderTarget(this.occRT),e.render(this.scenes.source,dd);e.setRenderTarget(this.raysRT),e.render(this.scenes.smear,dd),e.setRenderTarget(null)}},yd=[.3,.62,1.3],bd=`
   attribute float aKind, aSeed, aB, aEdge, aPhase;
@@ -5018,9 +5019,9 @@ void main() {
   uniform vec2 uLight; uniform float uAspect, uLit, uCoreLight, uOpacity, uCoreDepth;
   vec3 soft(sampler2D t){
     vec2 px = 1. / vec2(textureSize(t, 0)); vec3 c = vec3(0.);
-    for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++)
-      c += texture2D(t, vUv + vec2(float(i), float(j)) * px).rgb * (3. - abs(float(i))) * (3. - abs(float(j)));
-    return c / 81.;
+    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++)
+      c += texture2D(t, vUv + vec2(float(i), float(j)) * px).rgb * (2. - abs(float(i))) * (2. - abs(float(j)));
+    return c / 16.;
   }
   void main(){
     vec2 q = (vUv - uLight) * vec2(uAspect, 1.);
