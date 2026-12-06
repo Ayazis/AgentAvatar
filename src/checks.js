@@ -54,8 +54,7 @@ async function gpuEval(glsl, fnBody, uniforms, points) {
 }
 const rnd = mulberry32(3), pts = Array.from({ length: 64 }, () => [rnd() * 4 - 2, rnd() * 4 - 2, rnd() * 4 - 2]);
 rosie.air.shock(1); rosie.air.waves[0].r = 1;
-settings.set('flowTurb', 1); settings.set('flowStir', 1);
-rosie.air.stir.on = true; rosie.air.stir.v.set(1, .5, 0);
+settings.set('flowTurb', 1);
 for (let i = 0; i < 3; i++) rosie.frame(1 / 30);
 const airGPU = await gpuEval(AIR_GLSL, 'gl_FragColor = vec4(airFlow(p) + airShock(p), 1.);', rosie.air.uniforms, pts);
 let worst = 0;
@@ -69,12 +68,12 @@ dirs.forEach((d, i) => { for (let k = 0; k < Math.min(4, sh.count); k++) worst =
 report('the plates are the same in JavaScript and on the GPU', worst < 2e-3, `largest difference ${worst.toExponential(1)}`);
 
 // 3. no NaN: every slider at its maximum, then its minimum, with bursts and taps
-const blocks = [['swirls', 0, ROWS.ribbonRows], ['swirl dust', ROWS.dust, ROWS.flow - ROWS.dust], ['flow dust', ROWS.flow, ROWS.spark - ROWS.flow],
+const blocks = [['swirls', 0, ROWS.ribbonRows], ['swirl dust', ROWS.dust, ROWS.flow - ROWS.dust],
                 ['sparks', ROWS.spark, ROWS.halo - ROWS.spark], ['halo dust', ROWS.halo, 17]];
 const bad = [];
 for (const end of ['max', 'min']) {
   for (const k of STATE_KEYS) settings.set(k, PARAMS[k][end]);
-  settings.set('power', 1); settings.set('ribCount', 3); settings.set('flowAmount', 3000);
+  settings.set('power', 1); settings.set('ribCount', 3);
   rosie.burst(); rosie.tap();
   for (let i = 0; i < 40; i++) rosie.frame(1 / 30);
   for (const [name, row, n] of blocks) for (const which of [0, 1, 2, 3]) {

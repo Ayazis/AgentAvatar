@@ -1,10 +1,9 @@
-// The air: one velocity field round the core that everything moving lives in. The flow dust rides it fully; the
-// sparks, swirls, swirl dust, halo dust and wisps follow it as much as their Flow sliders say; and the shockwaves of
+// The air: one velocity field round the core that everything moving lives in. The sparks, swirls, swirl dust, halo dust and wisps follow it as much as their Flow sliders say; and the shockwaves of
 // bursts and taps push every particle (and, through the shell, every plate) as they pass.
 //
 //  - flow: In (the core sucks), Out (it blows), Dipole (in at one pole, out at the other, looping round outside like
 //    a magnet's field lines) or Breathe (the breath sets the way). A twist about the axis makes it spiral.
-//  - turbulence (a cheap curl field), the air the turning shell drags round, and the pointer stirring it
+//  - turbulence (a cheap curl field) and the air the turning shell drags round
 //  - shockwaves: pressure rings running out from the core at 2.8 units a second
 //
 // The field is written twice, in JavaScript (vel, for the few things moved on the CPU: the wisps' heads) and in GLSL
@@ -25,9 +24,7 @@ export class Air {
       uAirMode: { value: 2 }, uAirAxis: { value: new THREE.Vector3(0, 1, 0) }, uAirStrength: { value: 0 }, uAirSign: { value: 1 },
       uAirTwist: { value: 0 }, uAirTurb: { value: 0 }, uAirTime: { value: 0 }, uAirDrag: { value: 0 }, uAirSpinAx: { value: new THREE.Vector3(0, 1, 0) },
       uWaves: { value: Array.from({ length: MAX_WAVES }, () => new THREE.Vector2(0, 0)) },
-      uStirOn: { value: 0 }, uStirO: { value: new THREE.Vector3() }, uStirD: { value: new THREE.Vector3(0, 0, -1) }, uStirV: { value: new THREE.Vector3() }, uStirK: { value: 0 },
     };
-    this.stir = { on: false, o: new THREE.Vector3(), d: new THREE.Vector3(0, 0, -1), v: new THREE.Vector3() };
   }
 
   /** A pressure ring from the core, this strong (about 1). */
@@ -60,15 +57,12 @@ export class Air {
     this.turb = v.flowTurb; this.time = t;
     this.dragRate = v.shellDrag * spinRate * 1.5;
     this.spinAx = spinAx;
-    this.stirK = v.flowStir;
 
     const u = this.uniforms;
     u.uAirMode.value = this.mode; u.uAirAxis.value.set(this.ax, this.ay, this.az); u.uAirStrength.value = this.strength;
     u.uAirSign.value = this.sign; u.uAirTwist.value = this.twist; u.uAirTurb.value = this.turb; u.uAirTime.value = t;
     u.uAirDrag.value = this.dragRate; u.uAirSpinAx.value.copy(spinAx);
     u.uWaves.value.forEach((w, i) => { const s = this.waves[i]; w.set(s ? s.r : 0, s ? s.a : 0); });
-    const s = this.stir;
-    u.uStirOn.value = s.on ? 1 : 0; u.uStirO.value.copy(s.o); u.uStirD.value.copy(s.d); u.uStirV.value.copy(s.v); u.uStirK.value = this.stirK;
   }
 
   /** The air at (x, y, z): the flow in vx, vy, vz, and the shockwaves' push on their own in sx, sy, sz. */
@@ -99,13 +93,6 @@ export class Air {
       const d = (r - 1) / .35, f = this.dragRate * Math.exp(-d * d), s = this.spinAx;
       vx += (s.y * z - s.z * y) * f; vy += (s.z * x - s.x * z) * f; vz += (s.x * y - s.y * x) * f;
     }
-    const s = this.stir;
-    if (s.on && this.stirK > 0) {
-      const ox = x - s.o.x, oy = y - s.o.y, oz = z - s.o.z, along = ox * s.d.x + oy * s.d.y + oz * s.d.z;
-      const qx = ox - s.d.x * along, qy = oy - s.d.y * along, qz = oz - s.d.z * along;
-      const f = this.stirK * Math.exp(-(qx * qx + qy * qy + qz * qz) / .12);
-      vx += s.v.x * f; vy += s.v.y * f; vz += s.v.z * f;
-    }
     let p = 0;
     for (const w of this.waves) { const d = (r - w.r) / .3; p += w.a * 3.5 * Math.exp(-d * d); }
     this.sx = nx * p; this.sy = ny * p; this.sz = nz * p;
@@ -116,8 +103,8 @@ export class Air {
 /** GLSL: airFlow(p) and airShock(p), the same as Air.vel, with Air.uniforms. */
 export const AIR_GLSL = `
   uniform int uAirMode;
-  uniform vec3 uAirAxis, uAirSpinAx, uStirO, uStirD, uStirV;
-  uniform float uAirStrength, uAirSign, uAirTwist, uAirTurb, uAirTime, uAirDrag, uStirOn, uStirK;
+  uniform vec3 uAirAxis, uAirSpinAx;
+  uniform float uAirStrength, uAirSign, uAirTwist, uAirTurb, uAirTime, uAirDrag;
   uniform vec2 uWaves[${MAX_WAVES}];
   vec3 airFlow(vec3 p){
     float r = max(length(p), 1e-4); vec3 n = p / r, A = uAirAxis, d;
@@ -140,10 +127,6 @@ export const AIR_GLSL = `
       v += c * a;
     }
     if (uAirDrag != 0.) { float q = (r - 1.) / .35; v += cross(uAirSpinAx, p) * uAirDrag * exp(-q * q); }
-    if (uStirOn > .5 && uStirK > 0.) {
-      vec3 o = p - uStirO; vec3 q = o - uStirD * dot(o, uStirD);
-      v += uStirV * uStirK * exp(-dot(q, q) / .12);
-    }
     return v;
   }
   vec3 airShock(vec3 p){

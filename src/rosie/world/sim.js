@@ -210,7 +210,7 @@ export class Sim {
     this.#haloClock += dt * (1 + 2 * v.energy);
     Object.assign(this.#values, {
       uDt: Math.min(dt, .05), uTime: t, uSeed: (this.#seed = (this.#seed * 1.618 + .37) % 97), uInit: this.#init ? 1 : 0, uEnergy: v.energy, uTempo: tempo,
-      uFlowSpeed: v.flowSpeed, uInertia: v.flowInertia, uHeat: v.flowHeat, uBounce: v.flowBounce, uFollowSparks: v.flowSparks,
+      uFollowSparks: v.flowSparks,
       uFollowRibbons: v.flowRibbons, uFollowHalo: v.flowHalo ?? .3, uHitChance: v.hitChance, uHitLife: v.hitLife, uHitOn: v.hitGlow > 0 ? 1 : 0,
       uSparkK: Math.min(2, F.mod.sparks), uHaloClock: this.#haloClock, uDustN: counts.dust, uFlowN: counts.flow, uSparkN: counts.spark, uHaloN: counts.halo,
     });

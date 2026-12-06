@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { Settings } from './brain/settings.js';
 import { Brain } from './brain/brain.js';
-import { STATES, MAX_FLOW } from './brain/schema.js';
+import { STATES } from './brain/schema.js';
 import { Shell } from './world/shell.js';
 import { Air } from './world/air.js';
 import { Paths } from './world/paths.js';
@@ -26,7 +26,6 @@ import { Backdrop } from './render/backdrop.js';
 import { Resolution, Tier } from './render/quality.js';
 
 const _q = new THREE.Quaternion(), _twist = new THREE.Quaternion(), _inv = new THREE.Quaternion(), _a = new THREE.Vector3(), _e = new THREE.Euler();
-const _ray = new THREE.Raycaster(), _ndc = new THREE.Vector2(), _p = new THREE.Vector3(), _m = new THREE.Matrix4();
 const UP = new THREE.Vector3(0, 1, 0), RIGHT = new THREE.Vector3(1, 0, 0);
 const REBUILD = ['count', 'shape', 'shapeSize', 'gap', 'density', 'petalLayout'];
 
@@ -45,14 +44,12 @@ export class Rosie {
 
   /** The view zoom (1: the whole stage). */
   get zoom() { return this.stage.zoom; }
-  /** Where the pointer is over the canvas, -1 .. 1, or null (set by input.js; it stirs the air). */
-  pointer = null;
   /** The drag (input.js): dx, dy turns since the last frame, vx, vy the spin after a throw, q how she is turned. */
   drag = { dx: 0, dy: 0, vx: 0, vy: 0, active: false, q: new THREE.Quaternion() };
   /** The right-drag: turns the whole orb, which stays where it is put. */
   view = { dx: 0, dy: 0 };
 
-  #turn = 0; #stirLast = null; #running = false; #clock = new THREE.Clock(false); #shellKey = '';
+  #turn = 0; #running = false; #clock = new THREE.Clock(false); #shellKey = '';
   #recoil = { p: new THREE.Vector3(), v: new THREE.Vector3() };
 
   constructor(canvas, { settings, random } = {}) {
@@ -172,7 +169,6 @@ export class Rosie {
     this.core.group.rotation.y = -this.#turn * .6 + yaw;
 
     // the air, then the recoil: shockwaves jolt her, the flow's exhaust pushes her, a spring brings her back
-    this.#stir(dt, v);
     const spinAx = new THREE.Vector3(0, 1, 0).applyQuaternion(this.spin.quaternion);
     this.air.update(F, spinAx, v.spin * tempo + drag.vx);
     const rc = this.#recoil;
@@ -194,29 +190,13 @@ export class Rosie {
     const lo = high ? 1 : .5;
     this.counts = {
       ribbons: counts.ribbons.map(n => Math.ceil(n * lo)), dust: Math.round(counts.dust * lo),
-      flow: Math.min(MAX_FLOW, Math.round(v.flowAmount * lo)), spark: high ? 1100 : 700, halo: high ? 4200 : 2600,
+      flow: 0, spark: high ? 1100 : 700, halo: high ? 4200 : 2600,
     };
     this.wispHits.update(F);
     this.wisps.update(F);
     this.arcs.update(F);
     this.sim.step(F, this.counts);
     this.stage.rays.model = high ? 1 : 0;
-  }
-
-  // the pointer: a ray from the camera into the orb's frame, and how fast it moves there
-  #stir(dt, v) {
-    const s = this.air.stir;
-    if (this.pointer && v.flowStir > 0) {
-      this.orb.updateMatrixWorld();
-      _ray.setFromCamera(_ndc.set(this.pointer.x, this.pointer.y), this.stage.camera);
-      _m.copy(this.orb.matrixWorld).invert();
-      s.o.copy(_ray.ray.origin).applyMatrix4(_m);
-      s.d.copy(_ray.ray.direction).transformDirection(_m);
-      _p.copy(s.o).addScaledVector(s.d, -s.o.dot(s.d));
-      if (this.#stirLast && dt > 0) s.v.subVectors(_p, this.#stirLast).divideScalar(dt).clampLength(0, 6); else s.v.set(0, 0, 0);
-      this.#stirLast = (this.#stirLast || new THREE.Vector3()).copy(_p);
-      s.on = true;
-    } else { s.on = false; this.#stirLast = null; }
   }
 
   #draw(F) {

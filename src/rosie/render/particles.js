@@ -7,7 +7,7 @@ import { SIM_W, SIM_H, ROWS, HALO_BIG } from '../world/sim.js';
 import { PATHS_GLSL, PALETTE_GLSL, RIB_PER, DUST_MAX } from '../world/paths.js';
 import { HASH_GLSL } from '../world/random.js';
 import { MARGIN_GLSL } from '../world/plates.js';
-import { MAX_RIBBONS, MAX_FLOW } from '../brain/schema.js';
+import { MAX_RIBBONS } from '../brain/schema.js';
 
 const SIM = SIM_READ_GLSL(SIM_W);
 const ids = (n, trail = 1) => {
@@ -74,47 +74,6 @@ const DUST_VERT = `
     vCol *= 1. - plateHide(gl_Position, -mv.z);
     gl_PointSize = (1. + hash(id, 24.) * 2.) * 1.7 * (1. - aK * .22) * uSize * uPx * (uDist / -mv.z);
   }`;
-
-// ---------------------------------------------------------------- flow dust and its streaks
-const FLOW_VERT = `
-  attribute float aI;
-  uniform float uPower, uSize, uPx, uDist, uFlowBright, uFlowN;
-  varying vec3 vCol; varying float vHot;
-  ${SIM} ${HASH_GLSL}
-  void main(){
-    float id = ${ROWS.flow * SIM_W}. + aI;
-    vec4 s0 = sim0(id), s1 = sim1(id);
-    if (aI >= uFlowN || s0.w < 0.) { ${OFF} }
-    float r = length(s0.xyz), seed = hash(id, 41.);
-    float b = pow(max(sin(clamp(s0.w, 0., 1.) * 3.1415), 0.), 1.2) * (.6 + .5 / (r + .3));
-    vec3 col = seed < .25 ? vec3(2., 1.1, .45) : mix(vec3(.5, .9, 2.), vec3(1.3, 1.6, 2.2), fract(seed * 7.3));
-    col = mix(col, vec3(2.6, 1., .3), clamp(s1.w, 0., 1.));
-    col *= b * uFlowBright * uPower * .45;
-    vec4 mv = modelViewMatrix * vec4(s0.xyz, 1.);
-    gl_Position = projectionMatrix * mv;
-    col *= 1. - plateHide(gl_Position, -mv.z);
-    gl_PointSize = (1. + 1.2 * fract(seed * 3.1)) * uSize * uPx * (uDist / -mv.z);
-    vHot = b * .7;
-    vCol = col;
-  }`;
-const STREAK_VERT = `
-  attribute float aI, aK;
-  uniform float uPower, uFlowBright, uTrail, uFlowN;
-  varying float vB;
-  ${HIDE_GLSL} ${SIM}
-  // two segments a particle: head -> middle, middle -> end (aK 0, 1 | 2, 3), brightest at the head
-  void main(){
-    float id = ${ROWS.flow * SIM_W}. + aI;
-    vec4 s0 = sim0(id);
-    if (aI >= uFlowN || s0.w < 0.) { gl_Position = vec4(2., 2., 2., 1.); vB = 0.; return; }
-    vec3 p = aK < .5 ? s0.xyz : aK < 2.5 ? sim2(id).xyz : sim3(id).xyz;
-    float fade = max(0., sin(min(1., s0.w) * 3.1416)) * (.6 + .5 / (length(s0.xyz) + .3));
-    float along = aK < .5 ? .5 : aK < 2.5 ? .28 : 0.;
-    vec4 mv = modelViewMatrix * vec4(p, 1.);
-    gl_Position = projectionMatrix * mv;
-    vB = fade * along * uPower * uFlowBright * uTrail * 1.4 * (1. - plateHide(gl_Position, -mv.z));
-  }`;
-const STREAK_FRAG = `varying float vB; void main(){ gl_FragColor = vec4(vec3(.55, .95, 2.2) * vB, 0.); }`;
 
 // ---------------------------------------------------------------- sparks and halo dust
 const SPARK_VERT = `
@@ -236,8 +195,8 @@ export class Particles {
     this.sim = sim;
     const S = { tS0: { value: null }, tS1: { value: null }, tS2: { value: null }, tS3: { value: null } };
     this.simUniforms = S;
-    this.uniforms = { ...G, ...S, ...paths.uniforms, uRibN: sim.uniforms.uRibN, uBreath: { value: 0 }, uDustBright: { value: 1 }, uFlowBright: { value: 1 },
-      uTrail: { value: 1 }, uFlowN: { value: 0 }, uSparkGlow: { value: 1 }, uSparkN: { value: 1100 }, uHaloN: { value: 4200 },
+    this.uniforms = { ...G, ...S, ...paths.uniforms, uRibN: sim.uniforms.uRibN, uBreath: { value: 0 }, uDustBright: { value: 1 },
+      uSparkGlow: { value: 1 }, uSparkN: { value: 1100 }, uHaloN: { value: 4200 },
       uHitGlow: { value: 1 }, uHitSize: { value: 1 }, uWarm: { value: 0 } };
     this.group = new THREE.Group();
     this.ribbons = Array.from({ length: MAX_RIBBONS }, (_, b) => {
@@ -245,15 +204,11 @@ export class Particles {
       return points(ids(RIB_PER, 3), m);
     });
     this.dust = points(ids(DUST_MAX, 2), pointsMaterial(this.uniforms, DUST_VERT));
-    this.flow = points(ids(MAX_FLOW), pointsMaterial(this.uniforms, FLOW_VERT));
-    this.streaks = new THREE.LineSegments(ids(MAX_FLOW, 4), new THREE.ShaderMaterial({ uniforms: this.uniforms,
-      vertexShader: STREAK_VERT, fragmentShader: STREAK_FRAG, ...ADDITIVE, depthTest: false, depthWrite: false, transparent: true }));
-    this.streaks.frustumCulled = false;
     this.sparks = points(ids(1100), pointsMaterial(this.uniforms, SPARK_VERT));
     this.halo = points(ids(4200), pointsMaterial(this.uniforms, HALO_VERT));
     this.hits = points(ids(SIM_W * SIM_H), new THREE.ShaderMaterial({ uniforms: { ...this.uniforms, ...shell.uniforms },
       vertexShader: HIT_VERT, fragmentShader: HIT_FRAG, ...ADDITIVE, depthTest: false, depthWrite: false, transparent: true }));
-    this.group.add(...this.ribbons, this.dust, this.streaks, this.flow, this.sparks, this.halo, this.hits);
+    this.group.add(...this.ribbons, this.dust, this.sparks, this.halo, this.hits);
   }
 
   update(F) {
@@ -261,15 +216,12 @@ export class Particles {
     const [t0, t1, t2, t3] = this.sim.textures;
     this.simUniforms.tS0.value = t0; this.simUniforms.tS1.value = t1; this.simUniforms.tS2.value = t2; this.simUniforms.tS3.value = t3;
     u.uBreath.value = drivers.breath;
-    u.uDustBright.value = v.dustBright; u.uFlowBright.value = v.flowBright; u.uTrail.value = v.flowTrail;
-    u.uFlowN.value = c.flow; u.uSparkN.value = c.spark; u.uHaloN.value = c.halo;
+    u.uDustBright.value = v.dustBright;
+    u.uSparkN.value = c.spark; u.uHaloN.value = c.halo;
     u.uSparkGlow.value = mod.sparks;
     u.uHitGlow.value = v.hitGlow; u.uHitSize.value = v.hitSize; u.uWarm.value = +b.hitColor;
     this.ribbons.forEach((o, i) => { o.visible = c.ribbons[i] > 0; o.geometry.setDrawRange(0, c.ribbons[i] * 3); });
     this.dust.geometry.setDrawRange(0, c.dust * 2);
-    this.flow.geometry.setDrawRange(0, c.flow);
-    this.streaks.visible = v.flowTrail > .01;
-    this.streaks.geometry.setDrawRange(0, c.flow * 4);
     this.sparks.geometry.setDrawRange(0, c.spark);
     this.halo.geometry.setDrawRange(0, c.halo);
     this.hits.visible = v.hitGlow > 0;

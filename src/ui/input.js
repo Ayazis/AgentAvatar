@@ -10,7 +10,7 @@ const THROW = .35;      // how much of the pointer's speed she takes on
 const MAX_SPIN = 8;     // radians per second, the fastest throw
 const HOLD = 380;       // ms a touch must stay still to become a right-drag
 
-/** @param orb  a Rosie (its drag, view, pointer, zoom and tap) */
+/** @param orb  a Rosie (its drag, view, zoom and tap) */
 export function bindInput(canvas, orb, setZoom) {
   const drag = orb.drag;
   const touches = new Map();   // pointerId -> { x, y }
@@ -78,10 +78,5 @@ export function bindInput(canvas, orb, setZoom) {
     drag.vy = clamp((e.clientY - first.y) / dt * PER_PX * THROW);
   };
   canvas.addEventListener('pointerup', up);
-  // where the pointer is, for stirring the air (see FlowField.stir)
-  const at = e => { const r = canvas.getBoundingClientRect(); orb.pointer = { x: (e.clientX - r.left) / r.width * 2 - 1, y: -((e.clientY - r.top) / r.height * 2 - 1) }; };
-  canvas.addEventListener('pointermove', at);
-  canvas.addEventListener('pointerdown', at);
-  canvas.addEventListener('pointerleave', () => { orb.pointer = null; });
   canvas.addEventListener('pointercancel', up);
 }
