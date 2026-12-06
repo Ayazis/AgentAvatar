@@ -78,6 +78,27 @@ const DUST_VERT = `
     gl_PointSize = size * 1.7 * uSize * uPx * (uDist / -mv.z);
   }`
 
+// the dust's trails: a mote moving fast (in a plate's backdraft or edge vortex) draws a streak back to its trail's
+// tail, which chases it along the path it took, so the swirls behind the plates show; a calm mote draws nothing here
+const DUST_TRAIL_VERT = `
+  attribute float aI, aK;
+  uniform float uPower, uDustBright, uDustN, uDustTrail;
+  varying float vB;
+  ${HIDE_GLSL} ${SIM} ${HASH_GLSL}
+  void main(){
+    float id = ${ROWS.dust * SIM_W}. + aI;
+    vec4 s0 = sim0(id), s2 = sim2(id);
+    vec3 back = s2.xyz - s0.xyz;                                          // to its tail, which chases it along its path
+    float len = length(back);
+    if (aI >= uDustN || s0.w <= 0. || uDustTrail <= 0. || len < .03) { gl_Position = vec4(2., 2., 2., 1.); vB = 0.; return; }
+    vec3 p = s0.xyz + back * min(uDustTrail, 3.) * aK;                    // head (aK 0) -> tail (aK 1)
+    vec4 mv = modelViewMatrix * vec4(p, 1.);
+    gl_Position = projectionMatrix * mv;
+    vB = smoothstep(.03, .15, len) * (1. - aK) * uDustBright * uPower * min(uDustTrail, 1.) * .9 * (.5 + .5 * hash(id, 22.))
+       * smoothstep(0., .15, s0.w) * (1. - plateHide(gl_Position, -mv.z));
+  }`
+const DUST_TRAIL_FRAG = `varying float vB; void main(){ gl_FragColor = vec4(vec3(.85, .88, .95) * vB, 0.); }`;
+
 // ---------------------------------------------------------------- sparks
 const SPARK_VERT = `
   attribute float aI;
@@ -174,7 +195,7 @@ export class Particles {
     this.simUniforms = S;
     this.uniforms = { ...G, ...S, ...paths.uniforms, uRibN: sim.uniforms.uRibN, uBreath: { value: 0 }, uDustBright: { value: 1 },
       uSparkGlow: { value: 1 }, uSparkN: { value: 1100 },
-      uDustN: { value: 0 }, uDustMin: { value: 1 }, uDustMax: { value: 3 }, uDustSpread: { value: .5 },
+      uDustN: { value: 0 }, uDustTrail: { value: 1 }, uDustMin: { value: 1 }, uDustMax: { value: 3 }, uDustSpread: { value: .5 },
       uHitGlow: { value: 1 }, uHitSize: { value: 1 }, uWarm: { value: 0 } };
     this.group = new THREE.Group();
     this.ribbons = Array.from({ length: MAX_RIBBONS }, (_, b) => {
@@ -182,10 +203,13 @@ export class Particles {
       return points(ids(RIB_PER, 3), m);
     });
     this.dust = points(ids(DUST_MAX), pointsMaterial(this.uniforms, DUST_VERT));
+    this.dustTrails = new THREE.LineSegments(ids(DUST_MAX, 2), new THREE.ShaderMaterial({ uniforms: this.uniforms,
+      vertexShader: DUST_TRAIL_VERT, fragmentShader: DUST_TRAIL_FRAG, ...ADDITIVE, depthTest: false, depthWrite: false, transparent: true }));
+    this.dustTrails.frustumCulled = false;
     this.sparks = points(ids(1100), pointsMaterial(this.uniforms, SPARK_VERT));
     this.hits = points(ids(SIM_W * SIM_H), new THREE.ShaderMaterial({ uniforms: { ...this.uniforms, ...shell.uniforms },
       vertexShader: HIT_VERT, fragmentShader: HIT_FRAG, ...ADDITIVE, depthTest: false, depthWrite: false, transparent: true }));
-    this.group.add(...this.ribbons, this.dust, this.sparks, this.hits);
+    this.group.add(...this.ribbons, this.dust, this.dustTrails, this.sparks, this.hits);
   }
 
   update(F) {
@@ -200,6 +224,9 @@ export class Particles {
     u.uHitGlow.value = v.hitGlow; u.uHitSize.value = v.hitSize; u.uWarm.value = +b.hitColor;
     this.ribbons.forEach((o, i) => { o.visible = c.ribbons[i] > 0; o.geometry.setDrawRange(0, c.ribbons[i] * 3); });
     this.dust.geometry.setDrawRange(0, c.dust);
+    u.uDustTrail.value = v.dustTrail ?? 1;
+    this.dustTrails.visible = u.uDustTrail.value > 0;
+    this.dustTrails.geometry.setDrawRange(0, c.dust * 2);
     this.sparks.geometry.setDrawRange(0, c.spark);
     this.hits.visible = v.hitGlow > 0;
   }

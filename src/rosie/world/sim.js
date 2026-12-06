@@ -5,8 +5,8 @@
 //
 // Textures, per particle:   T0 = position (orb frame), and life (sparks) or how far grown (the rest)
 //                           T1 = where its path or home was last frame (velocity unused), and held by a plate
-//                           T2 = the hit flash in w: 0 none, else how far it has faded
-//                           T3 = velocity (dust)
+//                           T2 = the hit flash in w: 0 none, else how far it has faded; the dust's trail tail in xyz
+//                           T3 = velocity (dust), the plates' lean, eased (swirls)
 import * as THREE from 'three';
 import { MAX_RIBBONS } from '../brain/schema.js';
 import { WALLS_GLSL } from './shell.js';
@@ -73,12 +73,14 @@ const FRAG = `
     if (row < ${ROWS.dust}.) {                                              // ---- swirls
       int b = int(row) / ${ROWS.ribbonRows};
       float i = id - float(b * ${ROWS.ribbonRows * SIM_W});
-      if (i >= uRibN[b] || uBandD[b].w < .5) { s0 = vec4(0.); s1 = vec4(0.); s2.w = 0.; }
+      if (i >= uRibN[b] || uBandD[b].w < .5) { s0 = vec4(0.); s1 = vec4(0.); s2.w = 0.; s3 = vec4(0.); }
       else {
         float e = ribOut(b, id);
         vec3 raw = ribbonPath(b, id, 0., 0.) * e;
-        float stir; vec3 wind = plateWind(raw, stir);                     // the moving plates lean the path too
-        raw += airFlow(raw) * uFollowRibbons * .4 + wind * min(1., uFollowRibbons * 2.) * .3 + airShock(raw) * .3;
+        // the moving plates lean the path too, eased in and out (T3) so passing an edge or a vortex doesn't jerk it
+        float stir; vec3 wind = plateWind(raw, stir);
+        s3.xyz += (wind * min(1., uFollowRibbons * 2.) * .3 - s3.xyz) * (1. - exp(-uDt * 1.5));
+        raw += airFlow(raw) * uFollowRibbons * .4 + s3.xyz + airShock(raw) * .3;
         follow(raw, id, 3., uDt * .5 * max(.3, uTempo), .02, s0, s1, s2);
         s0.w = min(1., s0.w + uDt / .5);
       }
@@ -98,7 +100,7 @@ const FRAG = `
         float kk = hash(id, 34.) * TAU, dc = uDustClock * .25;
         vec3 want = d * aR + vec3(sin(dc * .9 + kk), sin(dc * .7 + kk * 1.7), sin(dc * .8 + kk * 2.3)) * .05;
         float g = min(1., max(s0.w, 0.) + uDt / 1.6);
-        if (uInit > .5 || s0.w <= 0.) { s0 = vec4(want * (uInit > .5 ? 1. : .2), max(uInit, 1e-3)); s1 = vec4(want, 0.); s3 = vec4(0.); }
+        if (uInit > .5 || s0.w <= 0.) { s0 = vec4(want * (uInit > .5 ? 1. : .2), max(uInit, 1e-3)); s1 = vec4(want, 0.); s2.xyz = s0.xyz; s3 = vec4(0.); }
         else {
           vec3 p = s0.xyz, vel = s3.xyz;
           float light = pow(hash(id, 36.), 1.5), grab = .7 + 7. * light;      // how fast it takes on the air, 1/s
@@ -114,6 +116,7 @@ const FRAG = `
           float held, outside;
           vec3 q = constrainStep(p, t, uDt * .4, hashDir(id, 35.), held, outside);
           if (held > .5) { vel *= .5; if (s1.w < .5 && outside > .5) flash(s2, .02, id); }
+          s2.xyz += (q - s2.xyz) * (1. - exp(-uDt * 5.));                  // its trail's tail, chasing it along its path
           s0 = vec4(q, g); s1 = vec4(want, held); s3 = vec4(vel, 0.);
         }
       }
