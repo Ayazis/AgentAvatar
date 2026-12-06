@@ -21,10 +21,13 @@ export class Backdrop {
     this.uniforms = { uBright: { value: .5 } };
     this.object = new THREE.LineSegments(g, new THREE.ShaderMaterial({
       uniforms: { ...G, ...this.uniforms }, transparent: true, depthTest: false, depthWrite: false, ...ADDITIVE,
-      vertexShader: `attribute float aK; uniform float uBright; varying float vK; ${HIDE_GLSL}
-        void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv; vK = aK * uBright * (1. - plateHide(gl_Position, -mv.z)); }`,
+      // hidden per pixel, not per vertex: a segment is long, and per vertex the hiding was blended along it, so lines
+      // ran across the plates near their edges
+      vertexShader: `attribute float aK; uniform float uBright; varying float vK; varying vec4 vClip; varying float vDepth;
+        void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = vClip = projectionMatrix * mv; vDepth = -mv.z; vK = aK * uBright; }`,
       // alpha is extra bloom in the plates' blue (see stage.js), as v1's lines had: that is what made them glow
-      fragmentShader: `uniform float uBright; varying float vK; void main(){ gl_FragColor = vec4(vec3(.2, .15, .22) * vK, min(uBright, 1.) * step(.001, vK) * .5); }`,
+      fragmentShader: `uniform float uBright; varying float vK; varying vec4 vClip; varying float vDepth; ${HIDE_GLSL}
+        void main(){ float k = vK * (1. - plateHide(vClip, vDepth)); gl_FragColor = vec4(vec3(.2, .15, .22) * k, min(uBright, 1.) * step(.001, k) * .5); }`,
     }));
     this.object.frustumCulled = false;
   }
