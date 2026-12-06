@@ -168,7 +168,6 @@ export const GROUPS = [
     S('dustSpread', 'Size spread', 0, 1, .01, .5, { fmt: v => v < .2 ? 'mostly middling' : v > .8 ? 'mostly smallest and biggest' : v > .4 && v < .6 ? 'even' : num(v), when: p => p.dustAmount > 0 }),
     S('dustSwirl', 'Swirl', 0, 1, .01, .3, { fmt: v => v < .01 ? 'still: it hangs and drifts' : `${Math.round(v * 100)} %`, when: p => p.dustAmount > 0 }),
     S('dustSpeed', 'Speed', 0, 4, .01, { off: 1, idle: 1, working: 1.07 }, { fmt: paced, when: p => p.dustAmount > 0 }),
-    S('dustTrail', 'Trails', 0, 3, .01, 1, { fmt: offOr(times), when: p => p.dustAmount > 0 }),
     { note: 'Swirl turns the dust slowly round her, all one way; Speed is how fast it drifts and swirls. The air (Flow), shockwaves and the breath move it too.', when: p => p.dustAmount > 0 },
   ] },
   { id: 'flow', label: 'Flow', icon: 'flow', off: ['flowStrength'], items: [

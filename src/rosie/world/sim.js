@@ -5,7 +5,7 @@
 //
 // Textures, per particle:   T0 = position (orb frame), and life (sparks) or how far grown (the rest)
 //                           T1 = where its path or home was last frame (velocity unused), and held by a plate
-//                           T2 = the hit flash in w: 0 none, else how far it has faded; the dust's trail tail in xyz
+//                           T2 = the hit flash in w: 0 none, else how far it has faded
 //                           T3 = velocity (dust), the plates' lean, eased (swirls)
 import * as THREE from 'three';
 import { MAX_RIBBONS } from '../brain/schema.js';
@@ -117,7 +117,6 @@ const FRAG = `
           float held, outside;
           vec3 q = constrainStep(p, t, uDt * .4, hashDir(id, 35.), held, outside);
           if (held > .5) { vel *= .5; if (s1.w < .5 && outside > .5) flash(s2, .02, id); }
-          s2.xyz += (q - s2.xyz) * (1. - exp(-uDt * 5.));                  // its trail's tail, chasing it along its path
           s0 = vec4(q, g); s1 = vec4(want, held); s3 = vec4(vel, 0.);
         }
       }
