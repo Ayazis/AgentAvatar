@@ -99,18 +99,22 @@ const VIEW_VERT = `varying float vDepth; void main(){ vec4 mv = modelViewMatrix 
 const VIEW_FRAG = `varying float vDepth; void main(){ gl_FragColor = vec4(vDepth, 0., 0., 1.); }`;
 
 // The lining: an open plate seen from inside (or the far side through a gap) shows its inner face, lit warm by the core
-const LINING_VERT = `varying float vFace; varying float vHide;
-  ${HIDE_GLSL}
+// (hidden per pixel, not per vertex: per vertex the hiding was blended across each triangle and cut the edge into teeth)
+const LINING_VERT = `varying float vFace; varying vec4 vClip; varying float vDepth;
   void main(){
     vec4 mv = modelViewMatrix * vec4(position * .955, 1.);
     vFace = dot(normalMatrix * normalize(position), -mv.xyz);
-    gl_Position = projectionMatrix * mv;
-    vHide = plateHide(gl_Position, -mv.z - .03);
+    gl_Position = vClip = projectionMatrix * mv;
+    vDepth = -mv.z - .03;
   }`;
-const LINING_FRAG = `uniform float uOpacity, uCore, uPower; varying float vFace; varying float vHide;
+const LINING_FRAG = `uniform float uCore, uPower; varying float vFace; varying vec4 vClip; varying float vDepth;
+  ${HIDE_GLSL}
   void main(){
     if (vFace >= 0.) discard;
-    gl_FragColor = vec4(vec3(.11, .08, .13) * min(uOpacity, 1.) * (.4 + .6 * min(uCore * uPower, 1.5)) * (1. - vHide), 0.);
+    // a few taps on the half-size plate view, so the edge of a front plate crosses the lining smoothly
+    vec2 px = 1. / vec2(textureSize(tPlateView, 0)) * vClip.w * 1.5; float hide = 0.;
+    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) hide += plateHide(vClip + vec4(vec2(float(i), float(j)) * px, 0., 0.), vDepth);
+    gl_FragColor = vec4(vec3(.11, .08, .13) * min(uOpacity, 1.) * (.4 + .6 * min(uCore * uPower, 1.5)) * (1. - hide / 9.), 0.);
   }`;
 
 export class Plates {
