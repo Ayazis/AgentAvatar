@@ -77,7 +77,8 @@ const FRAG = `
       else {
         float e = ribOut(b, id);
         vec3 raw = ribbonPath(b, id, 0., 0.) * e;
-        raw += airFlow(raw) * uFollowRibbons * .4 + airShock(raw) * .3;
+        float stir; vec3 wind = plateWind(raw, stir);                     // the moving plates lean the path too
+        raw += airFlow(raw) * uFollowRibbons * .4 + wind * min(1., uFollowRibbons * 2.) * .3 + airShock(raw) * .3;
         follow(raw, id, 3., uDt * .5 * max(.3, uTempo), .02, s0, s1, s2);
         s0.w = min(1., s0.w + uDt / .5);
       }
@@ -130,7 +131,8 @@ const FRAG = `
       } else {
         vec3 p = s0.xyz; float r = max(length(p), 1e-3);
         float out_ = dl * (1.1 + .7 * spd) / r * uSparkK, turn = dl * (1.2 + spd);
-        vec3 n = p + p * out_ + turn * cross(ax, p) + (airFlow(p) * uFollowSparks + airShock(p) * .8) * uDt;
+        float stir; vec3 wind = plateWind(p, stir);                       // the moving plates sweep them along
+        vec3 n = p + p * out_ + turn * cross(ax, p) + (airFlow(p) * uFollowSparks + wind * min(1., uFollowSparks * 2.) + airShock(p) * .8) * uDt;
         float held, outside;
         vec3 q = constrainStep(p, n, uDt * (.5 + .6 * uEnergy), hashDir(id, 25.), held, outside);
         if (held > .5 && s1.w < .5 && outside > .5) flash(s2, .15, id);

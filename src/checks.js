@@ -9,6 +9,7 @@ import { Settings } from './rosie/brain/settings.js';
 import { PARAMS, STATE_KEYS } from './rosie/brain/schema.js';
 import { AIR_GLSL } from './rosie/world/air.js';
 import { MARGIN_GLSL } from './rosie/world/plates.js';
+import { WALLS_GLSL } from './rosie/world/shell.js';
 import { ROWS, SIM_W } from './rosie/world/sim.js';
 import { mulberry32 } from './rosie/world/random.js';
 
@@ -74,6 +75,21 @@ const marginGPU = await gpuEval(MARGIN_GLSL, 'vec4 m; for (int i = 0; i < 4; i++
 worst = 0;
 dirs.forEach((d, i) => { for (let k = 0; k < Math.min(4, sh.count); k++) { const m = sh.layout.margin(...d, k, sh.gap); if (m > -.3) worst = Math.max(worst, Math.abs(m - marginGPU[i * 4 + k])); } });
 report('the plates are the same in JavaScript and on the GPU', worst < 2e-3, `largest difference ${worst.toExponential(1)}`);
+
+// the plates' drag: turn and open the shell for a few frames so they move, then compare beside the plates
+settings.set('shellDrag', 2); settings.set('spin', 1); settings.set('open', .8);
+for (let i = 0; i < 5; i++) rosie.frame(1 / 30);
+// points in each plate's own frame near its centre, just off either face, taken to the orb's frame
+const beside = pts.map((p, i) => {
+  const P = sh.plates[i % sh.count], o = P.toOrb, c = P.c, r = 1 + ((i % 5) - 2) * .04;
+  const q = [c.x + p[0] * .1, c.y + p[1] * .1, c.z + p[2] * .1], l = Math.hypot(...q), [x, y, z] = q.map(v => v / l * r);
+  return [o[0] * x + o[4] * y + o[8] * z + o[12], o[1] * x + o[5] * y + o[9] * z + o[13], o[2] * x + o[6] * y + o[10] * z + o[14]];
+});
+const windGPU = await gpuEval(WALLS_GLSL, 'float st; gl_FragColor = vec4(plateWind(p, st), 1.);', sh.uniforms, beside);
+worst = 0; let fastest = 0;
+beside.forEach((p, i) => { sh.plateWind(...p); fastest = Math.max(fastest, Math.hypot(sh.wx, sh.wy, sh.wz)); worst = Math.max(worst, Math.hypot(sh.wx - windGPU[i * 4], sh.wy - windGPU[i * 4 + 1], sh.wz - windGPU[i * 4 + 2])); });
+report('the plates drag the air the same in JavaScript and on the GPU', worst < 1e-3 && fastest > .05, `largest difference ${worst.toExponential(1)}, fastest ${fastest.toFixed(2)}`);
+settings.resetAll(); settings.set('quality', 1);
 
 // 3. no NaN: every slider at its maximum, then its minimum, with bursts and taps
 const blocks = [['swirls', 0, ROWS.ribbonRows], ['dust', ROWS.dust, ROWS.spark - ROWS.dust], ['sparks', ROWS.spark, ROWS.end - ROWS.spark]];

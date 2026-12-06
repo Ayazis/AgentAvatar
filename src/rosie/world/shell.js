@@ -342,6 +342,31 @@ export class Shell {
     p.rx = rx; p.ry = ry; p.rz = rz; p.seen = this.#frame;
     return p.held;
   }
+  /**
+   * The air the moving plates drag along at (x, y, z), the same as plateWind in WALLS_GLSL: right beside a plate the
+   * air moves as that bit of the plate moves, times Shell drags the air. Result in wx, wy, wz.
+   */
+  plateWind(x, y, z) {
+    let wx = 0, wy = 0, wz = 0;
+    const L = this.layout, drag = this.uniforms.uPlateDrag.value, dt = this.uniforms.uPlateDt.value;
+    if (drag > 0) for (let i = 0; i < this.count; i++) {
+      const P = this.plates[i], e = P.fromOrb, c = P.c;
+      const qx = e[0] * x + e[4] * y + e[8] * z + e[12], qy = e[1] * x + e[5] * y + e[9] * z + e[13], qz = e[2] * x + e[6] * y + e[10] * z + e[14];
+      const r = Math.max(Math.hypot(qx, qy, qz), 1e-5), nx = qx / r, ny = qy / r, nz = qz / r;
+      if (nx * c.x + ny * c.y + nz * c.z < FACING) continue;
+      const k = Math.hypot(e[0], e[1], e[2]), dist = (r - 1) / k, fall = Math.exp(-dist * dist / .012);
+      if (fall < .01) continue;
+      const cov = smooth(-.1, .02, L.margin(nx, ny, nz, i, this.gap));
+      if (cov <= 0) continue;
+      const o = P.toOrb, b = P.prevToOrb;
+      const vx = ((o[0] - b[0]) * nx + (o[4] - b[4]) * ny + (o[8] - b[8]) * nz + o[12] - b[12]) / dt;
+      const vy = ((o[1] - b[1]) * nx + (o[5] - b[5]) * ny + (o[9] - b[9]) * nz + o[13] - b[13]) / dt;
+      const vz = ((o[2] - b[2]) * nx + (o[6] - b[6]) * ny + (o[10] - b[10]) * nz + o[14] - b[14]) / dt;
+      if (vx * vx + vy * vy + vz * vz > 64) continue;
+      const f = cov * fall; wx += vx * f; wy += vy * f; wz += vz * f;
+    }
+    this.wx = wx * drag; this.wy = wy * drag; this.wz = wz * drag;
+  }
   get frameNo() { return this.#frame; }
 }
 

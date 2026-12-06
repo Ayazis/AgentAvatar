@@ -133,8 +133,9 @@ export class Wisps {
       if (st.fromCore && st.bornU === null) st.bornU = u;
       this.#path(st, u, raw);
       A.vel(raw.x, raw.y, raw.z);                         // the air bends the path, and a shockwave throws it out
-      const fk = v.flowPull * .4;
-      raw.x += A.vx * fk + A.sx * .3; raw.y += A.vy * fk + A.sy * .3; raw.z += A.vz * fk + A.sz * .3;
+      B.plateWind(raw.x, raw.y, raw.z);                   // and the moving plates lean it along with them
+      const fk = v.flowPull * .4, wk = Math.min(1, v.flowPull * 2) * .3;
+      raw.x += A.vx * fk + B.wx * wk + A.sx * .3; raw.y += A.vy * fk + B.wy * wk + A.sy * .3; raw.z += A.vz * fk + B.wz * wk + A.sz * .3;
       if (st.fromCore) {
         st.grow = Math.min(1, st.grow + dt / GROW);
         raw.multiplyScalar(st.grow * st.grow * (3 - 2 * st.grow));
