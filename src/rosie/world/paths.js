@@ -89,7 +89,7 @@ export class Paths {
     u.uPathT.value = t; u.uYaw.value = [Math.cos(this.yaw * .45), Math.sin(this.yaw * .45)];
     u.uSwirlOut.value = mod.swirlOut; u.uSwirlWiden.value = mod.swirlWiden;
     u.uDustClock.value = this.dustClock; u.uDustOut.value = mod.dustOut; u.uDustSpeed.value = v.dustSpeed; u.uAlive.value = 1;
-    const dustOn = F.groupOn.ribbons !== false;
+    const dustOn = F.groupOn.dust !== false;
     const dustN = dustOn ? Math.min(DUST_MAX, Math.round(v.dustAmount)) : 0;
     u.uDustFrac.value = dustN / DUST_MAX;
     return { ribbons: used, dust: dustN };

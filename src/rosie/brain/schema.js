@@ -136,8 +136,7 @@ export const GROUPS = [
       }).flat(),
     ] },
   ] },
-  { id: 'ribbons', label: 'Swirls &amp; swirl dust', icon: 'ribbons', off: ['ribBright', 'dustBright'], items: [
-    { sub: 'Swirls' },
+  { id: 'ribbons', label: 'Swirls', icon: 'ribbons', off: ['ribBright'], items: [
     S('ribCount', 'Count', 0, MAX_RIBBONS, 1, { off: 0, idle: 3, working: 3 }, { stepper: true, fmt: count('swirl', 'swirls') }),
     S('ribAmount', 'Amount', 0, 4000, 50, 1500, { fmt: particles, when: p => Math.round(p.ribCount) > 0 }),
     S('ribBright', 'Brightness', 0, 3, .01, 1, { when: ribbonsOn }),
@@ -146,10 +145,6 @@ export const GROUPS = [
     S('ribWidthMax', 'Width max', 0, 3, .01, { off: 1, idle: 1, working: 1.25 }, { when: ribbonsOn }),
     S('ribOrbitMin', 'Orbit size min', .5, 1.8, .01, 1, { when: ribbonsOn }),
     S('ribOrbitMax', 'Orbit size max', .5, 1.8, .01, 1, { when: ribbonsOn }),
-    { sub: 'Swirl dust' },
-    S('dustAmount', 'Amount', 0, 3000, 50, { off: 0, idle: 700, working: 700 }, { fmt: particles }),
-    S('dustBright', 'Brightness', 0, 3, .01, { off: 1, idle: 1, working: 1.6 }, { when: p => p.dustAmount > 0 }),
-    S('dustSpeed', 'Speed', 0, 4, .01, { off: 1, idle: 1, working: 1.07 }, { fmt: paced, when: p => p.dustAmount > 0 }),
     { fold: 'ribbonFold', label: 'Per swirl settings', items: [
       { note: 'Each swirl on its own: every value multiplies the shared one above (1 = as shared).' },
       ...Array.from({ length: MAX_RIBBONS }, (_, i) => {
@@ -164,6 +159,12 @@ export const GROUPS = [
           S(`rib${n}Amount`, 'Amount share', 0, 2, .01, 1, { fmt: times, when })];
       }).flat(),
     ] },
+  ] },
+  { id: 'dust', label: 'Dust', icon: 'dust', off: ['dustBright'], items: [
+    { sub: 'Swirl dust', hint: 'fine dust drifting round the swirls' },
+    S('dustAmount', 'Amount', 0, 3000, 50, { off: 0, idle: 700, working: 700 }, { fmt: particles }),
+    S('dustBright', 'Brightness', 0, 3, .01, { off: 1, idle: 1, working: 1.6 }, { when: p => p.dustAmount > 0 }),
+    S('dustSpeed', 'Speed', 0, 4, .01, { off: 1, idle: 1, working: 1.07 }, { fmt: paced, when: p => p.dustAmount > 0 }),
   ] },
   { id: 'flow', label: 'Flow', icon: 'flow', off: ['flowStrength', 'flowSparks', 'flowPull', 'flowRibbons', 'flowHalo'], items: [
     { sub: 'The air', hint: 'every particle rides it' },

@@ -12,6 +12,7 @@ const ICONS = {
   particles: '<circle cx="12" cy="4" r="1.3"/><circle cx="6" cy="10" r="1.3"/><circle cx="18" cy="10" r="1.3"/><circle cx="12" cy="13" r="1.3"/><circle cx="4" cy="17" r="1.3"/><circle cx="20" cy="17" r="1.3"/><circle cx="12" cy="20" r="1.3"/>',
   wisps: '<path d="M4 18c2-6 6-9 10-8 3 .8 3.6 4.4 1 5.4-2 .8-3.6-1-2.8-2.6"/><path d="M8 21c3-2 7-2 11-6"/>',
   ribbons: '<path d="M3 10c3-3 6-3 9 0s6 3 9 0M3 15c3-3 6-3 9 0s6 3 9 0"/>',
+  dust: '<circle cx="5" cy="7" r=".9"/><circle cx="11" cy="4" r=".9"/><circle cx="17" cy="8" r=".9"/><circle cx="8" cy="13" r=".9"/><circle cx="15" cy="14" r=".9"/><circle cx="20" cy="15" r=".9"/><circle cx="6" cy="19" r=".9"/><circle cx="12" cy="20" r=".9"/><circle cx="18" cy="20" r=".9"/>',
   mood: '<path d="M12 3a9 9 0 1 0 0 18c1.4 0 2-1 1.5-2.2-.6-1.4.3-2.8 1.8-2.8H18a3 3 0 0 0 3-3c0-5.5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>',
   pulse: '<path d="M2 12h5l2.5-6 4 13 3-7H22"/>',
   flow: '<circle cx="12" cy="12" r="2.5"/><path d="M12 2v5m0 10v5M9 5l3 3 3-3M9 19l3-3 3 3M7 9c-4 1-4 5 0 6M17 9c4 1 4 5 0 6"/>',

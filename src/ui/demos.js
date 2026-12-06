@@ -5,7 +5,7 @@ export const DEMOS = [
   { name: 'Physics playground', about: 'No swirls, ribbons or arcs: the sparks and halo dust riding the air hard, with every physics mechanic on. Tap, spin her.',
     preset: { flowStrength: .9, flowSparks: 1.5, flowHalo: 1.5, swirls: 0, flareEvery: 6,
               flowTurb: .5, shellDrag: 1.5, flowShock: 1.5, recoil: 1.2 },
-    tune: { flowMode: 2, groupOn: { wisps: false, ribbons: false, electric: false } } },
+    tune: { flowMode: 2, groupOn: { wisps: false, ribbons: false, dust: false, electric: false } } },
   { name: 'Wind tunnel', about: 'A strong dipole stream: the air in, through the core and round again.',
     preset: { flowStrength: 2.2, flowSwirl: .3, flowSparks: 1.5, flowHalo: 1.2, swirls: 2, arcRate: 0 },
     tune: { flowMode: 2, flowAxis: 0 } },
