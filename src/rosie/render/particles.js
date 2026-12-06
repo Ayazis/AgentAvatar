@@ -65,13 +65,12 @@ const DUST_VERT = `
     float t = sign(u) * pow(abs(u), e) * .5 + .5;
     float size = mix(uDustMin, uDustMax, t);
     float seed = hash(id, 33.), tw = .55 + .45 * pow(.5 + .5 * sin(uTime * (1.2 + seed * 3.) + seed * 90.), 2.);
-    float c = hash(id, 23.); c = c < .3 ? 0. : c < .42 ? 1. : c < .52 ? 2. : c < .7 ? 4. : c < .85 ? 5. : 6.;
     float r = length(s0.xyz);
     vec4 mv = modelViewMatrix * vec4(s0.xyz, 1.);
     float near = clamp(.5 - (-mv.z - uDist) * .45, 0., 1.);
     // big motes are soft and out of focus: dimmer per pixel, so a few large ones read as haze, not blobs
     float soft = 1. / (1. + max(size - 2., 0.) * .35);
-    vCol = pal(c) * uDustBright * (.35 + .45 * hash(id, 22.)) * tw * smoothstep(0., .15, s0.w) * (.55 + .45 * smoothstep(1.9, .9, r))
+    vCol = vec3(.55 + .45 * hash(id, 23.)) * uDustBright * (.35 + .45 * hash(id, 22.)) * tw * smoothstep(0., .15, s0.w) * (.55 + .45 * smoothstep(1.9, .9, r))
          * mix(.4, 1., near) * uPower * .5 * soft;
     vHot = min(uDustBright, 1.) * .6 * soft;
     gl_Position = projectionMatrix * mv;
