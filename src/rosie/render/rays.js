@@ -3,7 +3,8 @@
 //    the core, how much light gets past the plates and how far out it is stopped (like a shadow map for a point
 //    light), then each pixel's camera ray gathers the light the haze scatters towards it.
 //  - Low quality, ScreenRays: the core's light with the plates in front as silhouettes, smeared outward on screen.
-//  - Hem rays (both): the hot hems alone, smeared outward, so streaks run on from the plate edges.
+//  - Hem rays (both): the hot hems alone, smeared outward, so streaks run on from the plate edges. Follow core light
+//    weights each bit of hem by the core's light escaping beside it (the volume rays, or the screen rays' source).
 import * as THREE from 'three';
 import { WALLS_GLSL } from '../world/shell.js';
 import { MAX_PLATES } from '../world/plates.js';
@@ -132,7 +133,7 @@ const SOURCE_FRAG = `
   }`;
 
 const SMEAR_FRAG = `
-  varying vec2 vUv; uniform sampler2D tOcc, tHem; uniform vec2 uLight, uHalf; uniform float uLen, uGain, uHemLen, uHemGain;
+  varying vec2 vUv; uniform sampler2D tOcc, tHem, tCore; uniform vec2 uLight, uHalf, uTexel; uniform float uLen, uGain, uHemLen, uHemGain, uFollow, uCoreK;
   const int N = 64;
   vec3 smear(sampler2D t, float len, float jit){
     vec2 d = (vUv - uLight) * len / float(N);
@@ -142,10 +143,30 @@ const SMEAR_FRAG = `
     float out_ = max(0., length((vUv - uLight) / uHalf) * 1.15 * .24 - .2);   // how far past the shell, in stage heights
     return acc * 3. / float(N) * exp(-out_ / (len * .55 + .02));
   }
+  // the core's light round a spot, a little blurred so the gap beside a hem counts, not just the hem's own pixel
+  float coreAt(vec2 uv){
+    vec2 o = uTexel * 3.; vec3 c = texture2D(tCore, uv).rgb * 2.;
+    c += texture2D(tCore, uv + vec2(o.x, 0.)).rgb + texture2D(tCore, uv - vec2(o.x, 0.)).rgb;
+    c += texture2D(tCore, uv + vec2(0., o.y)).rgb + texture2D(tCore, uv - vec2(0., o.y)).rgb;
+    // the haze glows faintly all round the shell: only real shafts should count, so the faint glow maps to nothing
+    return smoothstep(.1, .7, dot(c, vec3(.3, .59, .11)) / 6. * uCoreK);
+  }
+  vec3 smearHem(float len, float jit){
+    vec2 d = (vUv - uLight) * len / float(N);
+    vec2 uv = vUv - d * jit;
+    vec3 acc = vec3(0.); float w = 1.;
+    for (int i = 0; i < N; i++) {
+      vec3 h = texture2D(tHem, uv).rgb;
+      if (uFollow > 0. && dot(h, h) > 0.) h *= mix(1., coreAt(uv), uFollow);
+      acc += h * w; w *= .962; uv -= d;
+    }
+    float out_ = max(0., length((vUv - uLight) / uHalf) * 1.15 * .24 - .2);
+    return acc * 3. / float(N) * exp(-out_ / (len * .55 + .02));
+  }
   void main(){
     // interleaved gradient noise, not a white-noise hash: it averages out over a few pixels instead of clumping into grain
     float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
-    gl_FragColor = vec4((uGain > 0. ? smear(tOcc, uLen, jit) * uGain : vec3(0.)) + smear(tHem, uHemLen, jit) * uHemGain, 1.);
+    gl_FragColor = vec4((uGain > 0. ? smear(tOcc, uLen, jit) * uGain : vec3(0.)) + smearHem(uHemLen, jit) * uHemGain, 1.);
   }`;
 
 export class Rays {
@@ -176,7 +197,8 @@ export class Rays {
       depthTest: false, depthWrite: false, vertexShader: FULLSCREEN_VERT, fragmentShader: SOURCE_FRAG,
     });
     this.smear = new THREE.ShaderMaterial({
-      uniforms: { ...this.light, tOcc: { value: this.occRT.texture }, tHem: { value: this.hemRT.texture }, uLen: { value: .85 }, uGain: { value: 1 }, uHemLen: { value: .85 }, uHemGain: { value: 1 } },
+      uniforms: { ...this.light, tOcc: { value: this.occRT.texture }, tHem: { value: this.hemRT.texture }, uLen: { value: .85 }, uGain: { value: 1 }, uHemLen: { value: .85 }, uHemGain: { value: 1 },
+                  tCore: { value: this.volumeRT.texture }, uTexel: { value: new THREE.Vector2(1, 1) }, uFollow: { value: 0 }, uCoreK: { value: 4 } },
       depthTest: false, depthWrite: false, vertexShader: FULLSCREEN_VERT, fragmentShader: SMEAR_FRAG,
     });
     this.scenes = { vis: quad(this.visMaterial), march: quad(this.march), source: quad(this.source), smear: quad(this.smear) };
@@ -185,7 +207,10 @@ export class Rays {
   }
 
   /** The masks and rays are drawn at half the drawing buffer. */
-  setSize(w, h) { for (const r of [this.volumeRT, this.occRT, this.hemRT, this.raysRT]) r.setSize(Math.ceil(w / 2), Math.ceil(h / 2)); }
+  setSize(w, h) {
+    for (const r of [this.volumeRT, this.occRT, this.hemRT, this.raysRT]) r.setSize(Math.ceil(w / 2), Math.ceil(h / 2));
+    this.smear.uniforms.uTexel.value.set(1 / Math.ceil(w / 2), 1 / Math.ceil(h / 2));
+  }
 
   update(F) {
     const { v } = F, opacity = Math.min(1, Math.max(0, v.shellOpacity));
@@ -193,6 +218,8 @@ export class Rays {
     s.uLen.value = v.rayLength; s.uHemLen.value = v.hemLength;
     s.uGain.value = this.model ? 0 : v.rays;
     s.uHemGain.value = v.hemRays * .52;
+    s.uFollow.value = v.hemFollow ?? 0;
+    s.tCore.value = this.model ? this.volumeRT.texture : this.occRT.texture; s.uCoreK.value = this.model ? 2.5 : 1.5;
     m.uS.value = v.shellSize; m.uSoft.value = v.raySoft; m.uGain.value = (this.model ? v.rays : 0) * .55; m.uLen.value = v.rayLength; m.uOpacity.value = opacity;
     this.visMaterial.uniforms.uSoft.value = v.raySoft; this.visMaterial.uniforms.uOpacity.value = opacity;
     this.source.uniforms.uRayAmount.value = v.rayAmount;

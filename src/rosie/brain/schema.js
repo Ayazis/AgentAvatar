@@ -110,6 +110,8 @@ export const GROUPS = [
     S('hemRays', 'Intensity', 0, 3, .01, { off: .45, idle: .66, working: 1.3 }),
     S('hemAmount', 'Amount', 0, 1, .01, 1, { fmt: v => `${Math.round(v * 100)} % of the edge`, when: p => p.hemRays > 0 }),
     S('hemLength', 'Length', .1, 1, .01, .85, { fmt: length, when: p => p.hemRays > 0 }),
+    S('hemFollow', 'Follow core light', 0, 1, .01, 0, { fmt: v => v < .01 ? 'off: every edge' : `${Math.round(v * 100)} %`, when: p => p.hemRays > 0 }),
+    { note: 'Follow core light: an edge only streams as much as the core’s light gets out through the gap beside it.', when: p => p.hemRays > 0 && p.hemFollow > 0 },
   ] },
   { id: 'particles', label: 'Particles &amp; glow', icon: 'particles', off: ['bloom', 'plateBloom'], items: [
     S('size', 'Particle size', .4, 2.5, .01, 1, { fmt: times }),
