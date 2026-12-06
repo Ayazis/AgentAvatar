@@ -365,15 +365,16 @@ export class Shell {
       const vx = (now[0] - before[0]) / dt, vy = (now[1] - before[1]) / dt, vz = (now[2] - before[2]) / dt, sp = Math.hypot(vx, vy, vz);
       if (sp > 8 || sp < 1e-5) continue;
       const ox = now[0] - mid[0] + 1e-6, oy = now[1] - mid[1] + 1e-6, oz = now[2] - mid[2] + 1e-6, ol = Math.hypot(ox, oy, oz);
-      const behind = Math.max(0, -(ox * vx + oy * vy + oz * vz) / (ol * sp));
-      const f = (cov + edge * (.35 + 1.1 * behind)) * fall;
+      const lead = (ox * vx + oy * vy + oz * vz) / (ol * sp), behind = Math.max(0, -lead);
+      const f = (cov + edge * 1.1 * behind) * fall;
       // its angle and Bernoulli (see plateWind in WALLS_GLSL)
       let Nx = o[0] * nx + o[4] * ny + o[8] * nz, Ny = o[1] * nx + o[5] * ny + o[9] * nz, Nz = o[2] * nx + o[6] * ny + o[10] * nz;
       const Nl = Math.hypot(Nx, Ny, Nz); Nx /= Nl; Ny /= Nl; Nz /= Nl;
       const vn = vx * Nx + vy * Ny + vz * Nz, kn = 1.1 + .9 * smooth(-.02, .02, dist * Math.sign(vn)), mc = 1 - cov;
       const mx = (vx - Nx * vn) * .8 + Nx * vn * kn, my = (vy - Ny * vn) * .8 + Ny * vn * kn, mz = (vz - Nz * vn) * .8 + Nz * vn * kn;
       const su = sp * sp * this.uniforms.uPlateSuck.value * .25 * (cov + edge) * fall * smooth(0, .04, Math.abs(dist)) * (dist > 0 ? -1 : 1);
-      wx += (mx + (vx - mx) * mc) * f + Nx * su; wy += (my + (vy - my) * mc) * f + Ny * su; wz += (mz + (vz - mz) * mc) * f + Nz * su; stir = Math.max(stir, sp * fall * (cov * .5 + edge * behind * 1.8));
+      const ov = (smooth(-.03, .03, dist) * 2 - 1) * sp * 1.2 * edge * Math.max(0, lead) * fall;   // round the leading edge
+      wx += (mx + (vx - mx) * mc) * f + Nx * (su + ov); wy += (my + (vy - my) * mc) * f + Ny * (su + ov); wz += (mz + (vz - mz) * mc) * f + Nz * (su + ov); stir = Math.max(stir, sp * fall * (cov * .5 + edge * behind * 1.8));
     }
     this.wx = wx * drag; this.wy = wy * drag; this.wz = wz * drag; this.stir = stir;
   }
@@ -447,8 +448,8 @@ export const WALLS_GLSL = `
     return p1;
   }
   // the air the plates drag along. Right beside a plate (a layer on either face) the air moves as that bit of the
-  // plate moves (turning, opening, tilting, wobbling); past its edges the air still follows: weakly ahead of it, and
-  // strongly behind it, where the plate leaves room that the air rushes into (the backdraft, churning: stir). In the
+  // plate moves (turning, opening, tilting, wobbling); past its edges the air slips round the leading edge (over or
+  // under the plate, not shoved ahead of it) and follows strongly behind it, where the plate leaves room that the air rushes into (the backdraft, churning: stir). In the
   // gaps far from any edge, and away from the plates, it is still. Times Shell drags the air.
   mat4 platePrev(int i){ return mat4(texelFetch(uPlates, ivec2(6, i), 0), texelFetch(uPlates, ivec2(7, i), 0),
                                      texelFetch(uPlates, ivec2(8, i), 0), texelFetch(uPlates, ivec2(9, i), 0)); }
@@ -471,8 +472,8 @@ export const WALLS_GLSL = `
       float sp = length(vel);
       if (sp > 8. || sp < 1e-5) continue;                                // a jump (a rebuild), or still
       vec3 out_ = now - transpose(mat3(M)) * (c - M[3].xyz) / (k * k);    // from the plate's centre out to here
-      float behind = max(0., -dot(normalize(out_ + 1e-6), vel / sp));
-      float f = (cov + edge * (.35 + 1.1 * behind)) * fall;
+      float lead = dot(normalize(out_ + 1e-6), vel / sp), behind = max(0., -lead);
+      float f = (cov + edge * 1.1 * behind) * fall;
       // its angle: the part of its motion along its own face only drags the air lightly; the part across it (face
       // first, like a paddle, or a fan blade set at an angle) pushes the air ahead hard and draws it in behind
       vec3 N = normalize(transpose(mat3(M)) * n);
@@ -481,7 +482,9 @@ export const WALLS_GLSL = `
       // Bernoulli: the fast air beside the plate is at low pressure, so the air round it is drawn in towards the face,
       // as the square of the plate's speed
       vec3 face = N * (dist > 0. ? -1. : 1.);
-      w += mix(moved, vel, 1. - cov) * f + face * (sp * sp * uPlateSuck * .25 * (cov + edge) * fall * smoothstep(0., .04, abs(dist)));
+      // ahead of its leading edge the air is not shoved forward: it slips round the edge, over or under the plate
+      vec3 over = N * (smoothstep(-.03, .03, dist) * 2. - 1.) * sp * 1.2 * edge * max(0., lead) * fall;
+      w += mix(moved, vel, 1. - cov) * f + over + face * (sp * sp * uPlateSuck * .25 * (cov + edge) * fall * smoothstep(0., .04, abs(dist)));
       stir = max(stir, sp * fall * (cov * .5 + edge * behind * 1.8));
     }
     return w * uPlateDrag;
