@@ -16,7 +16,8 @@ export const KIND = { cloth: 0, inner: 1, hem: 2, stitch: 3 };
 export const R_OUT = 1.045, R_IN = .925;    // the walls' faces, with room for the sprites: cloth and hem reach 1.016
 const EDGE_LO = -.004, EDGE_HI = .03;      // a plate's edge is soft, so the walls start and stop smoothly at the seams
 const FACING = .45;                        // a plate is never more than ~56 degrees wide: skip plates facing away
-const TEXELS = 6;                          // per plate in the texture: a mat4 (4), its centre, its U axis and radius
+const TEXELS = 10;                         // per plate in the texture: a mat4 (4), its centre, its U axis and radius,
+                                           // and where it was last frame (its rest frame -> the orb, a mat4)
 const f4 = v => v.toFixed(4);
 
 // Points on a plate are placed by angle, not through a flat tangent plane: at(x, y) is the point on the unit sphere at
@@ -133,7 +134,8 @@ export class Shell {
     this.texture = new THREE.DataTexture(new Float32Array(TEXELS * MAX_PLATES * 4), TEXELS, MAX_PLATES, THREE.RGBAFormat, THREE.FloatType);
     this.texture.needsUpdate = true;
     /** The uniforms every shader that reads the plates shares (see WALLS_GLSL). */
-    this.uniforms = { uPlates: { value: this.texture }, uPlateCount: { value: 0 }, uShape: { value: 0 }, uGap: { value: .03 }, uSolid: { value: 1 } };
+    this.uniforms = { uPlates: { value: this.texture }, uPlateCount: { value: 0 }, uShape: { value: 0 }, uGap: { value: .03 }, uSolid: { value: 1 },
+      uPlateDt: { value: 1 / 60 }, uPlateDrag: { value: 1 } };
     this.onBuild = new Set();
   }
 
@@ -167,7 +169,7 @@ export class Shell {
       return { geometry: g, sheet: plateSheet(layout, i, gap), c, U, alpha, pivot, tiltAxis, tiltK: .35 + .65 * tiltRnd(),
                hinge: new V3().crossVectors(c, dir).normalize(), k: rnd(), k2: rnd(), lag: .9 + rnd() * 1.4, open: null, phase: rnd() * 6.28,
                matrix: new THREE.Matrix4(),                      // rest -> the shell group
-               toOrb: new Float64Array(16), fromOrb: new Float64Array(16), mid, rho, bound: { x: 0, y: 0, z: 0, r2: 0 },
+               toOrb: new Float64Array(16), fromOrb: new Float64Array(16), prevToOrb: null, mid, rho, bound: { x: 0, y: 0, z: 0, r2: 0 },
                kick: 0, kickV: 0, rock: 0, rockV: 0 };           // the wobble: an outward and a rocking spring
     });
     this.count = this.plates.length;
@@ -211,14 +213,18 @@ export class Shell {
       p.kick = Math.max(-.05, Math.min(.25, p.kick)); p.rock = Math.max(-.4, Math.min(.4, p.rock));
       this.#place(p, t, v.power, mod.openPush, mod.openBoost, tilt, v.petal);
       m1.multiplyMatrices(toOrb, p.matrix);
+      // where it was last frame, so the air beside it knows how fast it moves (just built: as it is now)
+      if (p.prevToOrb) p.prevToOrb.set(p.toOrb); else p.prevToOrb = Float64Array.from(m1.elements);
       p.toOrb.set(m1.elements);
       p.fromOrb.set(mI.copy(m1).invert().elements);
       const c = new V3().copy(p.c).multiplyScalar(p.mid).applyMatrix4(m1);
       Object.assign(p.bound, { x: c.x, y: c.y, z: c.z, r2: (p.rho * v.shellSize) ** 2 });
     }
     const d = this.texture.image.data;
-    this.plates.forEach((p, i) => { for (let e = 0; e < 16; e++) d[i * TEXELS * 4 + e] = p.fromOrb[e]; });
+    this.plates.forEach((p, i) => { for (let e = 0; e < 16; e++) { d[i * TEXELS * 4 + e] = p.fromOrb[e]; d[(i * TEXELS + 6) * 4 + e] = p.prevToOrb[e]; } });
     this.texture.needsUpdate = true;
+    this.uniforms.uPlateDt.value = Math.max(dt, 1e-3);
+    this.uniforms.uPlateDrag.value = v.shellDrag;
   }
 
   // where plate p sits: opening (straight out, or swung on its hinge like a petal), tilt, breathing and its wobble
@@ -343,9 +349,10 @@ export class Shell {
  * GLSL: the plates as walls, for the GPU (with the uniforms in Shell.uniforms):
  *   keepSide(p, ref)   p kept on the same side of every plate as ref
  *   constrainStep(p0, p1, slide, lean, out held, out outside)   the same as Shell.constrain
+ *   plateWind(p, out stir)   the air the moving plates drag along at p
  */
 export const WALLS_GLSL = `
-  uniform float uSolid;
+  uniform float uSolid, uPlateDt, uPlateDrag;
   ${MARGIN_GLSL}
   vec3 keepSide(vec3 p, vec3 ref){
     if (uSolid < .5) return p;
@@ -403,4 +410,31 @@ export const WALLS_GLSL = `
       if (cov > .05) { held = 1.; outsideHit = outside ? 1. : 0.; }
     }
     return p1;
+  }
+  // the air the plates drag along: right beside a plate (a thin layer on either face, spilling a little past its
+  // edge) the air moves as that bit of the plate moves (turning, opening, tilting, wobbling), times Shell drags the
+  // air; in the gaps and away from the plates it is still. stir: how fast the moving air is there, for eddies.
+  mat4 platePrev(int i){ return mat4(texelFetch(uPlates, ivec2(6, i), 0), texelFetch(uPlates, ivec2(7, i), 0),
+                                     texelFetch(uPlates, ivec2(8, i), 0), texelFetch(uPlates, ivec2(9, i), 0)); }
+  vec3 plateWind(vec3 p, out float stir){
+    vec3 w = vec3(0.); stir = 0.;
+    if (uPlateDrag <= 0.) return w;
+    for (int i = 0; i < MAX_PLATES; i++) {
+      if (i >= uPlateCount) break;
+      mat4 M = plateIn(i);
+      vec3 q = (M * vec4(p, 1.)).xyz;
+      float r = length(q); vec3 n = q / max(r, 1e-5);
+      if (dot(n, plateC(i)) < ${f4(FACING)}) continue;
+      float k = length(M[0].xyz), dist = (r - 1.) / k;                  // from the plate's face, in orb units
+      float fall = exp(-dist * dist / .012);
+      if (fall < .01) continue;
+      float cov = smoothstep(-.1, .02, plateMargin(n, i));
+      if (cov <= 0.) continue;
+      vec3 now = transpose(mat3(M)) * (n - M[3].xyz) / (k * k), before = (platePrev(i) * vec4(n, 1.)).xyz;
+      vec3 vel = (now - before) / uPlateDt;
+      if (dot(vel, vel) > 64.) continue;                                 // a jump (a rebuild), not a movement
+      float f = cov * fall;
+      w += vel * f; stir = max(stir, length(vel) * f);
+    }
+    return w * uPlateDrag;
   }`;

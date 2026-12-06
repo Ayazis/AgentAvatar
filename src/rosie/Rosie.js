@@ -169,8 +169,7 @@ export class Rosie {
     this.core.group.rotation.y = -this.#turn * .6 + yaw;
 
     // the air, then the recoil: shockwaves jolt her, the flow's exhaust pushes her, a spring brings her back
-    const spinAx = new THREE.Vector3(0, 1, 0).applyQuaternion(this.spin.quaternion);
-    this.air.update(F, spinAx, v.spin * tempo + drag.vx);
+    this.air.update(F);
     const rc = this.#recoil;
     for (const a of F.shocks) { const s = .5 * a * v.recoil; rc.v.x += (Math.random() - .5) * s; rc.v.y += (Math.random() - .3) * s; rc.v.z += (Math.random() - .5) * s; }
     const A = this.air, thrust = A.mode === 0 ? 0 : A.strength * .04 * v.recoil * (A.mode === 1 ? .3 : 1);

@@ -84,7 +84,7 @@ const FRAG = `
     } else if (row < ${ROWS.spark}.) {                                      // ---- dust
       // each mote has a home (a direction and a radius, pushed out by breaths, taps and bursts), drifts a little round
       // it and turns slowly round the up axis with Swirl (all one way). It also has a weight and a velocity (T3): the
-      // air (the flow, and the thin layer the turning shell drags along) speeds it up, light motes quickly and heavy
+      // air (the flow, and the air right beside a moving plate) speeds it up, light motes quickly and heavy
       // ones slowly; near the moving shell it is stirred by eddies of its own (the wake); out of the moving air it
       // coasts on, slows down and settles back home. The plates stop it.
       float i = id - ${ROWS.dust * SIM_W}.;
@@ -100,12 +100,13 @@ const FRAG = `
         if (uInit > .5 || s0.w <= 0.) { s0 = vec4(want * (uInit > .5 ? 1. : .2), max(uInit, 1e-3)); s1 = vec4(want, 0.); s3 = vec4(0.); }
         else {
           vec3 p = s0.xyz, vel = s3.xyz;
-          float r = length(p), light = pow(hash(id, 36.), 1.5), grab = .7 + 7. * light;   // how fast it takes on the air, 1/s
-          float band = airDragProfile(r);
-          // the wake: eddies behind the moving plates, each mote its own, as strong as the layer moving there
+          float light = pow(hash(id, 36.), 1.5), grab = .7 + 7. * light;      // how fast it takes on the air, 1/s
+          // the air the plates drag along (only right beside a plate), and its wake: eddies of each mote's own, as
+          // strong as the air moving there
+          float stir; vec3 wind = plateWind(p, stir);
           float T = uTime * (2. + 3. * hash(id, 37.)), ph = hash(id, 38.) * TAU;
-          vec3 eddy = vec3(sin(T + ph), sin(T * 1.31 + ph * 2.1), sin(T * .87 + ph * 3.7)) * abs(uAirDrag) * band * r * .7;
-          vec3 air = (airFlow(p) + eddy) * uFollowDust;
+          vec3 eddy = vec3(sin(T + ph), sin(T * 1.31 + ph * 2.1), sin(T * .87 + ph * 3.7)) * stir * uPlateDrag * .6;
+          vec3 air = airFlow(p) * uFollowDust + (wind + eddy) * min(1., uFollowDust * 2.);
           vel += (air - vel) * (1. - exp(-uDt * grab));
           vec3 t = p + want - s1.xyz + vel * uDt + airShock(p) * .5 * uDt;
           t += (want - t) * (1. - exp(-uDt * (.35 + 2. * (1. - g))));                   // settles home, slowly
