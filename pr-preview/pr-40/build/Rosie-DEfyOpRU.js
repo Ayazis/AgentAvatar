@@ -5016,6 +5016,12 @@ void main() {
   varying vec2 vUv;
   uniform sampler2D tDiffuse, tRays, tVol, tPlateView;
   uniform vec2 uLight; uniform float uAspect, uLit, uCoreLight, uOpacity, uCoreDepth;
+  vec3 soft(sampler2D t){
+    vec2 px = 1. / vec2(textureSize(t, 0)); vec3 c = vec3(0.);
+    for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++)
+      c += texture2D(t, vUv + vec2(float(i), float(j)) * px).rgb * (3. - abs(float(i))) * (3. - abs(float(j)));
+    return c / 81.;
+  }
   void main(){
     vec2 q = (vUv - uLight) * vec2(uAspect, 1.);
     float r = length(q * vec2(1.35 / 1.5, 1.));
@@ -5028,15 +5034,10 @@ void main() {
       front += pv.a > .5 && pv.r < uCoreDepth ? 1. : 0.;
     }
     front *= mix(.8, 1., uOpacity) * uOpacity / 9.;
-    // the volume rays are marched at half size with a different start offset per pixel, which leaves grain: blur it
-    // away here (the shafts themselves are soft, so nothing sharp is lost)
-    vec2 vp = 1. / vec2(textureSize(tVol, 0)); vec3 vol = vec3(0.); float wsum = 0.;
-    for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) {
-      float w = (3. - abs(float(i))) * (3. - abs(float(j)));
-      vol += texture2D(tVol, vUv + vec2(float(i), float(j)) * vp).rgb * w; wsum += w;
-    }
-    vol /= wsum;
-    gl_FragColor = vec4(bg + texture2D(tDiffuse, vUv).rgb + texture2D(tRays, vUv).rgb * (1. - front) + vol, 1.);
+    // both kinds of rays are drawn at half size with a different start offset per pixel (the march, the hem smear),
+    // which leaves grain: blur it away here (the shafts are soft, so nothing sharp is lost)
+    vec3 vol = soft(tVol), rays = soft(tRays);
+    gl_FragColor = vec4(bg + texture2D(tDiffuse, vUv).rgb + rays * (1. - front) + vol, 1.);
   }`,kd=class{zoom=1;orbY=.5;#e=-1;constructor(e){this.canvas=e;let t=this.renderer=new Lc({canvas:e,antialias:!1,powerPreference:`high-performance`,preserveDrawingBuffer:!1});t.toneMapping=4,t.toneMappingExposure=1.05,this.scene=new hn,this.camera=new ea(30,1.5,.1,100),this.camera.position.set(0,0,Zu),this.camera.layers.enableAll(),this.plateView=new kt(1,1,{type:g,depthBuffer:!0,minFilter:r,magFilter:r}),this.G=$u(),this.G.tPlateView.value=this.plateView.texture,this.composer=new Gu(t);let n=new Ku(this.scene,this.camera,null,new Y(0),0);this.composer.addPass(n),this.bloom=new Ju(new G(256,256),.45,.3,.25);let i=this.bloom.materialHighPassFilter;i.uniforms.uPlateGlow={value:new K(...yd)},i.uniforms.uGlowK={value:1},i.uniforms.uPlateK={value:1},i.fragmentShader=`
       uniform sampler2D tDiffuse; uniform float luminosityThreshold, smoothWidth; uniform vec3 uPlateGlow; uniform float uGlowK, uPlateK; varying vec2 vUv;
       void main(){
