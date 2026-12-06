@@ -4998,17 +4998,20 @@ void main() {
     gl_PointSize = hem ? 2. * uSize * uPx * .5 * (uDist / -mv.z) : 0.;
     // only the hems in front of the core throw rays (the rim's would smear outward as spikes)
     if (!hem || dot(vCol, vec3(1.)) <= 0. || -mv.z > uDist) gl_Position = vec4(2., 2., 2., 1.);
-  }`,Sd=`varying vec3 vCol; void main(){ vec2 c = gl_PointCoord * 2. - 1.; if (dot(c, c) > 1.) discard; gl_FragColor = vec4(vCol, 1.); }`,Cd=`varying float vDepth; void main(){ vec4 mv = modelViewMatrix * vec4(position * .995, 1.); vDepth = -mv.z + .045; gl_Position = projectionMatrix * mv; }`,wd=`varying float vDepth; void main(){ gl_FragColor = vec4(vDepth, 0., 0., 1.); }`,Td=`varying float vFace; varying float vHide;
-  ${ed}
+  }`,Sd=`varying vec3 vCol; void main(){ vec2 c = gl_PointCoord * 2. - 1.; if (dot(c, c) > 1.) discard; gl_FragColor = vec4(vCol, 1.); }`,Cd=`varying float vDepth; void main(){ vec4 mv = modelViewMatrix * vec4(position * .995, 1.); vDepth = -mv.z + .045; gl_Position = projectionMatrix * mv; }`,wd=`varying float vDepth; void main(){ gl_FragColor = vec4(vDepth, 0., 0., 1.); }`,Td=`varying float vFace; varying vec4 vClip; varying float vDepth;
   void main(){
     vec4 mv = modelViewMatrix * vec4(position * .955, 1.);
     vFace = dot(normalMatrix * normalize(position), -mv.xyz);
-    gl_Position = projectionMatrix * mv;
-    vHide = plateHide(gl_Position, -mv.z - .03);
-  }`,Ed=`uniform float uOpacity, uCore, uPower; varying float vFace; varying float vHide;
+    gl_Position = vClip = projectionMatrix * mv;
+    vDepth = -mv.z - .03;
+  }`,Ed=`uniform float uCore, uPower; varying float vFace; varying vec4 vClip; varying float vDepth;
+  ${ed}
   void main(){
     if (vFace >= 0.) discard;
-    gl_FragColor = vec4(vec3(.11, .08, .13) * min(uOpacity, 1.) * (.4 + .6 * min(uCore * uPower, 1.5)) * (1. - vHide), 0.);
+    // a few taps on the half-size plate view, so the edge of a front plate crosses the lining smoothly
+    vec2 px = 1. / vec2(textureSize(tPlateView, 0)) * vClip.w * 1.5; float hide = 0.;
+    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) hide += plateHide(vClip + vec4(vec2(float(i), float(j)) * px, 0., 0.), vDepth);
+    gl_FragColor = vec4(vec3(.11, .08, .13) * min(uOpacity, 1.) * (.4 + .6 * min(uCore * uPower, 1.5)) * (1. - hide / 9.), 0.);
   }`,Dd=class{constructor(e,t){this.shell=e,this.group=new sn,this.uniforms={...t,uPlateBloom:{value:1},uDensity:{value:1},uHemAmount:{value:1}},this.material=ad(this.uniforms,bd,!0),this.hemMaterial=new Ci({uniforms:this.uniforms,vertexShader:ed+xd,fragmentShader:Sd,...nd,depthTest:!1,depthWrite:!1,transparent:!0}),this.viewMaterial=new Ci({vertexShader:Cd,fragmentShader:wd,side:2,depthTest:!0,depthWrite:!0}),this.liningMaterial=new Ci({uniforms:t,vertexShader:Td,fragmentShader:Ed,side:2,...nd,depthTest:!1,depthWrite:!1,transparent:!0}),this.objects=[],e.onBuild.add(()=>this.#e())}#e(){for(let e of this.objects)this.group.remove(e);this.objects=[];for(let e of this.shell.plates){let t=(t,n,r,i)=>{let a=new t(n,r);return a.matrixAutoUpdate=!1,a.frustumCulled=!1,a.matrix=e.matrix,a.layers.set(i),this.group.add(a),this.objects.push(a),a};t(si,e.geometry,this.material,Qu.main),t(si,e.geometry,this.hemMaterial,Qu.hems),t(Nr,e.sheet,this.viewMaterial,Qu.plateView),t(Nr,e.sheet,this.liningMaterial,Qu.main)}}update(e){let t=this.uniforms;t.uPlateBloom.value=e.v.plateBloom*3,t.uDensity.value=e.b.density,t.uHemAmount.value=e.v.hemAmount}},Od=`
   varying vec2 vUv;
   uniform sampler2D tDiffuse, tRays, tVol, tPlateView;
