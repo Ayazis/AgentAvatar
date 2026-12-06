@@ -135,7 +135,7 @@ export class Shell {
     this.texture.needsUpdate = true;
     /** The uniforms every shader that reads the plates shares (see WALLS_GLSL). */
     this.uniforms = { uPlates: { value: this.texture }, uPlateCount: { value: 0 }, uShape: { value: 0 }, uGap: { value: .03 }, uSolid: { value: 1 },
-      uPlateDt: { value: 1 / 60 }, uPlateDrag: { value: 1 }, uPlateSuck: { value: 1 } };
+      uPlateDt: { value: 1 / 60 }, uPlateDrag: { value: 1 }, uPlateSuck: { value: 1 }, uPlateVortex: { value: 1 } };
     this.onBuild = new Set();
   }
 
@@ -226,6 +226,7 @@ export class Shell {
     this.uniforms.uPlateDt.value = Math.max(dt, 1e-3);
     this.uniforms.uPlateDrag.value = v.shellDrag;
     this.uniforms.uPlateSuck.value = v.shellSuck ?? 1;
+    this.uniforms.uPlateVortex.value = v.shellVortex ?? 1;
   }
 
   // where plate p sits: opening (straight out, or swung on its hinge like a petal), tilt, breathing and its wobble
@@ -374,7 +375,15 @@ export class Shell {
       const mx = (vx - Nx * vn) * .8 + Nx * vn * kn, my = (vy - Ny * vn) * .8 + Ny * vn * kn, mz = (vz - Nz * vn) * .8 + Nz * vn * kn;
       const su = sp * sp * this.uniforms.uPlateSuck.value * .25 * (cov + edge) * fall * smooth(0, .04, Math.abs(dist)) * (dist > 0 ? -1 : 1);
       const ov = (smooth(-.03, .03, dist) * 2 - 1) * sp * 1.2 * edge * Math.max(0, lead) * fall;   // round the leading edge
-      wx += (mx + (vx - mx) * mc) * f + Nx * (su + ov); wy += (my + (vy - my) * mc) * f + Ny * (su + ov); wz += (mz + (vz - mz) * mc) * f + Nz * (su + ov); stir = Math.max(stir, sp * fall * (cov * .5 + edge * behind * 1.8));
+      // the tip vortex (see plateWind in WALLS_GLSL)
+      const Ax = vx / sp, Ay = vy / sp, Az = vz / sp, oa = ox * Ax + oy * Ay + oz * Az, on = ox * Nx + oy * Ny + oz * Nz;
+      let Px = ox - Ax * oa - Nx * on, Py = oy - Ay * oa - Ny * on, Pz = oz - Az * oa - Nz * on;
+      const Pl = Math.max(Math.hypot(Px, Py, Pz), 1e-5); Px /= Pl; Py /= Pl; Pz /= Pl;
+      const sN = Math.max(-1, Math.min(1, vn * 20)), relO = Math.max(-m, 0) * .6 + .02, relN = dist;
+      const vk = Math.abs(vn) * this.uniforms.uPlateVortex.value * .3 / (relO * relO + relN * relN + .004) * edge * (.6 + .4 * behind) * fall;
+      const tx = (Nx * (-sN * relO) + Px * (sN * relN)) * vk, ty = (Ny * (-sN * relO) + Py * (sN * relN)) * vk, tz = (Nz * (-sN * relO) + Pz * (sN * relN)) * vk;
+      wx += (mx + (vx - mx) * mc) * f + Nx * (su + ov) + tx; wy += (my + (vy - my) * mc) * f + Ny * (su + ov) + ty; wz += (mz + (vz - mz) * mc) * f + Nz * (su + ov) + tz;
+      stir = Math.max(stir, sp * fall * (cov * .5 + edge * behind * 1.8) + Math.hypot(tx, ty, tz));
     }
     this.wx = wx * drag; this.wy = wy * drag; this.wz = wz * drag; this.stir = stir;
   }
@@ -388,7 +397,7 @@ export class Shell {
  *   plateWind(p, out stir)   the air the moving plates drag along at p
  */
 export const WALLS_GLSL = `
-  uniform float uSolid, uPlateDt, uPlateDrag, uPlateSuck;
+  uniform float uSolid, uPlateDt, uPlateDrag, uPlateSuck, uPlateVortex;
   ${MARGIN_GLSL}
   vec3 keepSide(vec3 p, vec3 ref){
     if (uSolid < .5) return p;
@@ -484,8 +493,16 @@ export const WALLS_GLSL = `
       vec3 face = N * (dist > 0. ? -1. : 1.);
       // ahead of its leading edge the air is not shoved forward: it slips round the edge, over or under the plate
       vec3 over = N * (smoothstep(-.03, .03, dist) * 2. - 1.) * sp * 1.2 * edge * max(0., lead) * fall;
-      w += mix(moved, vel, 1. - cov) * f + over + face * (sp * sp * uPlateSuck * .25 * (cov + edge) * fall * smoothstep(0., .04, abs(dist)));
-      stir = max(stir, sp * fall * (cov * .5 + edge * behind * 1.8));
+      // a tip vortex: a plate moving at an angle has more pressure on the face it pushes with, so past its edges the
+      // air spills round from that face to the other and rolls up into a spiral that trails behind the edge (what an
+      // airplane's wingtip leaves); as strong as the part of its motion across its face, none for a plate sliding flat
+      vec3 A = vel / sp, Op = out_ - A * dot(out_, A) - N * dot(out_, N);
+      Op /= max(length(Op), 1e-5);
+      float sN = clamp(vn * 20., -1., 1.), relO = max(-m, 0.) * .6 + .02, relN = dist;
+      vec3 vortex = (N * (-sN * relO) + Op * (sN * relN)) * abs(vn) * uPlateVortex * .3 / (relO * relO + relN * relN + .004)
+                  * edge * (.6 + .4 * behind) * fall;
+      w += mix(moved, vel, 1. - cov) * f + over + vortex + face * (sp * sp * uPlateSuck * .25 * (cov + edge) * fall * smoothstep(0., .04, abs(dist)));
+      stir = max(stir, sp * fall * (cov * .5 + edge * behind * 1.8) + length(vortex));
     }
     return w * uPlateDrag;
   }`;

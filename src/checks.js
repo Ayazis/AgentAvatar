@@ -79,10 +79,10 @@ report('the plates are the same in JavaScript and on the GPU', worst < 2e-3, `la
 // the plates' drag: turn and open the shell for a few frames so they move, then compare beside the plates
 settings.set('shellDrag', 2); settings.set('spin', 1); settings.set('open', .8);
 for (let i = 0; i < 5; i++) rosie.frame(1 / 30);
-// points in each plate's own frame near its centre, just off either face, taken to the orb's frame
+// points in each plate's own frame, near its centre and out past its edges, just off either face, in the orb's frame
 const beside = pts.map((p, i) => {
   const P = sh.plates[i % sh.count], o = P.toOrb, c = P.c, r = 1 + ((i % 5) - 2) * .04;
-  const q = [c.x + p[0] * .1, c.y + p[1] * .1, c.z + p[2] * .1], l = Math.hypot(...q), [x, y, z] = q.map(v => v / l * r);
+  const s = i % 2 ? .45 : .1, q = [c.x + p[0] * s, c.y + p[1] * s, c.z + p[2] * s], l = Math.hypot(...q), [x, y, z] = q.map(v => v / l * r);
   return [o[0] * x + o[4] * y + o[8] * z + o[12], o[1] * x + o[5] * y + o[9] * z + o[13], o[2] * x + o[6] * y + o[10] * z + o[14]];
 });
 const windGPU = await gpuEval(WALLS_GLSL, 'float st; gl_FragColor = vec4(plateWind(p, st), 1.);', sh.uniforms, beside);
