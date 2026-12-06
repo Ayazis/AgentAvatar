@@ -62,7 +62,7 @@ const MARCH_FRAG = `
   uniform vec3 uCamOrb;
   uniform float uGain, uLen, uOpacity, uG, uS, uSoft;
   ${OCT_GLSL}
-  const int N = 48;
+  const int N = 64;
   // the plate edges in the map are about a texel wide: four taps a texel apart smooth out the steps that the
   // shadows would otherwise show where they run far out past the plates
   const float TX = ${(1 / MAP_SIZE).toFixed(6)};
@@ -155,7 +155,8 @@ const SMEAR_FRAG = `
     return acc * 3. / float(N) * exp(-out_ / (len * .55 + .02));
   }
   void main(){
-    float jit = fract(sin(dot(vUv, vec2(12.9898, 78.233))) * 43758.5453);
+    // interleaved gradient noise, not a white-noise hash: it averages out over a few pixels instead of clumping into grain
+    float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
     gl_FragColor = vec4((uGain > 0. ? smear(tOcc, uLen, jit) * uGain : vec3(0.)) + smear(tHem, uHemLen, jit) * uHemGain, 1.);
   }`;
 

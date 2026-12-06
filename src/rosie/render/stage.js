@@ -21,9 +21,9 @@ const COMPOSITE_FRAG = `
   uniform vec2 uLight; uniform float uAspect, uLit, uCoreLight, uOpacity, uCoreDepth;
   vec3 soft(sampler2D t){
     vec2 px = 1. / vec2(textureSize(t, 0)); vec3 c = vec3(0.);
-    for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++)
-      c += texture2D(t, vUv + vec2(float(i), float(j)) * px).rgb * (3. - abs(float(i))) * (3. - abs(float(j)));
-    return c / 81.;
+    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++)
+      c += texture2D(t, vUv + vec2(float(i), float(j)) * px).rgb * (2. - abs(float(i))) * (2. - abs(float(j)));
+    return c / 16.;
   }
   void main(){
     vec2 q = (vUv - uLight) * vec2(uAspect, 1.);
