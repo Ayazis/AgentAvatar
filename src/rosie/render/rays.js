@@ -11,7 +11,7 @@ import { MAX_PLATES } from '../world/plates.js';
 const FULLSCREEN_VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
 const quad = material => { const s = new THREE.Scene(); s.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material)); return s; };
 const CAM = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-const MAP_SIZE = 384;
+const MAP_SIZE = 768;
 
 const OCT_GLSL = `
   vec2 octEncode(vec3 n){
@@ -63,7 +63,13 @@ const MARCH_FRAG = `
   uniform float uGain, uLen, uOpacity, uG, uS, uSoft;
   ${OCT_GLSL}
   const int N = 48;
-  vec4 vis(vec3 p){ return texture2D(tVis, octEncode(p)); }
+  // the plate edges in the map are about a texel wide: four taps a texel apart smooth out the steps that the
+  // shadows would otherwise show where they run far out past the plates
+  const float TX = ${(1 / MAP_SIZE).toFixed(6)};
+  vec4 vis(vec3 p){
+    vec2 uv = octEncode(p);
+    return .25 * (texture2D(tVis, uv + vec2(TX, TX)) + texture2D(tVis, uv + vec2(-TX, TX)) + texture2D(tVis, uv + vec2(TX, -TX)) + texture2D(tVis, uv - vec2(TX, TX)));
+  }
   vec2 sphere(vec3 o, vec3 d, float R){
     float b = dot(o, d), c = dot(o, o) - R * R, h = b * b - c;
     if (h < 0.) return vec2(1e9, -1e9);
