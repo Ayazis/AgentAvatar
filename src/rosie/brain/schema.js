@@ -183,13 +183,12 @@ export const GROUPS = [
     S('flowPull', 'Wisps', 0, 2, .01, .3, { fmt: offOr(times) }),
     S('flowDust', 'Dust', 0, 2, .01, .5, { fmt: offOr(times) }),
   ] },
-  { id: 'physics', label: 'Physics', icon: 'physics', off: ['flowShock', 'recoil', 'flowTurb', 'shellDrag', 'shellSuck', 'shellVortex', 'shellTrails', 'wobble'], items: [
+  { id: 'physics', label: 'Physics', icon: 'physics', off: ['flowShock', 'recoil', 'flowTurb', 'shellDrag', 'shellSuck', 'shellVortex', 'wobble'], items: [
     { sub: 'The air', hint: 'each one off at 0' },
     S('flowTurb', 'Turbulence', 0, 2, .01, .3, { fmt: offOr(times) }),
     S('shellDrag', 'Shell drags the air', 0, 3, .01, { off: 1, idle: 2.7, working: 1 }, { fmt: offOr(times) }),
     S('shellSuck', 'Slipstream pull', 0, 3, .01, 1, { fmt: offOr(times), when: p => p.shellDrag > 0 }),
     S('shellVortex', 'Edge vortices', 0, 3, .01, 1, { fmt: offOr(times), when: p => p.shellDrag > 0 }),
-    S('shellTrails', 'Vortex trails', 0, 3, .01, 1, { fmt: offOr(times), when: p => p.shellDrag > 0 }),
     { note: 'A moving plate drags the air beside it and leaves a backdraft behind it; its fast slipstream is at low pressure (Bernoulli), so particles nearby are drawn in towards it, more the faster it moves. A plate moving at an angle sheds a spiral behind its edges, like a wingtip.', when: p => p.shellDrag > 0 },
     S('flowShock', 'Shockwave', 0, 3, .01, { off: 1, idle: 2.1, working: 1 }, { fmt: offOr(times) }),
     { note: 'A burst or a tap sends a ring of pressure out from the core: it scatters the dust, bends the swirls and wisps and rocks the plates as it passes.' },

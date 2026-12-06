@@ -92,7 +92,7 @@ report('the plates drag the air the same in JavaScript and on the GPU', worst < 
 settings.resetAll(); settings.set('quality', 1);
 
 // 3. no NaN: every slider at its maximum, then its minimum, with bursts and taps
-const blocks = [['swirls', 0, ROWS.ribbonRows], ['dust', ROWS.dust, ROWS.spark - ROWS.dust], ['sparks', ROWS.spark, ROWS.trail - ROWS.spark], ['edge trails', ROWS.trail, ROWS.end - ROWS.trail]];
+const blocks = [['swirls', 0, ROWS.ribbonRows], ['dust', ROWS.dust, ROWS.spark - ROWS.dust], ['sparks', ROWS.spark, ROWS.end - ROWS.spark]];
 const bad = [];
 for (const end of ['max', 'min']) {
   for (const k of STATE_KEYS) settings.set(k, PARAMS[k][end]);

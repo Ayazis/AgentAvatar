@@ -189,7 +189,7 @@ export class Rosie {
     const lo = high ? 1 : .5;
     this.counts = {
       ribbons: counts.ribbons.map(n => Math.ceil(n * lo)), dust: Math.round(counts.dust * lo),
-      spark: high ? 1100 : 700, trail: v.shellTrails > 0 && v.shellDrag > 0 ? (high ? 4096 : 2048) : 0,
+      spark: high ? 1100 : 700,
     };
     this.wispHits.update(F);
     this.wisps.update(F);
