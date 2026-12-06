@@ -16,6 +16,8 @@
 <p>What the unit tests can't reach because it runs on the GPU. Takes a few seconds.</p>
 <canvas id="c"></canvas>
 <ul id="results"></ul>
+<!-- Lets the page run from any plain file server too (python tools/serve.py), not only from Vite, which resolves "three" itself -->
+<script type="importmap">{ "imports": { "three": "./node_modules/three/build/three.module.js", "three/addons/": "./node_modules/three/examples/jsm/" } }</script>
 <script type="module" src="./src/checks.js"></script>
 </body>
 </html>
