@@ -135,7 +135,7 @@ export class Shell {
     this.texture.needsUpdate = true;
     /** The uniforms every shader that reads the plates shares (see WALLS_GLSL). */
     this.uniforms = { uPlates: { value: this.texture }, uPlateCount: { value: 0 }, uShape: { value: 0 }, uGap: { value: .03 }, uSolid: { value: 1 },
-      uPlateDt: { value: 1 / 60 }, uPlateDrag: { value: 1 } };
+      uPlateDt: { value: 1 / 60 }, uPlateDrag: { value: 1 }, uPlateSuck: { value: 1 } };
     this.onBuild = new Set();
   }
 
@@ -225,6 +225,7 @@ export class Shell {
     this.texture.needsUpdate = true;
     this.uniforms.uPlateDt.value = Math.max(dt, 1e-3);
     this.uniforms.uPlateDrag.value = v.shellDrag;
+    this.uniforms.uPlateSuck.value = v.shellSuck ?? 1;
   }
 
   // where plate p sits: opening (straight out, or swung on its hinge like a petal), tilt, breathing and its wobble
@@ -366,7 +367,10 @@ export class Shell {
       const ox = now[0] - mid[0] + 1e-6, oy = now[1] - mid[1] + 1e-6, oz = now[2] - mid[2] + 1e-6, ol = Math.hypot(ox, oy, oz);
       const behind = Math.max(0, -(ox * vx + oy * vy + oz * vz) / (ol * sp));
       const f = (cov + edge * (.35 + 1.1 * behind)) * fall;
-      wx += vx * f; wy += vy * f; wz += vz * f; stir = Math.max(stir, sp * fall * (cov * .5 + edge * behind * 1.8));
+      // Bernoulli (see plateWind in WALLS_GLSL): drawn in towards the face
+      const nfx = o[0] * nx + o[4] * ny + o[8] * nz, nfy = o[1] * nx + o[5] * ny + o[9] * nz, nfz = o[2] * nx + o[6] * ny + o[10] * nz;
+      const nl = Math.hypot(nfx, nfy, nfz) * (dist > 0 ? -1 : 1), su = sp * sp * this.uniforms.uPlateSuck.value * .25 * (cov + edge) * fall * smooth(0, .04, Math.abs(dist)) / nl;
+      wx += vx * f + nfx * su; wy += vy * f + nfy * su; wz += vz * f + nfz * su; stir = Math.max(stir, sp * fall * (cov * .5 + edge * behind * 1.8));
     }
     this.wx = wx * drag; this.wy = wy * drag; this.wz = wz * drag; this.stir = stir;
   }
@@ -380,7 +384,7 @@ export class Shell {
  *   plateWind(p, out stir)   the air the moving plates drag along at p
  */
 export const WALLS_GLSL = `
-  uniform float uSolid, uPlateDt, uPlateDrag;
+  uniform float uSolid, uPlateDt, uPlateDrag, uPlateSuck;
   ${MARGIN_GLSL}
   vec3 keepSide(vec3 p, vec3 ref){
     if (uSolid < .5) return p;
@@ -466,7 +470,11 @@ export const WALLS_GLSL = `
       vec3 out_ = now - transpose(mat3(M)) * (c - M[3].xyz) / (k * k);    // from the plate's centre out to here
       float behind = max(0., -dot(normalize(out_ + 1e-6), vel / sp));
       float f = (cov + edge * (.35 + 1.1 * behind)) * fall;
-      w += vel * f; stir = max(stir, sp * fall * (cov * .5 + edge * behind * 1.8));
+      // Bernoulli: the fast air beside the plate is at low pressure, so the air round it is drawn in towards the face,
+      // as the square of the plate's speed
+      vec3 face = normalize(transpose(mat3(M)) * n) * (dist > 0. ? -1. : 1.);
+      w += vel * f + face * (sp * sp * uPlateSuck * .25 * (cov + edge) * fall * smoothstep(0., .04, abs(dist)));
+      stir = max(stir, sp * fall * (cov * .5 + edge * behind * 1.8));
     }
     return w * uPlateDrag;
   }`;
