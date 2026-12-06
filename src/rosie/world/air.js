@@ -21,11 +21,14 @@ export class Air {
   vx = 0; vy = 0; vz = 0; sx = 0; sy = 0; sz = 0;
   /** Shockwaves now: { r, a } (radius, strength). */
   waves = [];
+  /** How far the shell's current has turned the air round the up axis so far (radians, at full strength): what carries
+   *  things that keep a home, like the dust, round with it. */
+  carry = 0;
 
   constructor() {
     this.uniforms = {
       uAirMode: { value: 2 }, uAirAxis: { value: new THREE.Vector3(0, 1, 0) }, uAirStrength: { value: 0 }, uAirSign: { value: 1 },
-      uAirTwist: { value: 0 }, uAirTurb: { value: 0 }, uAirTime: { value: 0 }, uAirDrag: { value: 0 }, uAirSpinAx: { value: new THREE.Vector3(0, 1, 0) },
+      uAirTwist: { value: 0 }, uAirTurb: { value: 0 }, uAirTime: { value: 0 }, uAirDrag: { value: 0 }, uAirCarry: { value: 0 }, uAirSpinAx: { value: new THREE.Vector3(0, 1, 0) },
       uWaves: { value: Array.from({ length: MAX_WAVES }, () => new THREE.Vector2(0, 0)) },
     };
   }
@@ -61,12 +64,13 @@ export class Air {
     // the turning shell (and a flick of it) is a big rotor: the air inside turns with it and a current runs on
     // outside, fading with distance like the flow round a spinning ball (speed ~ 1 / r^2)
     this.dragRate = v.shellDrag * spinRate * 3;
+    this.carry += this.dragRate * spinAx.y * dt;
     this.spinAx = spinAx;
 
     const u = this.uniforms;
     u.uAirMode.value = this.mode; u.uAirAxis.value.set(this.ax, this.ay, this.az); u.uAirStrength.value = this.strength;
     u.uAirSign.value = this.sign; u.uAirTwist.value = this.twist; u.uAirTurb.value = this.turb; u.uAirTime.value = t;
-    u.uAirDrag.value = this.dragRate; u.uAirSpinAx.value.copy(spinAx);
+    u.uAirDrag.value = this.dragRate; u.uAirSpinAx.value.copy(spinAx); u.uAirCarry.value = this.carry;
     u.uWaves.value.forEach((w, i) => { const s = this.waves[i]; w.set(s ? s.r : 0, s ? s.a : 0); });
   }
 
@@ -109,7 +113,8 @@ export class Air {
 export const AIR_GLSL = `
   uniform int uAirMode;
   uniform vec3 uAirAxis, uAirSpinAx;
-  uniform float uAirStrength, uAirSign, uAirTwist, uAirTurb, uAirTime, uAirDrag;
+  uniform float uAirStrength, uAirSign, uAirTwist, uAirTurb, uAirTime, uAirDrag, uAirCarry;
+  float airDragProfile(float r){ return r < 1. ? smoothstep(.15, 1., r) : 1. / (r * r * r); }
   uniform vec2 uWaves[${MAX_WAVES}];
   vec3 airFlow(vec3 p){
     float r = max(length(p), 1e-4); vec3 n = p / r, A = uAirAxis, d;
@@ -131,7 +136,7 @@ export const AIR_GLSL = `
       }
       v += c * a;
     }
-    if (uAirDrag != 0.) v += cross(uAirSpinAx, p) * uAirDrag * (r < 1. ? smoothstep(.15, 1., r) : 1. / (r * r * r));
+    if (uAirDrag != 0.) v += cross(uAirSpinAx, p) * uAirDrag * airDragProfile(r);
     return v;
   }
   vec3 airShock(vec3 p){

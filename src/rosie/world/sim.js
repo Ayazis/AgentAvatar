@@ -89,7 +89,8 @@ const FRAG = `
       else {
         float seed = hash(id, 33.), aR = (.45 + pow(hash(id, 31.), 1.3) * 1.3) * uDustOut;
         vec3 d = hashDir(id, 32.);
-        float ang = uDustClock * uDustSwirl * (.05 + .08 * seed) / aR, ca = cos(ang), sa = sin(ang);
+        // its own slow swirl, and the turning shell's current carrying its home round (as much as Flow > Dust says)
+        float ang = uDustClock * uDustSwirl * (.05 + .08 * seed) / aR - uAirCarry * airDragProfile(aR) * min(uFollowDust, 1.), ca = cos(ang), sa = sin(ang);
         d = vec3(d.x * ca - d.z * sa, d.y, d.x * sa + d.z * ca);
         float kk = hash(id, 34.) * TAU, dc = uDustClock * .25;
         vec3 want = d * aR + vec3(sin(dc * .9 + kk), sin(dc * .7 + kk * 1.7), sin(dc * .8 + kk * 2.3)) * .05;
