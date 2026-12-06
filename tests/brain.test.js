@@ -33,7 +33,7 @@ describe('schema', () => {
 describe('settings', () => {
   it('start from the defaults, and keep what is set', () => {
     const store = memory(), s = new Settings(store);
-    expect(s.target.core).toBe(1);
+    expect(s.target.core).toBe(STATE_DEFAULTS.idle.core);
     s.set('core', 2); s.set('count', 12);
     const again = new Settings(store);
     expect(again.presets.idle.core).toBe(2);
@@ -88,7 +88,7 @@ describe('brain', () => {
     expect(v).toEqual(copy);
   });
   it('a burst moves every part, and sends a shockwave', () => {
-    const s = new Settings(memory()); s.set('flareEvery', 0);
+    const s = new Settings(memory()); s.set('flareEvery', 0); s.set('wispBright', 1);   // Idle's wisps are dark by default
     const quiet = new Brain(s, { random: seeded() }), loud = new Brain(s, { random: seeded() });
     run(quiet, 2); run(loud, 2);
     loud.burst();
@@ -120,7 +120,7 @@ describe('brain', () => {
     s.setGroup('core', false);
     const f = new Brain(s, { random: seeded() }).update(1 / 30);
     expect(f.v.core).toBe(0); expect(f.v.rays).toBe(0);
-    expect(s.target.core).toBe(1);
+    expect(s.target.core).toBe(STATE_DEFAULTS.idle.core);
   });
   it('produces no NaN from extreme settings', () => {
     const s = new Settings(memory());

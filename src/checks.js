@@ -61,10 +61,15 @@ let worst = 0;
 pts.forEach((p, i) => { rosie.air.vel(...p); const A = rosie.air; worst = Math.max(worst, Math.hypot(A.vx + A.sx - airGPU[i * 4], A.vy + A.sy - airGPU[i * 4 + 1], A.vz + A.sz - airGPU[i * 4 + 2])); });
 report('the air is the same in JavaScript and on the GPU', worst < 1e-3, `largest difference ${worst.toExponential(1)}`);
 
-const sh = rosie.shell, dirs = pts.map(p => { const l = Math.hypot(...p); return p.map(x => x / l); });
+// directions round the first plates' centres, so most fall on a plate or near its edge; the margin is compared only
+// there (above -.3): further out JavaScript sums only the nearest plates and the GPU all of them, and nothing uses it
+const sh = rosie.shell, dirs = pts.map((p, i) => {
+  const c = sh.layout.centres[i % Math.min(4, sh.count)], q = [c.x + p[0] * .25, c.y + p[1] * .25, c.z + p[2] * .25], l = Math.hypot(...q);
+  return q.map(x => x / l);
+});
 const marginGPU = await gpuEval(MARGIN_GLSL, 'vec4 m; for (int i = 0; i < 4; i++) m[i] = i < uPlateCount ? plateMargin(normalize(p), i) : 0.; gl_FragColor = m;', sh.uniforms, dirs);
 worst = 0;
-dirs.forEach((d, i) => { for (let k = 0; k < Math.min(4, sh.count); k++) worst = Math.max(worst, Math.abs(sh.layout.margin(...d, k, sh.gap) - marginGPU[i * 4 + k])); });
+dirs.forEach((d, i) => { for (let k = 0; k < Math.min(4, sh.count); k++) { const m = sh.layout.margin(...d, k, sh.gap); if (m > -.3) worst = Math.max(worst, Math.abs(m - marginGPU[i * 4 + k])); } });
 report('the plates are the same in JavaScript and on the GPU', worst < 2e-3, `largest difference ${worst.toExponential(1)}`);
 
 // 3. no NaN: every slider at its maximum, then its minimum, with bursts and taps
