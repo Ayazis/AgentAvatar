@@ -3,7 +3,7 @@
 // drawing reads the particle's place from the simulation's textures, so nothing is copied on the CPU.
 import * as THREE from 'three';
 import { HIDE_GLSL, pointsMaterial, points, ADDITIVE, SIM_READ_GLSL } from './common.js';
-import { SIM_W, SIM_H, ROWS } from '../world/sim.js';
+import { SIM_W, SIM_H, ROWS, TRAIL_MAX } from '../world/sim.js';
 import { PATHS_GLSL, PALETTE_GLSL, RIB_PER, DUST_MAX } from '../world/paths.js';
 import { HASH_GLSL } from '../world/random.js';
 import { MARGIN_GLSL } from '../world/plates.js';
@@ -98,6 +98,27 @@ const DUST_TRAIL_VERT = `
        * smoothstep(0., .15, s0.w) * (1. - plateHide(gl_Position, -mv.z));
   }`
 const DUST_TRAIL_FRAG = `varying float vB; void main(){ gl_FragColor = vec4(vec3(.85, .88, .95) * vB, 0.); }`;
+
+// ---------------------------------------------------------------- edge trails
+// the contrails the plates' edge vortices leave (sim.js): a soft streak from each one back to its tail, fading over its
+// life, as bright as its plate moved across its face where it was shed
+const EDGE_TRAIL_VERT = `
+  attribute float aI, aK;
+  uniform float uPower, uTrailN, uTrailBright;
+  varying float vB;
+  ${HIDE_GLSL} ${SIM} ${HASH_GLSL}
+  void main(){
+    float id = ${ROWS.trail * SIM_W}. + aI;
+    vec4 s0 = sim0(id), s1 = sim1(id), s2 = sim2(id);
+    if (aI >= uTrailN || s0.w < 0. || s1.w <= .01) { gl_Position = vec4(2., 2., 2., 1.); vB = 0.; return; }
+    vec3 p = mix(s0.xyz, s2.xyz, aK);
+    vec4 mv = modelViewMatrix * vec4(p, 1.);
+    gl_Position = projectionMatrix * mv;
+    float life = s0.w, fade = smoothstep(0., .08, life) * pow(1. - life, 1.5);
+    vB = min(s1.w, 2.) * fade * (1. - aK * .85) * uTrailBright * uPower * .55 * (.6 + .4 * hash(id, 45.))
+       * (1. - plateHide(gl_Position, -mv.z));
+  }`;
+const EDGE_TRAIL_FRAG = `varying float vB; void main(){ gl_FragColor = vec4(vec3(.8, .86, 1.) * vB, 0.); }`;
 
 // ---------------------------------------------------------------- sparks
 const SPARK_VERT = `
@@ -195,7 +216,7 @@ export class Particles {
     this.simUniforms = S;
     this.uniforms = { ...G, ...S, ...paths.uniforms, uRibN: sim.uniforms.uRibN, uBreath: { value: 0 }, uDustBright: { value: 1 },
       uSparkGlow: { value: 1 }, uSparkN: { value: 1100 },
-      uDustN: { value: 0 }, uDustTrail: { value: 1 }, uDustMin: { value: 1 }, uDustMax: { value: 3 }, uDustSpread: { value: .5 },
+      uDustN: { value: 0 }, uDustTrail: { value: 1 }, uTrailN: { value: 0 }, uTrailBright: { value: 1 }, uDustMin: { value: 1 }, uDustMax: { value: 3 }, uDustSpread: { value: .5 },
       uHitGlow: { value: 1 }, uHitSize: { value: 1 }, uWarm: { value: 0 } };
     this.group = new THREE.Group();
     this.ribbons = Array.from({ length: MAX_RIBBONS }, (_, b) => {
@@ -206,10 +227,13 @@ export class Particles {
     this.dustTrails = new THREE.LineSegments(ids(DUST_MAX, 2), new THREE.ShaderMaterial({ uniforms: this.uniforms,
       vertexShader: DUST_TRAIL_VERT, fragmentShader: DUST_TRAIL_FRAG, ...ADDITIVE, depthTest: false, depthWrite: false, transparent: true }));
     this.dustTrails.frustumCulled = false;
+    this.edgeTrails = new THREE.LineSegments(ids(TRAIL_MAX, 2), new THREE.ShaderMaterial({ uniforms: this.uniforms,
+      vertexShader: EDGE_TRAIL_VERT, fragmentShader: EDGE_TRAIL_FRAG, ...ADDITIVE, depthTest: false, depthWrite: false, transparent: true }));
+    this.edgeTrails.frustumCulled = false;
     this.sparks = points(ids(1100), pointsMaterial(this.uniforms, SPARK_VERT));
     this.hits = points(ids(SIM_W * SIM_H), new THREE.ShaderMaterial({ uniforms: { ...this.uniforms, ...shell.uniforms },
       vertexShader: HIT_VERT, fragmentShader: HIT_FRAG, ...ADDITIVE, depthTest: false, depthWrite: false, transparent: true }));
-    this.group.add(...this.ribbons, this.dust, this.dustTrails, this.sparks, this.hits);
+    this.group.add(...this.ribbons, this.dust, this.dustTrails, this.edgeTrails, this.sparks, this.hits);
   }
 
   update(F) {
@@ -227,6 +251,9 @@ export class Particles {
     u.uDustTrail.value = v.dustTrail ?? 1;
     this.dustTrails.visible = u.uDustTrail.value > 0;
     this.dustTrails.geometry.setDrawRange(0, c.dust * 2);
+    u.uTrailN.value = c.trail ?? 0; u.uTrailBright.value = v.shellTrails ?? 1;
+    this.edgeTrails.visible = u.uTrailN.value > 0 && u.uTrailBright.value > 0;
+    this.edgeTrails.geometry.setDrawRange(0, u.uTrailN.value * 2);
     this.sparks.geometry.setDrawRange(0, c.spark);
     this.hits.visible = v.hitGlow > 0;
   }

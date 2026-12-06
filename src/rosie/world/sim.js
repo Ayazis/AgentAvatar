@@ -17,16 +17,17 @@ import { HASH_GLSL } from './random.js';
 export const SIM_W = 256;
 const rows = n => Math.ceil(n / SIM_W);
 // the blocks, in rows: each kind's first row and how many particles it can have
-export const KINDS = { ribbon: 0, dust: 1, spark: 2 };
+export const KINDS = { ribbon: 0, dust: 1, spark: 2, trail: 3 };
+export const TRAIL_MAX = 4096;
 export const BLOCKS = (() => {
   const b = [], add = (kind, max) => { const row = b.length ? b[b.length - 1].row + rows(b[b.length - 1].max) : 0; b.push({ kind, row, max }); };
   for (let i = 0; i < MAX_RIBBONS; i++) add(KINDS.ribbon, RIB_PER);
-  add(KINDS.dust, DUST_MAX); add(KINDS.spark, 1100);
+  add(KINDS.dust, DUST_MAX); add(KINDS.spark, 1100); add(KINDS.trail, TRAIL_MAX);
   return b;
 })();
 export const SIM_H = (() => { const l = BLOCKS[BLOCKS.length - 1]; return l.row + rows(l.max); })();
 const ROW = k => BLOCKS.find(b => b.kind === k).row;
-export const ROWS = { ribbon: 0, dust: ROW(KINDS.dust), spark: ROW(KINDS.spark), end: SIM_H, ribbonRows: rows(RIB_PER) };
+export const ROWS = { ribbon: 0, dust: ROW(KINDS.dust), spark: ROW(KINDS.spark), trail: ROW(KINDS.trail), end: SIM_H, ribbonRows: rows(RIB_PER) };
 
 const VERT = `out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
 
@@ -41,7 +42,7 @@ const FRAG = `
   uniform float uDt, uTime, uSeed, uInit, uEnergy, uTempo, uFollowSparks, uFollowRibbons, uFollowDust,
     uHitChance, uHitLife, uHitOn, uSparkK;
   uniform float uRibN[${MAX_RIBBONS}];
-  uniform float uDustN, uSparkN;
+  uniform float uDustN, uSparkN, uTrailN;
   ${HASH_GLSL}
   ${WALLS_GLSL}
   ${AIR_GLSL}
@@ -120,7 +121,7 @@ const FRAG = `
           s0 = vec4(q, g); s1 = vec4(want, held); s3 = vec4(vel, 0.);
         }
       }
-    } else {                                                                 // ---- sparks
+    } else if (row < ${ROWS.trail}.) {                                      // ---- sparks
       float i = id - ${ROWS.spark * SIM_W}.;
       vec3 d = hashDir(id, 21.), ax = normalize(cross(hashDir(id, 22.), d) + 1e-4);
       float spd = hash(id, 23.);
@@ -140,6 +141,37 @@ const FRAG = `
         vec3 q = constrainStep(p, n, uDt * (.5 + .6 * uEnergy), hashDir(id, 25.), held, outside);
         if (held > .5 && s1.w < .5 && outside > .5) flash(s2, .15, id);
         s0 = vec4(q, life); s1.w = held;
+      }
+    } else {                                                                 // ---- edge trails
+      // a contrail: each lives about a second. It is born just past the trailing edge of a plate (each its own plate
+      // and spot on the rim), as bright as that bit of the plate moves across its face (only a plate moving at an angle
+      // sheds a vortex), then rides the air the plates drag along (the vortex spins it) and fades. T1.w: its
+      // brightness; T2.xyz: its tail, chasing it, for the streak
+      float i = id - ${ROWS.trail * SIM_W}.;
+      float L = .8 + .7 * hash(id, 41.), life = fract(uTime / L + hash(id, 42.));
+      if (i >= uTrailN || uPlateCount < 1) { s0 = vec4(0., 0., 0., -1.); s1 = vec4(0.); s2 = vec4(0.); }
+      else if (uInit > .5 || s0.w < 0. || life < s0.w) {
+        int k = int(mod(i, float(uPlateCount)));
+        mat4 M = plateIn(k); vec3 c = plateC(k); vec4 sh = plateShape(k);
+        vec3 U = sh.xyz, W = cross(c, U);
+        float th = hash(id, 43. + floor(uTime / L)) * TAU, kk = length(M[0].xyz);
+        vec3 q = normalize(c + (U * cos(th) + W * sin(th)) * sh.w * 1.05) * (1. + (hash(id, 44.) - .5) * .04);
+        vec3 now = transpose(mat3(M)) * (q - M[3].xyz) / (kk * kk), before = (platePrev(k) * vec4(q, 1.)).xyz;
+        vec3 vel = (now - before) / uPlateDt, cen = transpose(mat3(M)) * (c - M[3].xyz) / (kk * kk);
+        // shed from the trailing edge only: a spot on the leading edge goes round to the other side
+        if (dot(now - cen, vel) > 0.) {
+          q = normalize(c - (U * cos(th) + W * sin(th)) * sh.w * 1.05) * (1. + (hash(id, 44.) - .5) * .04);
+          now = transpose(mat3(M)) * (q - M[3].xyz) / (kk * kk); before = (platePrev(k) * vec4(q, 1.)).xyz;
+          vel = (now - before) / uPlateDt;
+        }
+        vec3 N = normalize(transpose(mat3(M)) * q);
+        float b = length(vel) < 8. ? abs(dot(vel, N)) : 0.;
+        s0 = vec4(now, life); s1 = vec4(0., 0., 0., b); s2 = vec4(now, 0.);
+      } else {
+        float stir; vec3 wind = plateWind(s0.xyz, stir);
+        vec3 p = s0.xyz + (wind + airFlow(s0.xyz) * .3 + airShock(s0.xyz) * .5) * uDt;
+        s2.xyz += (p - s2.xyz) * (1. - exp(-uDt * 4.));
+        s0 = vec4(p, life);
       }
     }
     o0 = s0; o1 = s1; o2 = s2; o3 = s3;
@@ -164,7 +196,7 @@ export class Sim {
       uDt: { value: 0 }, uTime: { value: 0 }, uSeed: { value: 1 }, uInit: { value: 1 }, uEnergy: { value: 0 }, uTempo: { value: 1 },
       uFollowSparks: { value: 0 }, uFollowRibbons: { value: 0 }, uFollowDust: { value: 0 }, uHitChance: { value: .35 }, uHitLife: { value: .5 }, uHitOn: { value: 1 },
       uSparkK: { value: 1 },
-      uRibN: { value: new Array(MAX_RIBBONS).fill(0) }, uDustN: { value: 0 }, uSparkN: { value: 1100 },
+      uRibN: { value: new Array(MAX_RIBBONS).fill(0) }, uDustN: { value: 0 }, uSparkN: { value: 1100 }, uTrailN: { value: 0 },
       ...shell.uniforms, ...air.uniforms, ...paths.uniforms,
     };
     this.#mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG, depthTest: false, depthWrite: false });
@@ -181,7 +213,7 @@ export class Sim {
   /**
    * One step.
    * @param F       the frame (see brain.js)
-   * @param counts  how many of each kind are in use: { ribbons: [per swirl], dust, spark }
+   * @param counts  how many of each kind are in use: { ribbons: [per swirl], dust, spark, trail }
    */
   step(F, counts) {
     const { v, dt, t, tempo } = F, u = this.uniforms;
@@ -190,7 +222,7 @@ export class Sim {
       uDt: Math.min(dt, .05), uTime: t, uSeed: (this.#seed = (this.#seed * 1.618 + .37) % 97), uInit: this.#init ? 1 : 0, uEnergy: v.energy, uTempo: tempo,
       uFollowSparks: v.flowSparks,
       uFollowRibbons: v.flowRibbons, uFollowDust: v.flowDust, uHitChance: v.hitChance, uHitLife: v.hitLife, uHitOn: v.hitGlow > 0 ? 1 : 0,
-      uSparkK: Math.min(2, F.mod.sparks), uDustN: counts.dust, uSparkN: counts.spark,
+      uSparkK: Math.min(2, F.mod.sparks), uDustN: counts.dust, uSparkN: counts.spark, uTrailN: counts.trail ?? 0,
     });
     for (const k in this.#values) u[k].value = this.#values[k];
     u.uRibN.value = counts.ribbons;
