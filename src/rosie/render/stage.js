@@ -24,8 +24,13 @@ const COMPOSITE_FRAG = `
     float r = length(q * vec2(1.35 / 1.5, 1.));
     vec3 bg = mix(vec3(.016, .004, .013), vec3(.002, .001, .003), smoothstep(.05, .95, r));
     bg += vec3(.045, .014, .007) * exp(-dot(q * vec2(1., 1.6), q * vec2(1., 1.6)) * 2.2) * min(uLit, 2.) * min(uCoreLight, 2.);   // her warm light on the dark behind her
-    vec4 pv = texture2D(tPlateView, vUv);
-    float front = pv.a > .5 && pv.r < uCoreDepth ? mix(.8, 1., uOpacity) * uOpacity : 0.;
+    // the plate view is half size and unfiltered: average a few taps so the plate edges come out smooth, not stepped
+    vec2 px = 1. / vec2(textureSize(tPlateView, 0)); float front = 0.;
+    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+      vec4 pv = texture2D(tPlateView, vUv + vec2(float(i), float(j)) * px * .75);
+      front += pv.a > .5 && pv.r < uCoreDepth ? 1. : 0.;
+    }
+    front *= mix(.8, 1., uOpacity) * uOpacity / 9.;
     gl_FragColor = vec4(bg + texture2D(tDiffuse, vUv).rgb + texture2D(tRays, vUv).rgb * (1. - front) + texture2D(tVol, vUv).rgb, 1.);
   }`;
 
