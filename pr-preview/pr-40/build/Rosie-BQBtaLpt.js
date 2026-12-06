@@ -4787,7 +4787,7 @@ void main() {
   vec4 sim0(float id){ return texelFetch(tS0, simPx(id), 0); }
   vec4 sim1(float id){ return texelFetch(tS1, simPx(id), 0); }
   vec4 sim2(float id){ return texelFetch(tS2, simPx(id), 0); }
-  vec4 sim3(float id){ return texelFetch(tS3, simPx(id), 0); }`,ld=`varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,ud=e=>{let t=new hn;return t.add(new Nr(new mi(2,2),e)),t},dd=new ta(-1,1,1,-1,0,1),fd=384,pd=`
+  vec4 sim3(float id){ return texelFetch(tS3, simPx(id), 0); }`,ld=`varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,ud=e=>{let t=new hn;return t.add(new Nr(new mi(2,2),e)),t},dd=new ta(-1,1,1,-1,0,1),fd=768,pd=`
   vec2 octEncode(vec3 n){
     n /= abs(n.x) + abs(n.y) + abs(n.z);
     vec2 p = n.z >= 0. ? n.xy : (1. - abs(n.yx)) * vec2(n.x >= 0. ? 1. : -1., n.y >= 0. ? 1. : -1.);
@@ -4833,7 +4833,13 @@ void main() {
   uniform float uGain, uLen, uOpacity, uG, uS, uSoft;
   ${pd}
   const int N = 48;
-  vec4 vis(vec3 p){ return texture2D(tVis, octEncode(p)); }
+  // the plate edges in the map are about a texel wide: four taps a texel apart smooth out the steps that the
+  // shadows would otherwise show where they run far out past the plates
+  const float TX = ${(1/fd).toFixed(6)};
+  vec4 vis(vec3 p){
+    vec2 uv = octEncode(p);
+    return .25 * (texture2D(tVis, uv + vec2(TX, TX)) + texture2D(tVis, uv + vec2(-TX, TX)) + texture2D(tVis, uv + vec2(TX, -TX)) + texture2D(tVis, uv - vec2(TX, TX)));
+  }
   vec2 sphere(vec3 o, vec3 d, float R){
     float b = dot(o, d), c = dot(o, o) - R * R, h = b * b - c;
     if (h < 0.) return vec2(1e9, -1e9);
