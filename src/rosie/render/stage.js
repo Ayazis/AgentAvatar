@@ -31,7 +31,15 @@ const COMPOSITE_FRAG = `
       front += pv.a > .5 && pv.r < uCoreDepth ? 1. : 0.;
     }
     front *= mix(.8, 1., uOpacity) * uOpacity / 9.;
-    gl_FragColor = vec4(bg + texture2D(tDiffuse, vUv).rgb + texture2D(tRays, vUv).rgb * (1. - front) + texture2D(tVol, vUv).rgb, 1.);
+    // the volume rays are marched at half size with a different start offset per pixel, which leaves grain: blur it
+    // away here (the shafts themselves are soft, so nothing sharp is lost)
+    vec2 vp = 1. / vec2(textureSize(tVol, 0)); vec3 vol = vec3(0.); float wsum = 0.;
+    for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) {
+      float w = (3. - abs(float(i))) * (3. - abs(float(j)));
+      vol += texture2D(tVol, vUv + vec2(float(i), float(j)) * vp).rgb * w; wsum += w;
+    }
+    vol /= wsum;
+    gl_FragColor = vec4(bg + texture2D(tDiffuse, vUv).rgb + texture2D(tRays, vUv).rgb * (1. - front) + vol, 1.);
   }`;
 
 export class Stage {
