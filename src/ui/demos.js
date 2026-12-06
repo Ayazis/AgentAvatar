@@ -2,12 +2,12 @@
 // (Idle and Working get the same overrides on top of their defaults; Off stays as it is). Written in v1's shape
 // ({ preset, tune }), which the settings carry over. Copy settings first to keep your own.
 export const DEMOS = [
-  { name: 'Physics playground', about: 'No swirls, ribbons or arcs: the sparks and halo dust riding the air hard, with every physics mechanic on. Tap, spin her.',
-    preset: { flowStrength: .9, flowSparks: 1.5, flowHalo: 1.5, swirls: 0, flareEvery: 6,
+  { name: 'Physics playground', about: 'No swirls, ribbons or arcs: the sparks and dust riding the air hard, with every physics mechanic on. Tap, spin her.',
+    preset: { flowStrength: .9, flowSparks: 1.5, flowDust: 1.5, swirls: 0, flareEvery: 6,
               flowTurb: .5, shellDrag: 1.5, flowShock: 1.5, recoil: 1.2 },
-    tune: { flowMode: 2, groupOn: { wisps: false, ribbons: false, dust: false, electric: false } } },
+    tune: { flowMode: 2, groupOn: { wisps: false, ribbons: false, electric: false } } },
   { name: 'Wind tunnel', about: 'A strong dipole stream: the air in, through the core and round again.',
-    preset: { flowStrength: 2.2, flowSwirl: .3, flowSparks: 1.5, flowHalo: 1.2, swirls: 2, arcRate: 0 },
+    preset: { flowStrength: 2.2, flowSwirl: .3, flowSparks: 1.5, flowDust: 1.2, swirls: 2, arcRate: 0 },
     tune: { flowMode: 2, flowAxis: 0 } },
   { name: 'Whirlpool', about: 'The core sucks and the air spirals in like water down a drain, dragging the sparks with it.',
     preset: { flowStrength: 1.6, flowSwirl: 2.5, flowSparks: 1.5, flowRibbons: 1.2 },

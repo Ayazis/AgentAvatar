@@ -93,7 +93,6 @@ export function resolve(v, groupOn, D) {
   out.core *= m('core');
   out.rays *= m('rays'); out.hemRays *= m('rays');
   out.bloom *= m('bloom');
-  out.halo *= m('halo');
   out.ribBright *= m('swirls');
   out.dustBright *= m('dust');
   out.wispBright *= m('wisps');
@@ -109,7 +108,7 @@ export function resolve(v, groupOn, D) {
     openBoost: Math.max(0, 1 + push.open.tap + push.open.burst),         // and open further on taps and bursts
     swirlOut: push.swirls.breath * .27 + push.swirls.tap * .17 + push.swirls.burst * .17,   // swirls swing wider
     swirlWiden: m('swirls'),
-    dustOut: Math.max(.2, 1 + push.dust.breath * .4 + push.dust.tap * .8 + push.dust.burst * .8),   // swirl dust pushed out
+    dustOut: Math.max(.2, 1 + push.dust.breath * .4 + push.dust.tap * .8 + push.dust.burst * .8),   // the dust pushed out
     sparks: m('sparks'),
     wispOut: 1 + push.wisps.breath * .3 + push.wisps.tap * .3 + push.wisps.burst * .3,
     air,

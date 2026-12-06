@@ -1,4 +1,4 @@
-// The air: one velocity field round the core that everything moving lives in. The sparks, swirls, swirl dust, halo dust and wisps follow it as much as their Flow sliders say; and the shockwaves of
+// The air: one velocity field round the core that everything moving lives in. The sparks, swirls, dust and wisps follow it as much as their Flow sliders say; and the shockwaves of
 // bursts and taps push every particle (and, through the shell, every plate) as they pass.
 //
 //  - flow: In (the core sucks), Out (it blows), Dipole (in at one pole, out at the other, looping round outside like

@@ -93,7 +93,7 @@ describe('brain', () => {
     run(quiet, 2); run(loud, 2);
     loud.burst();
     const f0 = run(quiet, .3), f1 = run(loud, .3);
-    for (const k of ['core', 'rays', 'hemRays', 'bloom', 'halo', 'ribBright', 'dustBright', 'wispBright', 'energy', 'arcRate', 'flowStrength'])
+    for (const k of ['core', 'rays', 'hemRays', 'bloom', 'ribBright', 'dustBright', 'wispBright', 'energy', 'arcRate', 'flowStrength'])
       expect(f1.v[k], k).toBeGreaterThan(f0.v[k]);
     for (const k of ['scale', 'openBoost', 'swirlOut', 'swirlWiden', 'dustOut', 'sparks', 'wispOut'])
       expect(f1.mod[k], k).toBeGreaterThan(f0.mod[k]);

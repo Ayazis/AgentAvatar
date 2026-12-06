@@ -190,7 +190,7 @@ export class Rosie {
     const lo = high ? 1 : .5;
     this.counts = {
       ribbons: counts.ribbons.map(n => Math.ceil(n * lo)), dust: Math.round(counts.dust * lo),
-      flow: 0, spark: high ? 1100 : 700, halo: high ? 4200 : 2600,
+      spark: high ? 1100 : 700,
     };
     this.wispHits.update(F);
     this.wisps.update(F);
@@ -202,7 +202,7 @@ export class Rosie {
   #draw(F) {
     const { v, b, dt } = F, g = this.stage.G;
     g.uTime.value = F.t; g.uEClock.value += dt * v.energy;
-    g.uPower.value = v.power; g.uCore.value = v.core; g.uEnergy.value = v.energy; g.uSize.value = v.size; g.uHalo.value = v.halo;
+    g.uPower.value = v.power; g.uCore.value = v.core; g.uEnergy.value = v.energy; g.uSize.value = v.size;
     g.uOpacity.value = Math.min(1, Math.max(0, v.shellOpacity));
     this.backdrop.update(this.orb, F.groupOn.backdrop === false ? 0 : +b.backdrop);
     this.core.heart.quaternion.copy(this.orb.quaternion).invert().multiply(this.stage.camera.quaternion);

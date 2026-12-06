@@ -1,9 +1,9 @@
-// Drawing what the simulation moves (world/sim.js): the swirls with their short trails, the swirl dust, the flow dust
-// with its streaks, the sparks, the halo dust, and the small hit flashes where any of them struck a plate. Every
+// Drawing what the simulation moves (world/sim.js): the swirls with their short trails, the dust, the sparks, and
+// the small hit flashes where any of them struck a plate. Every
 // drawing reads the particle's place from the simulation's textures, so nothing is copied on the CPU.
 import * as THREE from 'three';
 import { HIDE_GLSL, pointsMaterial, points, ADDITIVE, SIM_READ_GLSL } from './common.js';
-import { SIM_W, SIM_H, ROWS, HALO_BIG } from '../world/sim.js';
+import { SIM_W, SIM_H, ROWS } from '../world/sim.js';
 import { PATHS_GLSL, PALETTE_GLSL, RIB_PER, DUST_MAX } from '../world/paths.js';
 import { HASH_GLSL } from '../world/random.js';
 import { MARGIN_GLSL } from '../world/plates.js';
@@ -19,7 +19,7 @@ const ids = (n, trail = 1) => {
 };
 const OFF = 'gl_Position = vec4(2., 2., 2., 1.); gl_PointSize = 0.; vCol = vec3(0.); vHot = 0.; return;';
 
-// ---------------------------------------------------------------- swirls (ribbons) and swirl dust
+// ---------------------------------------------------------------- swirls (ribbons)
 const RIBBON_VERT = `
   attribute float aI, aK;
   uniform float uTime, uPower, uSize, uPx, uDist, uBreath;
@@ -51,31 +51,35 @@ const RIBBON_VERT = `
   }`;
 
 const DUST_VERT = `
-  attribute float aI, aK;
-  uniform float uTime, uPower, uSize, uPx, uDist, uDustBright;
+  attribute float aI;
+  uniform float uTime, uPower, uSize, uPx, uDist, uDustBright, uDustN, uDustMin, uDustMax, uDustSpread;
   varying vec3 vCol; varying float vHot;
-  ${SIM} ${HASH_GLSL} ${PATHS_GLSL} ${PALETTE_GLSL}
+  ${SIM} ${HASH_GLSL} ${PALETTE_GLSL}
   void main(){
     float id = ${ROWS.dust * SIM_W}. + aI;
     vec4 s0 = sim0(id);
-    if (aI >= uDustFrac * ${DUST_MAX}. || s0.w <= 0.) { ${OFF} }
-    float g = smooth01(s0.w);
-    vec3 h = dustPath(id, 0.);
-    vec3 p = s0.xyz + (dustPath(id, aK) - h) * g;
-    float r = length(h) * ORB_R;
-    float tw = .7 + .3 * sin(uTime * 3. + hash(id, 21.) * 6.28);
-    float bright = uDustBright * (.35 + .45 * hash(id, 22.)) * tw * min(1., r / .06) * uAlive * (aK > .5 ? .38 / aK : 1.);
-    float c = hash(id, 23.); c = c < .286 ? 0. : c < .429 ? 1. : c < .571 ? 2. : c < .714 ? 4. : c < .857 ? 5. : 6.;
-    vec4 mv = modelViewMatrix * vec4(p, 1.);
+    if (aI >= uDustN || s0.w <= 0.) { ${OFF} }
+    // its size between Size min and max; Spread 0 puts them all in the middle, .5 evenly, 1 mostly at either end
+    float u = hash(id, 24.) * 2. - 1.;
+    float e = uDustSpread < .5 ? mix(4., 1., uDustSpread * 2.) : mix(1., .2, uDustSpread * 2. - 1.);
+    float t = sign(u) * pow(abs(u), e) * .5 + .5;
+    float size = mix(uDustMin, uDustMax, t);
+    float seed = hash(id, 33.), tw = .55 + .45 * pow(.5 + .5 * sin(uTime * (1.2 + seed * 3.) + seed * 90.), 2.);
+    float c = hash(id, 23.); c = c < .3 ? 0. : c < .42 ? 1. : c < .52 ? 2. : c < .7 ? 4. : c < .85 ? 5. : 6.;
+    float r = length(s0.xyz);
+    vec4 mv = modelViewMatrix * vec4(s0.xyz, 1.);
     float near = clamp(.5 - (-mv.z - uDist) * .45, 0., 1.);
-    vCol = pal(c) * bright * uPower * mix(.4, 1., near) * .5;
-    vHot = min(bright, 1.) * .6;
+    // big motes are soft and out of focus: dimmer per pixel, so a few large ones read as haze, not blobs
+    float soft = 1. / (1. + max(size - 2., 0.) * .35);
+    vCol = pal(c) * uDustBright * (.35 + .45 * hash(id, 22.)) * tw * smoothstep(0., .15, s0.w) * (.55 + .45 * smoothstep(1.9, .9, r))
+         * mix(.4, 1., near) * uPower * .5 * soft;
+    vHot = min(uDustBright, 1.) * .6 * soft;
     gl_Position = projectionMatrix * mv;
     vCol *= 1. - plateHide(gl_Position, -mv.z);
-    gl_PointSize = (1. + hash(id, 24.) * 2.) * 1.7 * (1. - aK * .22) * uSize * uPx * (uDist / -mv.z);
-  }`;
+    gl_PointSize = size * 1.7 * uSize * uPx * (uDist / -mv.z);
+  }`
 
-// ---------------------------------------------------------------- sparks and halo dust
+// ---------------------------------------------------------------- sparks
 const SPARK_VERT = `
   attribute float aI;
   uniform float uPower, uEnergy, uCore, uSize, uPx, uDist, uSparkGlow, uSparkN;
@@ -97,32 +101,6 @@ const SPARK_VERT = `
     vHot = b;
     vCol = col;
   }`;
-const HALO_VERT = `
-  attribute float aI;
-  uniform float uTime, uPower, uSize, uPx, uDist, uHalo, uHaloN;
-  varying vec3 vCol; varying float vHot;
-  ${SIM} ${HASH_GLSL}
-  void main(){
-    float id = ${ROWS.halo * SIM_W}. + aI;
-    if (aI >= uHaloN) { ${OFF} }
-    vec4 s0 = sim0(id);
-    bool big = aI < ${HALO_BIG}.;
-    float aR = big ? 1.15 + hash(id, 31.) * .9 : 1.04 + pow(hash(id, 31.), 2.2) * .55, seed = hash(id, 33.);
-    vec4 mv = modelViewMatrix * vec4(s0.xyz, 1.);
-    float near = clamp(.5 - (-mv.z - uDist) * .4, 0., 1.);
-    float tw = pow(.5 + .5 * sin(uTime * (1.5 + seed * 4.) + seed * 90.), 3.);
-    vec3 col = hash(id, 36.) < .3 ? vec3(1.5, .48, .08) : vec3(.3, .72, 1.6);
-    float fall = 1. - smoothstep(1.04, 1.6, aR);
-    col *= (.15 + .85 * tw) * (.3 + .7 * fall) * mix(.3, 1., near) * uHalo * uPower * .55;
-    float size = 1. + 1.4 * seed;
-    vHot = tw * .6;
-    if (big) { col *= .07; size = 9. + 14. * seed; vHot = 0.; }
-    gl_Position = projectionMatrix * mv;
-    col *= 1. - plateHide(gl_Position, -mv.z);
-    gl_PointSize = size * uSize * uPx * (uDist / -mv.z);
-    vCol = col;
-  }`;
-
 // ---------------------------------------------------------------- hits
 // A hit is a small spark lying on the plate's face, foreshortened towards the rim: a hot pinpoint and a soft glow
 // that fade, clipped to the plate it lies on so it never spills into a gap.
@@ -140,7 +118,7 @@ const HIT_VERT = `
     vec4 mv = modelViewMatrix * vec4(pos, 1.);
     gl_Position = projectionMatrix * mv;
     mat3 R = mat3(modelViewMatrix); float sc = length(R[0]);
-    float small = floor(aI / ${SIM_W}.) >= ${ROWS.flow}. && floor(aI / ${SIM_W}.) < ${ROWS.spark}. ? .25 : .4;
+    float small = floor(aI / ${SIM_W}.) >= ${ROWS.dust}. && floor(aI / ${SIM_W}.) < ${ROWS.spark}. ? .25 : .4;
     vRad = .16 * small * uHitSize * uSize;
     gl_PointSize = 2. * vRad * sc * projectionMatrix[1][1] * 410. * uPx / -mv.z;
     vec3 n = normalize(R * normalize(pos));
@@ -196,19 +174,19 @@ export class Particles {
     const S = { tS0: { value: null }, tS1: { value: null }, tS2: { value: null }, tS3: { value: null } };
     this.simUniforms = S;
     this.uniforms = { ...G, ...S, ...paths.uniforms, uRibN: sim.uniforms.uRibN, uBreath: { value: 0 }, uDustBright: { value: 1 },
-      uSparkGlow: { value: 1 }, uSparkN: { value: 1100 }, uHaloN: { value: 4200 },
+      uSparkGlow: { value: 1 }, uSparkN: { value: 1100 },
+      uDustN: { value: 0 }, uDustMin: { value: 1 }, uDustMax: { value: 3 }, uDustSpread: { value: .5 },
       uHitGlow: { value: 1 }, uHitSize: { value: 1 }, uWarm: { value: 0 } };
     this.group = new THREE.Group();
     this.ribbons = Array.from({ length: MAX_RIBBONS }, (_, b) => {
       const m = pointsMaterial({ ...this.uniforms, uBand: { value: b } }, RIBBON_VERT);
       return points(ids(RIB_PER, 3), m);
     });
-    this.dust = points(ids(DUST_MAX, 2), pointsMaterial(this.uniforms, DUST_VERT));
+    this.dust = points(ids(DUST_MAX), pointsMaterial(this.uniforms, DUST_VERT));
     this.sparks = points(ids(1100), pointsMaterial(this.uniforms, SPARK_VERT));
-    this.halo = points(ids(4200), pointsMaterial(this.uniforms, HALO_VERT));
     this.hits = points(ids(SIM_W * SIM_H), new THREE.ShaderMaterial({ uniforms: { ...this.uniforms, ...shell.uniforms },
       vertexShader: HIT_VERT, fragmentShader: HIT_FRAG, ...ADDITIVE, depthTest: false, depthWrite: false, transparent: true }));
-    this.group.add(...this.ribbons, this.dust, this.sparks, this.halo, this.hits);
+    this.group.add(...this.ribbons, this.dust, this.sparks, this.hits);
   }
 
   update(F) {
@@ -217,13 +195,13 @@ export class Particles {
     this.simUniforms.tS0.value = t0; this.simUniforms.tS1.value = t1; this.simUniforms.tS2.value = t2; this.simUniforms.tS3.value = t3;
     u.uBreath.value = drivers.breath;
     u.uDustBright.value = v.dustBright;
-    u.uSparkN.value = c.spark; u.uHaloN.value = c.halo;
+    u.uSparkN.value = c.spark; u.uDustN.value = c.dust;
+    u.uDustMin.value = Math.min(v.dustSizeMin, v.dustSizeMax); u.uDustMax.value = Math.max(v.dustSizeMin, v.dustSizeMax); u.uDustSpread.value = v.dustSpread;
     u.uSparkGlow.value = mod.sparks;
     u.uHitGlow.value = v.hitGlow; u.uHitSize.value = v.hitSize; u.uWarm.value = +b.hitColor;
     this.ribbons.forEach((o, i) => { o.visible = c.ribbons[i] > 0; o.geometry.setDrawRange(0, c.ribbons[i] * 3); });
-    this.dust.geometry.setDrawRange(0, c.dust * 2);
+    this.dust.geometry.setDrawRange(0, c.dust);
     this.sparks.geometry.setDrawRange(0, c.spark);
-    this.halo.geometry.setDrawRange(0, c.halo);
     this.hits.visible = v.hitGlow > 0;
   }
 }

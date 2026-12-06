@@ -9,7 +9,7 @@ export const VERSION = 1;
 const V1_STORES = ['rosie-particle-orb-presets-v4', 'rosie-particle-orb-presets-v3'];
 
 // v1 named the breathing responses per part; they are rows of the response table now
-const V1_BREATH = { breathSwell: 'swell', breathPlates: 'open', breathCore: 'core', breathRays: 'rays', breathHalo: 'halo',
+const V1_BREATH = { breathSwell: 'swell', breathPlates: 'open', breathCore: 'core', breathRays: 'rays', breathHalo: 'dust',
                     breathGlow: 'bloom', breathRibbons: 'swirls' };
 // v1's random boosts raised one ticked value at a time; a burst raises every part, so a v1 tick becomes its burst response
 const V1_FLARES = { bloom: 'bloom', core: 'core', rays: 'rays', open: 'open', swirls: 'wisps', ribBright: 'swirls', dustBright: 'dust', energy: 'energy' };

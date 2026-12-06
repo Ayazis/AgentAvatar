@@ -16,7 +16,7 @@ export const LAYER = { main: 0, plateView: 2, hems: 3 };
 /** The uniforms every layer reads, the same objects in every material of one Rosie: her stage sets them once a frame. */
 export const makeGlobals = () => ({
   uTime: { value: 0 }, uPower: { value: 1 }, uCore: { value: 1 }, uEnergy: { value: 0 }, uSize: { value: 1 }, uPx: { value: 1 },
-  uDist: { value: DIST }, uHalo: { value: 1 }, uLightMul: { value: 1 },
+  uDist: { value: DIST }, uLightMul: { value: 1 },
   // the energy, summed over time: anything that turns faster with more energy takes its phase from this
   // (t x energy jumps a long way when the energy changes late in a session: v1 flickered after a while)
   uEClock: { value: 0 },

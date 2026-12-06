@@ -35,6 +35,9 @@ R.debug.onShaderError = (gl, program, vs, fs) => errors.push([gl.getProgramInfoL
 for (const model of [1, 0]) { rosie.stage.rays.model = model; rosie.frame(1 / 30); }
 settings.set('quality', 1);
 R.compile(rosie.stage.scene, rosie.stage.camera);
+// a shader that failed while Rosie was being made (before onShaderError was set) is only marked on its program
+for (const pr of R.info.programs || []) if (pr.diagnostics && !pr.diagnostics.runnable)
+  errors.push([pr.diagnostics.programLog, pr.diagnostics.vertexShader?.log, pr.diagnostics.fragmentShader?.log].filter(Boolean).join('\n').slice(0, 400));
 report('every shader compiles and links', errors.length === 0, errors.join(' | '));
 
 // 2. JS and GLSL agree: run the GLSL on sample points in a float render target and compare
@@ -73,8 +76,7 @@ dirs.forEach((d, i) => { for (let k = 0; k < Math.min(4, sh.count); k++) { const
 report('the plates are the same in JavaScript and on the GPU', worst < 2e-3, `largest difference ${worst.toExponential(1)}`);
 
 // 3. no NaN: every slider at its maximum, then its minimum, with bursts and taps
-const blocks = [['swirls', 0, ROWS.ribbonRows], ['swirl dust', ROWS.dust, ROWS.flow - ROWS.dust],
-                ['sparks', ROWS.spark, ROWS.halo - ROWS.spark], ['halo dust', ROWS.halo, 17]];
+const blocks = [['swirls', 0, ROWS.ribbonRows], ['dust', ROWS.dust, ROWS.spark - ROWS.dust], ['sparks', ROWS.spark, ROWS.end - ROWS.spark]];
 const bad = [];
 for (const end of ['max', 'min']) {
   for (const k of STATE_KEYS) settings.set(k, PARAMS[k][end]);

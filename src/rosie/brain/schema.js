@@ -28,7 +28,7 @@ export const tempoOf = e => (.35 + 1.3 * e) / .675;
 export const aliveOf = power => Math.min(1, Math.max(0, (power - .16) / .84));
 
 export const STATES = ['off', 'idle', 'working'];
-export const MAX_RIBBONS = 10, MAX_WISPS = 10, MAX_PLATES = 40, MAX_FLOW = 20000;
+export const MAX_RIBBONS = 10, MAX_WISPS = 10, MAX_PLATES = 40, MAX_DUST = 20000;
 
 export const SHAPES = [[0, 'Cells (fit together)'], [1, 'Round'], [2, 'Triangles'], [3, 'Squares'], [4, 'Diamonds'],
                        [5, 'Pentagons'], [6, 'Hexagons'], [7, 'Petals']];
@@ -51,9 +51,8 @@ export const RESPONSES = [
   { row: 'core',     label: 'Core glow',            base: { breath: .14,  tap: .7,  burst: .6 } },
   { row: 'rays',     label: 'Rays',                 base: { breath: .18,  tap: .7,  burst: .8 } },
   { row: 'bloom',    label: 'Bloom',                base: { breath: .06,  tap: .35, burst: .35 } },
-  { row: 'halo',     label: 'Halo dust',            base: { breath: .2,   tap: .6,  burst: .6 } },
   { row: 'swirls',   label: 'Swirls',               base: { breath: .15,  tap: .6,  burst: .6 } },
-  { row: 'dust',     label: 'Swirl dust',           base: { breath: .15,  tap: .6,  burst: .6 } },
+  { row: 'dust',     label: 'Dust',                 base: { breath: .15,  tap: .6,  burst: .6 } },
   { row: 'wisps',    label: 'Wisps',                base: { breath: .15,  tap: .5,  burst: .6 } },
   { row: 'sparks',   label: 'Sparks',               base: { breath: .2,   tap: .6,  burst: .9 } },
   { row: 'air',      label: 'Air (flow)',           base: { breath: .27,  tap: .5,  burst: .6 } },
@@ -160,17 +159,18 @@ export const GROUPS = [
       }).flat(),
     ] },
   ] },
-  { id: 'dust', label: 'Dust', icon: 'dust', off: ['dustBright', 'halo'], items: [
-    { sub: 'Swirl dust', hint: 'fine dust drifting round the swirls' },
-    S('dustAmount', 'Amount', 0, 3000, 50, { off: 0, idle: 700, working: 700 }, { fmt: particles }),
-    S('dustBright', 'Brightness', 0, 3, .01, { off: 1, idle: 1, working: 1.6 }, { when: p => p.dustAmount > 0 }),
+  { id: 'dust', label: 'Dust', icon: 'dust', off: ['dustBright'], items: [
+    { sub: 'Dust', hint: 'motes hanging round the core and out past the shell' },
+    S('dustAmount', 'Amount', 0, MAX_DUST, 100, { off: 400, idle: 3000, working: 3000 }, { fmt: particles }),
+    S('dustBright', 'Brightness', 0, 3, .01, { off: 1, idle: 1.5, working: 1.6 }, { when: p => p.dustAmount > 0 }),
+    S('dustSizeMin', 'Size min', .2, 8, .05, .6, { fmt: times, when: p => p.dustAmount > 0 }),
+    S('dustSizeMax', 'Size max', .2, 8, .05, 3, { fmt: times, when: p => p.dustAmount > 0 }),
+    S('dustSpread', 'Size spread', 0, 1, .01, .5, { fmt: v => v < .2 ? 'mostly middling' : v > .8 ? 'mostly smallest and biggest' : v > .4 && v < .6 ? 'even' : num(v), when: p => p.dustAmount > 0 }),
+    S('dustSwirl', 'Swirl', 0, 1, .01, .3, { fmt: v => v < .01 ? 'still: it hangs and drifts' : `${Math.round(v * 100)} %`, when: p => p.dustAmount > 0 }),
     S('dustSpeed', 'Speed', 0, 4, .01, { off: 1, idle: 1, working: 1.07 }, { fmt: paced, when: p => p.dustAmount > 0 }),
-    S('dustOrbit', 'Swirling', 0, 1, .01, 0, { fmt: v => v < .01 ? 'off: it hangs and drifts' : `${Math.round(v * 100)} %`, when: p => p.dustAmount > 0 }),
-    { note: 'With Swirling off the dust only moves with the air (Flow), shockwaves and a slow drift.', when: p => p.dustAmount > 0 },
-    { sub: 'Halo dust', hint: 'the faint cloud round the shell' },
-    S('halo', 'Intensity', 0, 5, .01, { off: .12, idle: 5, working: 1.15 }),
+    { note: 'Swirl turns the dust slowly round her, all one way; Speed is how fast it drifts and swirls. The air (Flow), shockwaves and the breath move it too.', when: p => p.dustAmount > 0 },
   ] },
-  { id: 'flow', label: 'Flow', icon: 'flow', off: ['flowStrength', 'flowSparks', 'flowPull', 'flowRibbons', 'flowHalo'], items: [
+  { id: 'flow', label: 'Flow', icon: 'flow', off: ['flowStrength', 'flowSparks', 'flowPull', 'flowRibbons', 'flowDust'], items: [
     { sub: 'The air', hint: 'every particle rides it' },
     sel('flowMode', 'Mode', FLOW_MODES, 0),
     sel('flowAxis', 'Axis', FLOW_AXES, 1),
@@ -179,9 +179,9 @@ export const GROUPS = [
     { note: 'Breathe mode: the breath sets the way it goes. How much the air swells with the breath in the other modes is under Responses.' },
     { sub: 'How much each kind rides it' },
     S('flowSparks', 'Sparks', 0, 3, .01, .5, { fmt: offOr(times) }),
-    S('flowRibbons', 'Swirls &amp; swirl dust', 0, 2, .01, .3, { fmt: offOr(times) }),
+    S('flowRibbons', 'Swirls', 0, 2, .01, .3, { fmt: offOr(times) }),
     S('flowPull', 'Wisps', 0, 2, .01, .3, { fmt: offOr(times) }),
-    S('flowHalo', 'Halo dust', 0, 2, .01, .3, { fmt: offOr(times) }),
+    S('flowDust', 'Dust', 0, 2, .01, .5, { fmt: offOr(times) }),
   ] },
   { id: 'physics', label: 'Physics', icon: 'physics', off: ['flowShock', 'recoil', 'flowTurb', 'shellDrag', 'wobble'], items: [
     { sub: 'The air', hint: 'each one off at 0' },
