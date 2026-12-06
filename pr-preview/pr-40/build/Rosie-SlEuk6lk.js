@@ -4856,7 +4856,9 @@ void main() {
     // what is behind the front plates, then the back ones, is hidden as much as the shell is solid
     float tf = 1e9, tb = 1e9, Vf = 1., Vb = 1.;
     vec2 sh = sphere(ro, rd, uS), reachS = sphere(ro, rd, 1.3 * uS);
-    float front = texture2D(tPlateView, vUv).a * min(uOpacity, 1.);
+    vec2 px = 1. / vec2(textureSize(tPlateView, 0)); float front = 0.;
+    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) front += texture2D(tPlateView, vUv + vec2(float(i), float(j)) * px * .75).a;
+    front *= min(uOpacity, 1.) / 9.;
     if (front > 0.) { Vf = 1. - front; tf = reachS.x <= reachS.y ? reachS.x : -dot(ro, rd); }
     if (sh.x <= sh.y) Vb = crossing(ro, rd, sh.y, tb);
     float dt = (span.y - span.x) / float(N);
@@ -4892,8 +4894,12 @@ void main() {
     beams = .08 + pow(beams, 4.) * 1.6;
     float light = exp(-r * r * 16.) * .35 + exp(-r * r * 2.6) * .7 * beams;
     vec3 col = mix(vec3(1., .4, .09), vec3(1., .78, .5), exp(-r * r * 30.)) * light * smoothstep(1., .75, r);
-    vec4 pv = texture2D(tPlateView, vUv);
-    float block = pv.a > .5 && pv.r < uCoreDepth ? min(uOpacity, 1.) : 0.;
+    vec2 px = 1. / vec2(textureSize(tPlateView, 0)); float block = 0.;
+    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+      vec4 pv = texture2D(tPlateView, vUv + vec2(float(i), float(j)) * px * .75);
+      block += pv.a > .5 && pv.r < uCoreDepth ? 1. : 0.;
+    }
+    block *= min(uOpacity, 1.) / 9.;
     gl_FragColor = vec4(col * uCore * uPower * (1. - block), 0.);
   }`,_d=`
   varying vec2 vUv; uniform sampler2D tOcc, tHem; uniform vec2 uLight, uHalf; uniform float uLen, uGain, uHemLen, uHemGain;
@@ -5006,8 +5012,13 @@ void main() {
     float r = length(q * vec2(1.35 / 1.5, 1.));
     vec3 bg = mix(vec3(.016, .004, .013), vec3(.002, .001, .003), smoothstep(.05, .95, r));
     bg += vec3(.045, .014, .007) * exp(-dot(q * vec2(1., 1.6), q * vec2(1., 1.6)) * 2.2) * min(uLit, 2.) * min(uCoreLight, 2.);   // her warm light on the dark behind her
-    vec4 pv = texture2D(tPlateView, vUv);
-    float front = pv.a > .5 && pv.r < uCoreDepth ? mix(.8, 1., uOpacity) * uOpacity : 0.;
+    // the plate view is half size and unfiltered: average a few taps so the plate edges come out smooth, not stepped
+    vec2 px = 1. / vec2(textureSize(tPlateView, 0)); float front = 0.;
+    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
+      vec4 pv = texture2D(tPlateView, vUv + vec2(float(i), float(j)) * px * .75);
+      front += pv.a > .5 && pv.r < uCoreDepth ? 1. : 0.;
+    }
+    front *= mix(.8, 1., uOpacity) * uOpacity / 9.;
     gl_FragColor = vec4(bg + texture2D(tDiffuse, vUv).rgb + texture2D(tRays, vUv).rgb * (1. - front) + texture2D(tVol, vUv).rgb, 1.);
   }`,kd=class{zoom=1;orbY=.5;#e=-1;constructor(e){this.canvas=e;let t=this.renderer=new Lc({canvas:e,antialias:!1,powerPreference:`high-performance`,preserveDrawingBuffer:!1});t.toneMapping=4,t.toneMappingExposure=1.05,this.scene=new hn,this.camera=new ea(30,1.5,.1,100),this.camera.position.set(0,0,Zu),this.camera.layers.enableAll(),this.plateView=new kt(1,1,{type:g,depthBuffer:!0,minFilter:r,magFilter:r}),this.G=$u(),this.G.tPlateView.value=this.plateView.texture,this.composer=new Gu(t);let n=new Ku(this.scene,this.camera,null,new Y(0),0);this.composer.addPass(n),this.bloom=new Ju(new G(256,256),.45,.3,.25);let i=this.bloom.materialHighPassFilter;i.uniforms.uPlateGlow={value:new K(...yd)},i.uniforms.uGlowK={value:1},i.uniforms.uPlateK={value:1},i.fragmentShader=`
       uniform sampler2D tDiffuse; uniform float luminosityThreshold, smoothWidth; uniform vec3 uPlateGlow; uniform float uGlowK, uPlateK; varying vec2 vUv;
