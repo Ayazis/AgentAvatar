@@ -343,29 +343,32 @@ export class Shell {
     return p.held;
   }
   /**
-   * The air the moving plates drag along at (x, y, z), the same as plateWind in WALLS_GLSL: right beside a plate the
-   * air moves as that bit of the plate moves, times Shell drags the air. Result in wx, wy, wz.
+   * The air the moving plates drag along at (x, y, z), the same as plateWind in WALLS_GLSL (see there). Result in
+   * wx, wy, wz, and how much it churns in stir.
    */
   plateWind(x, y, z) {
-    let wx = 0, wy = 0, wz = 0;
+    let wx = 0, wy = 0, wz = 0, stir = 0;
     const L = this.layout, drag = this.uniforms.uPlateDrag.value, dt = this.uniforms.uPlateDt.value;
     if (drag > 0) for (let i = 0; i < this.count; i++) {
       const P = this.plates[i], e = P.fromOrb, c = P.c;
       const qx = e[0] * x + e[4] * y + e[8] * z + e[12], qy = e[1] * x + e[5] * y + e[9] * z + e[13], qz = e[2] * x + e[6] * y + e[10] * z + e[14];
       const r = Math.max(Math.hypot(qx, qy, qz), 1e-5), nx = qx / r, ny = qy / r, nz = qz / r;
-      if (nx * c.x + ny * c.y + nz * c.z < FACING) continue;
-      const k = Math.hypot(e[0], e[1], e[2]), dist = (r - 1) / k, fall = Math.exp(-dist * dist / .012);
+      if (nx * c.x + ny * c.y + nz * c.z < .3) continue;
+      const k = Math.hypot(e[0], e[1], e[2]), dist = (r - 1) / k, fall = Math.exp(-dist * dist / .05);
       if (fall < .01) continue;
-      const cov = smooth(-.1, .02, L.margin(nx, ny, nz, i, this.gap));
-      if (cov <= 0) continue;
+      const m = L.margin(nx, ny, nz, i, this.gap), cov = smooth(-.1, .02, m), edge = smooth(-.4, -.02, m) * (1 - cov);
+      if (cov <= 0 && edge <= 0) continue;
       const o = P.toOrb, b = P.prevToOrb;
-      const vx = ((o[0] - b[0]) * nx + (o[4] - b[4]) * ny + (o[8] - b[8]) * nz + o[12] - b[12]) / dt;
-      const vy = ((o[1] - b[1]) * nx + (o[5] - b[5]) * ny + (o[9] - b[9]) * nz + o[13] - b[13]) / dt;
-      const vz = ((o[2] - b[2]) * nx + (o[6] - b[6]) * ny + (o[10] - b[10]) * nz + o[14] - b[14]) / dt;
-      if (vx * vx + vy * vy + vz * vz > 64) continue;
-      const f = cov * fall; wx += vx * f; wy += vy * f; wz += vz * f;
+      const at = (M, ux, uy, uz) => [M[0] * ux + M[4] * uy + M[8] * uz + M[12], M[1] * ux + M[5] * uy + M[9] * uz + M[13], M[2] * ux + M[6] * uy + M[10] * uz + M[14]];
+      const now = at(o, nx, ny, nz), before = at(b, nx, ny, nz), mid = at(o, c.x, c.y, c.z);
+      const vx = (now[0] - before[0]) / dt, vy = (now[1] - before[1]) / dt, vz = (now[2] - before[2]) / dt, sp = Math.hypot(vx, vy, vz);
+      if (sp > 8 || sp < 1e-5) continue;
+      const ox = now[0] - mid[0] + 1e-6, oy = now[1] - mid[1] + 1e-6, oz = now[2] - mid[2] + 1e-6, ol = Math.hypot(ox, oy, oz);
+      const behind = Math.max(0, -(ox * vx + oy * vy + oz * vz) / (ol * sp));
+      const f = (cov + edge * (.35 + 1.1 * behind)) * fall;
+      wx += vx * f; wy += vy * f; wz += vz * f; stir = Math.max(stir, sp * fall * (cov * .5 + edge * behind * 1.8));
     }
-    this.wx = wx * drag; this.wy = wy * drag; this.wz = wz * drag;
+    this.wx = wx * drag; this.wy = wy * drag; this.wz = wz * drag; this.stir = stir;
   }
   get frameNo() { return this.#frame; }
 }
@@ -436,9 +439,10 @@ export const WALLS_GLSL = `
     }
     return p1;
   }
-  // the air the plates drag along: right beside a plate (a thin layer on either face, spilling a little past its
-  // edge) the air moves as that bit of the plate moves (turning, opening, tilting, wobbling), times Shell drags the
-  // air; in the gaps and away from the plates it is still. stir: how fast the moving air is there, for eddies.
+  // the air the plates drag along. Right beside a plate (a layer on either face) the air moves as that bit of the
+  // plate moves (turning, opening, tilting, wobbling); past its edges the air still follows: weakly ahead of it, and
+  // strongly behind it, where the plate leaves room that the air rushes into (the backdraft, churning: stir). In the
+  // gaps far from any edge, and away from the plates, it is still. Times Shell drags the air.
   mat4 platePrev(int i){ return mat4(texelFetch(uPlates, ivec2(6, i), 0), texelFetch(uPlates, ivec2(7, i), 0),
                                      texelFetch(uPlates, ivec2(8, i), 0), texelFetch(uPlates, ivec2(9, i), 0)); }
   vec3 plateWind(vec3 p, out float stir){
@@ -447,19 +451,22 @@ export const WALLS_GLSL = `
     for (int i = 0; i < MAX_PLATES; i++) {
       if (i >= uPlateCount) break;
       mat4 M = plateIn(i);
-      vec3 q = (M * vec4(p, 1.)).xyz;
+      vec3 q = (M * vec4(p, 1.)).xyz, c = plateC(i);
       float r = length(q); vec3 n = q / max(r, 1e-5);
-      if (dot(n, plateC(i)) < ${f4(FACING)}) continue;
+      if (dot(n, c) < .3) continue;
       float k = length(M[0].xyz), dist = (r - 1.) / k;                  // from the plate's face, in orb units
-      float fall = exp(-dist * dist / .012);
+      float fall = exp(-dist * dist / .05);
       if (fall < .01) continue;
-      float cov = smoothstep(-.1, .02, plateMargin(n, i));
-      if (cov <= 0.) continue;
+      float m = plateMargin(n, i), cov = smoothstep(-.1, .02, m), edge = smoothstep(-.4, -.02, m) * (1. - cov);
+      if (cov <= 0. && edge <= 0.) continue;
       vec3 now = transpose(mat3(M)) * (n - M[3].xyz) / (k * k), before = (platePrev(i) * vec4(n, 1.)).xyz;
       vec3 vel = (now - before) / uPlateDt;
-      if (dot(vel, vel) > 64.) continue;                                 // a jump (a rebuild), not a movement
-      float f = cov * fall;
-      w += vel * f; stir = max(stir, length(vel) * f);
+      float sp = length(vel);
+      if (sp > 8. || sp < 1e-5) continue;                                // a jump (a rebuild), or still
+      vec3 out_ = now - transpose(mat3(M)) * (c - M[3].xyz) / (k * k);    // from the plate's centre out to here
+      float behind = max(0., -dot(normalize(out_ + 1e-6), vel / sp));
+      float f = (cov + edge * (.35 + 1.1 * behind)) * fall;
+      w += vel * f; stir = max(stir, sp * fall * (cov * .5 + edge * behind * 1.8));
     }
     return w * uPlateDrag;
   }`;
