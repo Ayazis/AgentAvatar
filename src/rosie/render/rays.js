@@ -11,7 +11,7 @@ import { MAX_PLATES } from '../world/plates.js';
 const FULLSCREEN_VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
 const quad = material => { const s = new THREE.Scene(); s.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material)); return s; };
 const CAM = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-const MAP_SIZE = 768;
+const MAP_SIZE = 384;
 
 const OCT_GLSL = `
   vec2 octEncode(vec3 n){
@@ -62,14 +62,8 @@ const MARCH_FRAG = `
   uniform vec3 uCamOrb;
   uniform float uGain, uLen, uOpacity, uG, uS, uSoft;
   ${OCT_GLSL}
-  const int N = 64;
-  // the plate edges in the map are about a texel wide: four taps a texel apart smooth out the steps that the
-  // shadows would otherwise show where they run far out past the plates
-  const float TX = ${(1 / MAP_SIZE).toFixed(6)};
-  vec4 vis(vec3 p){
-    vec2 uv = octEncode(p);
-    return .25 * (texture2D(tVis, uv + vec2(TX, TX)) + texture2D(tVis, uv + vec2(-TX, TX)) + texture2D(tVis, uv + vec2(TX, -TX)) + texture2D(tVis, uv - vec2(TX, TX)));
-  }
+  const int N = 48;
+  vec4 vis(vec3 p){ return texture2D(tVis, octEncode(p)); }
   vec2 sphere(vec3 o, vec3 d, float R){
     float b = dot(o, d), c = dot(o, o) - R * R, h = b * b - c;
     if (h < 0.) return vec2(1e9, -1e9);
@@ -92,9 +86,7 @@ const MARCH_FRAG = `
     // what is behind the front plates, then the back ones, is hidden as much as the shell is solid
     float tf = 1e9, tb = 1e9, Vf = 1., Vb = 1.;
     vec2 sh = sphere(ro, rd, uS), reachS = sphere(ro, rd, 1.3 * uS);
-    vec2 px = 1. / vec2(textureSize(tPlateView, 0)); float front = 0.;
-    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) front += texture2D(tPlateView, vUv + vec2(float(i), float(j)) * px * .75).a;
-    front *= min(uOpacity, 1.) / 9.;
+    float front = texture2D(tPlateView, vUv).a * min(uOpacity, 1.);
     if (front > 0.) { Vf = 1. - front; tf = reachS.x <= reachS.y ? reachS.x : -dot(ro, rd); }
     if (sh.x <= sh.y) Vb = crossing(ro, rd, sh.y, tb);
     float dt = (span.y - span.x) / float(N);
@@ -134,12 +126,8 @@ const SOURCE_FRAG = `
     beams = .08 + pow(beams, 4.) * 1.6;
     float light = exp(-r * r * 16.) * .35 + exp(-r * r * 2.6) * .7 * beams;
     vec3 col = mix(vec3(1., .4, .09), vec3(1., .78, .5), exp(-r * r * 30.)) * light * smoothstep(1., .75, r);
-    vec2 px = 1. / vec2(textureSize(tPlateView, 0)); float block = 0.;
-    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
-      vec4 pv = texture2D(tPlateView, vUv + vec2(float(i), float(j)) * px * .75);
-      block += pv.a > .5 && pv.r < uCoreDepth ? 1. : 0.;
-    }
-    block *= min(uOpacity, 1.) / 9.;
+    vec4 pv = texture2D(tPlateView, vUv);
+    float block = pv.a > .5 && pv.r < uCoreDepth ? min(uOpacity, 1.) : 0.;
     gl_FragColor = vec4(col * uCore * uPower * (1. - block), 0.);
   }`;
 

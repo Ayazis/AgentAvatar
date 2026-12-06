@@ -19,28 +19,14 @@ const COMPOSITE_FRAG = `
   varying vec2 vUv;
   uniform sampler2D tDiffuse, tRays, tVol, tPlateView;
   uniform vec2 uLight; uniform float uAspect, uLit, uCoreLight, uOpacity, uCoreDepth;
-  vec3 soft(sampler2D t){
-    vec2 px = 1. / vec2(textureSize(t, 0)); vec3 c = vec3(0.);
-    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++)
-      c += texture2D(t, vUv + vec2(float(i), float(j)) * px).rgb * (2. - abs(float(i))) * (2. - abs(float(j)));
-    return c / 16.;
-  }
   void main(){
     vec2 q = (vUv - uLight) * vec2(uAspect, 1.);
     float r = length(q * vec2(1.35 / 1.5, 1.));
     vec3 bg = mix(vec3(.016, .004, .013), vec3(.002, .001, .003), smoothstep(.05, .95, r));
     bg += vec3(.045, .014, .007) * exp(-dot(q * vec2(1., 1.6), q * vec2(1., 1.6)) * 2.2) * min(uLit, 2.) * min(uCoreLight, 2.);   // her warm light on the dark behind her
-    // the plate view is half size and unfiltered: average a few taps so the plate edges come out smooth, not stepped
-    vec2 px = 1. / vec2(textureSize(tPlateView, 0)); float front = 0.;
-    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) {
-      vec4 pv = texture2D(tPlateView, vUv + vec2(float(i), float(j)) * px * .75);
-      front += pv.a > .5 && pv.r < uCoreDepth ? 1. : 0.;
-    }
-    front *= mix(.8, 1., uOpacity) * uOpacity / 9.;
-    // both kinds of rays are drawn at half size with a different start offset per pixel (the march, the hem smear),
-    // which leaves grain: blur it away here (the shafts are soft, so nothing sharp is lost)
-    vec3 vol = soft(tVol), rays = soft(tRays);
-    gl_FragColor = vec4(bg + texture2D(tDiffuse, vUv).rgb + rays * (1. - front) + vol, 1.);
+    vec4 pv = texture2D(tPlateView, vUv);
+    float front = pv.a > .5 && pv.r < uCoreDepth ? mix(.8, 1., uOpacity) * uOpacity : 0.;
+    gl_FragColor = vec4(bg + texture2D(tDiffuse, vUv).rgb + texture2D(tRays, vUv).rgb * (1. - front) + texture2D(tVol, vUv).rgb, 1.);
   }`;
 
 export class Stage {
