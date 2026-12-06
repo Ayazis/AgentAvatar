@@ -165,6 +165,8 @@ export const GROUPS = [
     S('dustAmount', 'Amount', 0, 3000, 50, { off: 0, idle: 700, working: 700 }, { fmt: particles }),
     S('dustBright', 'Brightness', 0, 3, .01, { off: 1, idle: 1, working: 1.6 }, { when: p => p.dustAmount > 0 }),
     S('dustSpeed', 'Speed', 0, 4, .01, { off: 1, idle: 1, working: 1.07 }, { fmt: paced, when: p => p.dustAmount > 0 }),
+    S('dustOrbit', 'Swirling', 0, 1, .01, 0, { fmt: v => v < .01 ? 'off: it hangs and drifts' : `${Math.round(v * 100)} %`, when: p => p.dustAmount > 0 }),
+    { note: 'With Swirling off the dust only moves with the air (Flow), shockwaves and a slow drift.', when: p => p.dustAmount > 0 },
   ] },
   { id: 'flow', label: 'Flow', icon: 'flow', off: ['flowStrength', 'flowSparks', 'flowPull', 'flowRibbons', 'flowHalo'], items: [
     { sub: 'The air', hint: 'every particle rides it' },

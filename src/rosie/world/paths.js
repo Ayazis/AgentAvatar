@@ -41,7 +41,7 @@ export class Paths {
     uBandC: { value: new Float32Array(MAX_RIBBONS * 4) }, uBandD: { value: new Float32Array(MAX_RIBBONS * 4) },
     uBandE: { value: new Float32Array(MAX_RIBBONS * 4) },
     uPathT: { value: 0 }, uYaw: { value: [1, 0] }, uSwirlOut: { value: 0 }, uSwirlWiden: { value: 1 },
-    uDustClock: { value: 0 }, uDustOut: { value: 1 }, uDustFrac: { value: 0 }, uDustSpeed: { value: 1 }, uAlive: { value: 1 },
+    uDustClock: { value: 0 }, uDustOut: { value: 1 }, uDustFrac: { value: 0 }, uDustSpeed: { value: 1 }, uDustOrbit: { value: 0 }, uAlive: { value: 1 },
   };
 
   /** Advance the swirls and the dust for this frame. Returns how many particles each swirl uses (for the simulation). */
@@ -88,7 +88,7 @@ export class Paths {
     this.dustClock += dt * v.dustSpeed * tempo;
     u.uPathT.value = t; u.uYaw.value = [Math.cos(this.yaw * .45), Math.sin(this.yaw * .45)];
     u.uSwirlOut.value = mod.swirlOut; u.uSwirlWiden.value = mod.swirlWiden;
-    u.uDustClock.value = this.dustClock; u.uDustOut.value = mod.dustOut; u.uDustSpeed.value = v.dustSpeed; u.uAlive.value = 1;
+    u.uDustClock.value = this.dustClock; u.uDustOut.value = mod.dustOut; u.uDustSpeed.value = v.dustSpeed; u.uDustOrbit.value = Math.min(1, Math.max(0, v.dustOrbit ?? 0)); u.uAlive.value = 1;
     const dustOn = F.groupOn.dust !== false;
     const dustN = dustOn ? Math.min(DUST_MAX, Math.round(v.dustAmount)) : 0;
     u.uDustFrac.value = dustN / DUST_MAX;
@@ -100,7 +100,7 @@ export class Paths {
 export const PATHS_GLSL = `
   #define MAX_RIBBONS ${MAX_RIBBONS}
   uniform vec4 uBandA[MAX_RIBBONS], uBandB[MAX_RIBBONS], uBandC[MAX_RIBBONS], uBandD[MAX_RIBBONS], uBandE[MAX_RIBBONS];
-  uniform float uPathT, uSwirlOut, uSwirlWiden, uDustClock, uDustOut, uDustFrac, uDustSpeed, uAlive;
+  uniform float uPathT, uSwirlOut, uSwirlWiden, uDustClock, uDustOut, uDustFrac, uDustSpeed, uDustOrbit, uAlive;
   uniform vec2 uYaw;
   const float TAU = 6.2832, ORB_R = ${ORB_R.toFixed(3)}, RAMP = ${RAMP.toFixed(3)};
   float smooth01(float x){ x = clamp(x, 0., 1.); return x * x * (3. - 2. * x); }
@@ -141,15 +141,18 @@ export const PATHS_GLSL = `
     float r = .12 + pow(hash(id, 11.), .9) * .3;
     float incl = (hash(id, 12.) - .5) * 1.1 + (hash(id, 13.) < .5 ? .35 : -.35), node = hash(id, 14.) * TAU, ph = hash(id, 15.) * TAU;
     float sp = (.35 + hash(id, 16.) * .5) * (hash(id, 17.) < .15 ? -1. : 1.), lift = (hash(id, 18.) - .5) * .08;
-    if (hash(id, 19.) < .3) r *= .25 + .75 * (.5 + .5 * cos(uPathT * .45 + hash(id, 20.) * TAU));
+    if (hash(id, 19.) < .3) r *= mix(1., .25 + .75 * (.5 + .5 * cos(uPathT * .45 + hash(id, 20.) * TAU)), uDustOrbit);
     r *= uDustOut;
-    float a = ph + uDustClock * sp * (.09 / r) - k * sign(sp) * .035 * (.5 + .5 * uDustSpeed) * (.09 / r) * 6.;
+    // Swirling (uDustOrbit) 0: each mote hangs where it is and only drifts a little; the air moves it (sim.js)
+    float a = ph + (uDustClock * sp * (.09 / r) - k * sign(sp) * .035 * (.5 + .5 * uDustSpeed) * (.09 / r) * 6.) * uDustOrbit;
     float lx = cos(a) * r, lz = sin(a) * r;
-    float ci = cos(incl), si = sin(incl), cn = cos(node + uPathT * .05), sn = sin(node + uPathT * .05);
+    float ci = cos(incl), si = sin(incl), cn = cos(node + uPathT * .05 * uDustOrbit), sn = sin(node + uPathT * .05 * uDustOrbit);
     float y1 = -lz * si, z1 = lz * ci;
     float x = lx * cn + z1 * sn, z = -lx * sn + z1 * cn;
     float kk = hash(id, 21.) * TAU;
-    return vec3(x, -(y1 + lift + .015 * sin(uPathT * .7 + kk)), -z) / ORB_R;
+    float dc = uDustClock * .25;
+    vec3 drift = vec3(sin(dc * .9 + kk), sin(dc * .7 + kk * 1.7), sin(dc * .8 + kk * 2.3)) * .012 * (1. - uDustOrbit);
+    return (vec3(x, -(y1 + lift + .015 * uDustOrbit * sin(uPathT * .7 + kk)), -z) + drift) / ORB_R;
   }`;
 
 /** GLSL: the swirls' palette (v1's orange and blue). */
