@@ -1,6 +1,7 @@
 # Rosie — Feminine Design Exploration
 
-![Current Rosie avatar](original-avatar.webp)
+
+> Reference images are embedded using direct remote image URLs. An internet-enabled Markdown viewer is required. The images are visual precedents, not Rosie concept renders.
 
 ## Design objective
 
@@ -10,13 +11,9 @@ The existing angular panels, radial symmetry and strong golden illumination sugg
 
 ## 1. Fluid particle choreography
 
-![Chapter 1 offline schematic](images/chapter-1.svg)
 
-*Original schematic illustration; not an external reference photograph.*
 
-![Golden light strands](https://img.pikbest.com/backgrounds/20251107/abstract-ethereal-image-of-flowing-golden-light-strands-with-sparkling-particles_12013362.jpg%21sw800)
 
-[Golden light strands — source](https://pt.pikbest.com/backgrounds/abstract-ethereal-image-of-flowing-golden-light-strands-with-sparkling-particles_12013362.html) (online image).
 
 
 Femininity through elegance, fluidity and movement rather than physical features.
@@ -33,19 +30,37 @@ Introduce coherent streams of particles behaving like weightless silk. Each has 
 
 The effect should feel spontaneous but controlled, as if Rosie is continuously weaving information around herself.
 
-Visual references: [golden particle S-curves](https://www.google.com/search?tbm=isch&q=abstract+golden+luminous+particles+flowing+S+curves), [silk light trails around a sphere](https://www.google.com/search?tbm=isch&q=ethereal+silk+light+trails+orbiting+sphere), [bioluminescent wisps](https://www.google.com/search?tbm=isch&q=abstract+bioluminescent+wisps+curved+filaments).
+![Luminous curved particle trajectories — Tetsuya Kubota](https://mir-s3-cdn-cf.behance.net/project_modules/1400/1e78a573183415.5c00d10b0d873.jpg)
+
+*Luminous curved particle trajectories — Tetsuya Kubota — [source](https://www.behance.net/gallery/73183415/X-Particles-Trail)*
+
+![Flowing fiber-optic strands — Ms. Tree](https://images.squarespace-cdn.com/content/v1/6463d9b3d1727758ab31c176/218fa0c3-a5e8-41f3-a5b9-388d6d452be1/Austin%2BLandscape%2BSculpture%2B-%2BMs%2BTree%2B2024%2B-%2BThe%2BCircle%2B-%2B10.jpg)
+
+*Flowing fiber-optic strands — Ms. Tree — [source](https://www.hush.house/portfolio/miss-tree)*
 
 ### 1.2 Braided energy
 
 Two or three particle streams occasionally intertwine before separating again, suggesting concurrent computational processes. The braiding should emerge from trajectories rather than be a permanently visible structure.
 
-Visual references: [intertwined golden energy strands](https://www.google.com/search?tbm=isch&q=intertwined+golden+energy+strands+particles), [braided fibre-optic sculpture](https://www.google.com/search?tbm=isch&q=braided+fiber+optic+light+sculpture), [lavender and gold light strands](https://www.google.com/search?tbm=isch&q=intertwined+lavender+gold+light+strands).
+![Interlaced suspended filaments — Il Hoon Roh](https://www.esma-artistique.com/app/uploads/2024/09/570fba6573507.jpg)
+
+*Interlaced suspended filaments — Il Hoon Roh — [source](https://www.esma-artistique.com/actualite/il-hoon-roh-un-designer-coreen-tres-en-vue/)*
+
+![Luminous curved particle trajectories — Tetsuya Kubota](https://mir-s3-cdn-cf.behance.net/project_modules/1400/1e78a573183415.5c00d10b0d873.jpg)
+
+*Luminous curved particle trajectories — Tetsuya Kubota — [source](https://www.behance.net/gallery/73183415/X-Particles-Trail)*
 
 ### 1.3 Particle veils
 
 Particles collectively form an extremely thin, flowing surface around part of the orb. The veil occasionally drifts across the denim panels, partially reveals the core, then dissolves into individual particles.
 
-Visual references: [glowing particle gauze](https://www.google.com/search?tbm=isch&q=translucent+gauze+veil+glowing+particles), [shimmering dust fabric](https://www.google.com/search?tbm=isch&q=shimmering+dust+translucent+fabric+space), [generative particle mesh](https://www.google.com/search?tbm=isch&q=generative+art+flowing+translucent+particle+mesh).
+![Floating translucent silk — Daniel Wurtzel](https://static.wixstatic.com/media/6b05a5_6bfcf7e9dbe642868e011dec66f7c245~mv2.jpg/v1/fill/w_477%2Ch_476%2Cfp_0.5_0.32%2Cq_90/6b05a5_6bfcf7e9dbe642868e011dec66f7c245~mv2.jpg)
+
+*Floating translucent silk — Daniel Wurtzel — [source](https://www.danielwurtzel.com/copy-of-copernicus-science-center-images)*
+
+![Interlaced suspended filaments — Il Hoon Roh](https://www.esma-artistique.com/app/uploads/2024/09/570fba6573507.jpg)
+
+*Interlaced suspended filaments — Il Hoon Roh — [source](https://www.esma-artistique.com/actualite/il-hoon-roh-un-designer-coreen-tres-en-vue/)*
 
 ### Implementation
 
@@ -62,13 +77,9 @@ Visual references: [glowing particle gauze](https://www.google.com/search?tbm=is
 
 ## 2. Textile personality
 
-![Chapter 2 offline schematic](images/chapter-2.svg)
 
-*Original schematic illustration; not an external reference photograph.*
 
-![Indigo textile folds](https://awaindigocurated.com/images/image-07.webp)
 
-[Indigo textile folds — source](https://awaindigocurated.com/) (online image).
 
 
 The denim already distinguishes Rosie from conventional AI avatars. Evolve it from functional shielding into personal style.
@@ -84,26 +95,46 @@ A single denim strip wraps loosely around part of the sphere, independently of t
 
 This softens the silhouette without changing the existing mechanical geometry.
 
-Visual references: [flowing denim ribbon](https://www.google.com/search?tbm=isch&q=sculptural+flowing+indigo+denim+ribbon), [asymmetric indigo sash](https://www.google.com/search?tbm=isch&q=asymmetric+Japanese+indigo+fabric+sash), [floating twisted fabric](https://www.google.com/search?tbm=isch&q=floating+twisted+blue+fabric+strip+3d+render).
+![Choreographed fabric ribbons — Pinaffo & Pluvinage](https://www.selvedge.org/cdn/shop/articles/pinaffo_pluvinage_1_85b530d7-14cc-4a89-8729-417ffb8590b3.jpg?v=1768604706&width=1100)
+
+*Choreographed fabric ribbons — Pinaffo & Pluvinage — [source](https://www.selvedge.org/blogs/selvedge/choreographing-cloth-textile-automata-by-pinaffo-pluvinage)*
+
+![Sculptural denim folds — Hanne Friis](https://www.hannefriis.com/html/bilder/hok06.jpg)
+
+*Sculptural denim folds — Hanne Friis — [source](https://www.hannefriis.com/html/HOK.html)*
 
 ### 2.2 Embroidery and personalisation
 
-![Circuit denim embroidery](https://hbr.org/resources/images/article_assets/2022/02/Feb22_18_953218664-2.jpg)
 
-[Reference source](https://hbr.org/2022/02/4-lessons-from-levis-digital-transformation)
 
 
 Personalise selected existing panels rather than adding an object. Potential embroidery motifs include constellations, botanical curves, circuit-board traces, distinctive geometric patterns and interconnected neural-network nodes.
 
 **Embroidered circuitry** is especially promising: it combines her geeky personality with decorative craftsmanship. The embroidery could illuminate progressively when the underlying panel becomes active.
 
-Visual references: [botanical denim embroidery](https://www.google.com/search?tbm=isch&q=delicate+botanical+embroidery+dark+indigo+denim), [celestial embroidery](https://www.google.com/search?tbm=isch&q=minimal+celestial+constellation+embroidery+denim), [sashiko waves](https://www.google.com/search?tbm=isch&q=Japanese+sashiko+curved+wave+embroidery+indigo), [embroidered circuitry](https://www.google.com/search?tbm=isch&q=gold+circuit+board+embroidery+dark+fabric).
+![Orange circuitry stitched into indigo denim](https://hbr.org/resources/images/article_assets/2022/02/Feb22_18_953218664-2.jpg)
+
+*Orange circuitry stitched into indigo denim — [source](https://hbr.org/2022/02/4-lessons-from-levis-digital-transformation)*
+
+![Circular sashiko stitching on indigo denim](https://i.etsystatic.com/28966510/r/il/3eda66/4544112970/il_794xN.4544112970_cie1.jpg)
+
+*Circular sashiko stitching on indigo denim — [source](https://www.etsy.com/listing/1761509693/indigo-blue-denim-boro-patch-sashiko)*
+
+![Botanical embroidery in tonal blue](https://i02.hsncdn.com/is/image/HomeShoppingNetwork/rocs1200/dg2-by-diane-gilman-new-classic-stretch-embroidered-str-d-20250516103148327~900072_alt3.jpg)
+
+*Botanical embroidery in tonal blue — [source](https://www.hsn.com/products/dg2-by-diane-gilman-new-classic-stretch-embroidered-str/23526197)*
 
 ### 2.3 Layered and folded fabric
 
 Introduce folded corners, double-layered edges and slightly irregular hems rather than treating every panel as a single rigid curved surface. This makes the avatar feel more individual and less manufactured.
 
-Visual references: [denim origami](https://www.google.com/search?tbm=isch&q=indigo+denim+origami+textile+sculpture), [pleated fabric sculpture](https://www.google.com/search?tbm=isch&q=architectural+pleated+blue+fabric+sculpture), [asymmetric folded denim](https://www.google.com/search?tbm=isch&q=asymmetrical+sculptural+folded+denim).
+![Layered asymmetric denim — PERSONA by Jeffrey Wang](https://mir-s3-cdn-cf.behance.net/project_modules/max_632_webp/f6629710813949.560309569c6de.jpg)
+
+*Layered asymmetric denim — PERSONA by Jeffrey Wang — [source](https://www.behance.net/gallery/1540639/PERSONA)*
+
+![Sculptural denim folds — Hanne Friis](https://www.hannefriis.com/html/bilder/hok06.jpg)
+
+*Sculptural denim folds — Hanne Friis — [source](https://www.hannefriis.com/html/HOK.html)*
 
 ### Implementation
 
@@ -119,51 +150,62 @@ Visual references: [denim origami](https://www.google.com/search?tbm=isch&q=indi
 
 ## 3. Organic mechanical geometry
 
-![Chapter 3 offline schematic](images/chapter-3.svg)
 
-*Original schematic illustration; not an external reference photograph.*
 
-![Flower sculpture](https://inceptiongallery.fr/896-thickbox_default/flower.jpg)
 
-[Flower sculpture — source](https://inceptiongallery.fr/sculptures-monumentales/120-flower.html) (online image).
 
 
 Change the existing shielding's shape language rather than adding accessories.
 
 ### 3.1 Botanical mechanics
 
-![Una Lumino kinetic flower](https://static.kulturologia.ru/files/u1866/Una_Lumino_05.jpg)
 
-[Reference source](https://kulturologia.ru/blogs/211112/17428/)
 
 
 Replace broad, angular, uniform panels with elongated, tapered panels, sweeping edges, overlapping layers of varying curvature and a mixture of narrow and broad shapes. Panels can have different degrees of opening.
 
 The result should not literally resemble a flower; borrow the mechanics of petals unfolding and protecting an inner structure.
 
-Visual references: [mechanical iris petals](https://www.google.com/search?tbm=isch&q=futuristic+mechanical+flower+iris+bronze+petals), [kinetic metallic lotus](https://www.google.com/search?tbm=isch&q=kinetic+metallic+lotus+sculpture), [spherical overlapping petals](https://www.google.com/search?tbm=isch&q=abstract+spherical+overlapping+metallic+petals).
+![Mechanical flower — Una Lumino by Choe U-Ram](https://static.kulturologia.ru/files/u1866/Una_Lumino_05.jpg)
+
+*Mechanical flower — Una Lumino by Choe U-Ram — [source](https://kulturologia.ru/blogs/211112/17428/)*
+
+![Sequential fabric unfolding — Shylight by Studio Drift](https://i0.wp.com/studiodrift.com/wp-content/uploads/2021/02/MKG_Drift_Moments_of_Connection_Shylight_2.jpg?resize=1700%2C1220&ssl=1)
+
+*Sequential fabric unfolding — Shylight by Studio Drift — [source](https://studiodrift.com/work/shylight/)*
 
 ### 3.2 Spiral geometry
 
 Reorient the panels to collectively form a spiral around the core. This creates continuous visual flow instead of independent segments. The spiral tightens when resting and expands when working, like a mechanical breathing mechanism.
 
-Visual references: [twisted spiral blades](https://www.google.com/search?tbm=isch&q=abstract+spherical+twisted+spiral+blades+bronze), [nautilus mechanics](https://www.google.com/search?tbm=isch&q=nautilus+inspired+futuristic+mechanical+sculpture), [spiral armillary sphere](https://www.google.com/search?tbm=isch&q=flowing+spiral+armillary+sphere+sculpture).
+![Curved radial blades — Anthony Howe](https://elgranotro.com/wp-content/uploads/HOWE-2.jpg)
+
+*Curved radial blades — Anthony Howe — [source](https://elgranotro.com/anthony-howe/)*
+
+![Independent curved blades — Gyres by George Sherwood](https://www.boothbayregister.com/sites/default/files/2015/06/field/gallery_large/3_Gyres.jpg)
+
+*Independent curved blades — Gyres by George Sherwood — [source](https://www.boothbayregister.com/article/wind-waves-light-sculpture-show-botanical-gardens/54885)*
 
 ### 3.3 Controlled asymmetry
 
 Not all panels need to behave or look alike. Consider one larger protective panel, several smaller delicate panels, two elongated curved panels on opposing sides, and one distinctive decorated panel. Three-dimensional rotation continually changes the silhouette, occasionally revealing recognisable arrangements.
 
-Visual references: [asymmetric spherical sculpture](https://www.google.com/search?tbm=isch&q=asymmetric+spherical+sculpture+curved+metal+plates), [floating curved segments](https://www.google.com/search?tbm=isch&q=organic+asymmetric+kinetic+sculpture+floating+curved+segments), [crescent shapes around a sphere](https://www.google.com/search?tbm=isch&q=abstract+flowing+crescent+shapes+around+sphere).
 
 Shape progression: angular, uniform segments → sweeping organic segments → asymmetric segments with varied sizes and spacing.
 
 **Impact:** Very high, even without particles, additional colours or accessories.
 
+![Independent curved blades — Gyres by George Sherwood](https://www.boothbayregister.com/sites/default/files/2015/06/field/gallery_large/3_Gyres.jpg)
+
+*Independent curved blades — Gyres by George Sherwood — [source](https://www.boothbayregister.com/article/wind-waves-light-sculpture-show-botanical-gardens/54885)*
+
+![Iridescent radial blade sculpture — Yumi Nishihara](https://ars.electronica.art/panic/files/2025/08/mobile_1_colors_in_the_hazeyumi_nishihara.jpg)
+
+*Iridescent radial blade sculpture — Yumi Nishihara — [source](https://ars.electronica.art/panic/en/view/ars-electronica-features-exhibition-1e338ddb450c80ecaf9bc6a3b948c3c8/)*
+
 ## 4. Delicate ornamental structures
 
-![Chapter 4 offline schematic](images/chapter-4.svg)
 
-*Original schematic illustration; not an external reference photograph.*
 
 
 Introduce a secondary structural layer contrasting with the heavier shielding.
@@ -172,24 +214,40 @@ Introduce a secondary structural layer contrasting with the heavier shielding.
 
 Extremely thin golden structures emerge from behind the shielding: long sweeping metallic curves, delicate branches, small interconnected loops and contours following the sphere. They extend during activity and retract under the panels during rest.
 
-Visual references: [Art Nouveau filigree](https://www.google.com/search?tbm=isch&q=art+nouveau+gold+wire+filigree+organic+curves), [gold wire sphere](https://www.google.com/search?tbm=isch&q=delicate+ornamental+gold+wire+spherical+sculpture), [botanical metalwork](https://www.google.com/search?tbm=isch&q=art+nouveau+botanical+metalwork+thin+curves).
+![Antique gold filigree sphere](https://www.theoldcut.co.uk/cdn/shop/files/37813B48-8382-4E46-AE2E-D2A7C9AAE7E1.jpg?v=1717075948&width=1500)
+
+*Antique gold filigree sphere — [source](https://www.theoldcut.co.uk/products/19th-century-large-18ct-gold-filigree-sphere-pendant)*
+
+![Sweeping gold ribbons and a suspended pearl](https://cellar-c2.services.clever-cloud.com/medias.piasa.amphibee.fr/images/brochependentif-art-nouveau-en-or-jaune-18k-750-fi_416760_5b7c29e865c47.jpg)
+
+*Sweeping gold ribbons and a suspended pearl — [source](https://www.piasa.fr/fr/products/brochependentif-art-nouveau-en-or-jaune-18k-750-finement-cisele-a-decor-dune-fleur-retenant-une-perle-probablement-fine-en-pamp_5b0531d1b2760)*
 
 ### 4.2 Jewellery-inspired orbital elements
 
 Replace conventional HUD rings with extremely fine curved arcs carrying small luminous nodes. Nodes accelerate along paths, split into particles or transfer between arcs. The result combines a delicate kinetic sculpture with a computational visualisation.
 
-Visual references: [orbital gold and pearl sculpture](https://www.google.com/search?tbm=isch&q=minimalist+orbital+gold+pearl+jewelry+sculpture), [floating gold wire and beads](https://www.google.com/search?tbm=isch&q=abstract+floating+golden+wire+small+pearl+spheres), [kinetic brass arcs](https://www.google.com/search?tbm=isch&q=kinetic+sculpture+delicate+brass+arcs+suspended+beads).
+![Art Nouveau gold scrollwork with pearls](https://a.1stdibscdn.com/art-nouveau-pearl-18-karat-yellow-gold-swirling-floral-antique-brooch-for-sale/j_11843/j_223122121710454903143/j_22312212_1710454903887_bg_processed.jpg)
+
+*Art Nouveau gold scrollwork with pearls — [source](https://www.1stdibs.com/jewelry/brooches/brooches/art-nouveau-pearl-14-karat-yellow-gold-antique-dragon-brooch/id-j_22331482/)*
+
+![Curved radial blades — Anthony Howe](https://elgranotro.com/wp-content/uploads/HOWE-2.jpg)
+
+*Curved radial blades — Anthony Howe — [source](https://elgranotro.com/anthony-howe/)*
 
 ### 4.3 Skeletal structures
 
-![Walter Oltmann woven wire structure](https://d1clygeoc3epl0.cloudfront.net/7l6vwkiqqbbvwqr1n9s8cms870wp)
 
-[Reference source](https://goodman-gallery.com/artists/walter-oltmann)
 
 
 Make some shielding panels partially skeletal: a delicate network of gold filaments with particles travelling between intersections, contrasting solid fabric with transparent openwork. The network represents active neural connections.
 
-Visual references: [golden skeleton leaves](https://www.google.com/search?tbm=isch&q=delicate+golden+skeleton+leaf+macro), [parametric lattice sculpture](https://www.google.com/search?tbm=isch&q=organic+parametric+lattice+curved+golden+wire+sculpture), [dragonfly wing veins](https://www.google.com/search?tbm=isch&q=transparent+dragonfly+wing+fine+vein+structure+iridescent).
+![Gold-dipped skeleton leaf — delicate vein network](https://i.etsystatic.com/10135520/c/2629/2629/171/0/il/b6fa83/3898175447/il_800x800.3898175447_fyjb.jpg)
+
+*Gold-dipped skeleton leaf — delicate vein network — [source](https://www.etsy.com/market/leaf_dipped_in_gold_jewelry)*
+
+![Interlaced suspended filaments — Il Hoon Roh](https://www.esma-artistique.com/app/uploads/2024/09/570fba6573507.jpg)
+
+*Interlaced suspended filaments — Il Hoon Roh — [source](https://www.esma-artistique.com/actualite/il-hoon-roh-un-designer-coreen-tres-en-vue/)*
 
 ### Implementation
 
@@ -205,27 +263,27 @@ Visual references: [golden skeleton leaves](https://www.google.com/search?tbm=is
 
 ## 5. A softer optical identity
 
-![Chapter 5 offline schematic](images/chapter-5.svg)
 
-*Original schematic illustration; not an external reference photograph.*
 
-![Iridescent jellyfish](https://images.rawpixel.com/image_800/cHJpdmF0ZS9sci9pbWFnZXMvd2Vic2l0ZS8yMDI1LTA4L3Jhd3BpeGVsX29mZmljZV8zMV9ob2xvZ3JhcGhpY19qZWxseWZpc2hfaHlwZXItZGV0YWlsZWRfdHJhbnNwYV9iYjBmNGI3OC00NmQ3LTQyYWYtODkzMC1jN2JjOWQ2OGY4MGMuanBn.jpg)
 
-[Iridescent jellyfish — source](https://www.rawpixel.com/image/15262244/png-ethereal-iridescent-jellyfish-artwork) (online image).
 
 
 Change light, materials and colour interactions without changing geometry.
 
 ### 5.1 Pearlescence
 
-![Iridescent mother of pearl](https://hips.hearstapps.com/hmg-prod/images/colorful-pearl-shell-macrophotography-royalty-free-image-1645807093.jpg?crop=0.99953xw%3A1xh%3Bcenter)
 
-[Reference source](https://www.popularmechanics.com/science/math/a38967842/pearls-could-inspire-super-materials/)
 
 
 The existing strong amber illumination reduces visual separation between energy, particles and shielding. Try angle-dependent surface colours: deep indigo when facing the camera, champagne highlights along curved surfaces, lavender at grazing angles and subtle rose-coloured reflections. The material changes appearance as panels rotate.
 
-Visual references: [mother-of-pearl iridescence](https://www.google.com/search?tbm=isch&q=mother+of+pearl+iridescence+lavender+champagne+gold), [pearlescent metal](https://www.google.com/search?tbm=isch&q=pearlescent+white+rose+lavender+metallic+material), [iridescent satin](https://www.google.com/search?tbm=isch&q=iridescent+satin+fabric+gold+lilac+highlights), [opalescent ceramic](https://www.google.com/search?tbm=isch&q=opalescent+ceramic+metallic+surface+pastel+reflections).
+![Angle-dependent mother-of-pearl colors](https://hips.hearstapps.com/hmg-prod/images/colorful-pearl-shell-macrophotography-royalty-free-image-1645807093.jpg?crop=0.99953xw%3A1xh%3Bcenter)
+
+*Angle-dependent mother-of-pearl colors — [source](https://www.popularmechanics.com/science/math/a38967842/pearls-could-inspire-super-materials/)*
+
+![Iridescent radial blade sculpture — Yumi Nishihara](https://ars.electronica.art/panic/files/2025/08/mobile_1_colors_in_the_hazeyumi_nishihara.jpg)
+
+*Iridescent radial blade sculpture — Yumi Nishihara — [source](https://ars.electronica.art/panic/en/view/ars-electronica-features-exhibition-1e338ddb450c80ecaf9bc6a3b948c3c8/)*
 
 ### 5.2 Colour separation
 
@@ -238,17 +296,37 @@ Retain the golden core, but separate its colour from shielding and external part
 | Moonlight and copper | `#161C30` `#334466` `#9CAFCF` `#D19B80` `#F7E5D5` | Cooler, geekier and technological |
 | Opalescent | `#29233F` `#8F83BC` `#C1A1CC` `#E8C9C6` `#C6E5E1` | Soft, iridescent and otherworldly |
 
+![Angle-dependent mother-of-pearl colors](https://hips.hearstapps.com/hmg-prod/images/colorful-pearl-shell-macrophotography-royalty-free-image-1645807093.jpg?crop=0.99953xw%3A1xh%3Bcenter)
+
+*Angle-dependent mother-of-pearl colors — [source](https://www.popularmechanics.com/science/math/a38967842/pearls-could-inspire-super-materials/)*
+
+![Translucent lavender glass — David Goldhagen](https://media.mutualart.com/Images/2025_08/06/03/101495148/david-goldhagen-free-form-art-glass-scul-U85US.Jpeg)
+
+*Translucent lavender glass — David Goldhagen — [source](https://www.mutualart.com/Artwork/FREE-FORM-ART-GLASS-SCULPTURE/D4C5DD61CC24C618F3BB492BDD8CE1B6)*
+
 ### 5.3 Translucent edges
 
 Allow selected panel edges to transmit light. Panels remain opaque denim in the middle but gradually become translucent or dissolve into particles at their edges. Solid structures and particle fields appear to be manifestations of the same entity.
 
-Visual references: [backlit lavender glass](https://www.google.com/search?tbm=isch&q=backlit+translucent+lavender+glass+sculpture+glowing+edges), [translucent iridescent fabric](https://www.google.com/search?tbm=isch&q=thin+translucent+iridescent+fabric+backlit), [frosted violet glass](https://www.google.com/search?tbm=isch&q=frosted+violet+glass+curved+sculpture+warm+glow).
+![Translucent lavender glass — David Goldhagen](https://media.mutualart.com/Images/2025_08/06/03/101495148/david-goldhagen-free-form-art-glass-scul-U85US.Jpeg)
+
+*Translucent lavender glass — David Goldhagen — [source](https://www.mutualart.com/Artwork/FREE-FORM-ART-GLASS-SCULPTURE/D4C5DD61CC24C618F3BB492BDD8CE1B6)*
+
+![Floating translucent silk — Daniel Wurtzel](https://static.wixstatic.com/media/6b05a5_6bfcf7e9dbe642868e011dec66f7c245~mv2.jpg/v1/fill/w_477%2Ch_476%2Cfp_0.5_0.32%2Cq_90/6b05a5_6bfcf7e9dbe642868e011dec66f7c245~mv2.jpg)
+
+*Floating translucent silk — Daniel Wurtzel — [source](https://www.danielwurtzel.com/copy-of-copernicus-science-center-images)*
 
 ### 5.4 Bioluminescence
 
 Instead of uniform illumination, introduce localised, slowly travelling pockets of light. Small shielding sections and particle streams illuminate independently, suggesting energy circulating through a living organism.
 
-Visual references: [bioluminescent jellyfish](https://www.google.com/search?tbm=isch&q=bioluminescent+jellyfish+fine+purple+blue+filaments), [translucent deep-sea organisms](https://www.google.com/search?tbm=isch&q=delicate+bioluminescent+deep+sea+organisms), [glowing organic membranes](https://www.google.com/search?tbm=isch&q=abstract+luminous+particles+pink+blue+organic+membrane).
+![Translucent moon jelly with luminous radial canals](https://www.aquariumofpacific.org/images/made_new/images-news-mark_d_brinegar_800_q85.jpg)
+
+*Translucent moon jelly with luminous radial canals — [source](https://www.aquariumofpacific.org/news/story/photographers_night_photo_contest_2017_winners)*
+
+![Multiple translucent jellyfish under purple illumination](https://www.thebestaquariums.com/images/events/Pittsburgh%20Zoo%20%26%20Aquarium%204-hero.jpg)
+
+*Multiple translucent jellyfish under purple illumination — [source](https://www.thebestaquariums.com/aquariums/pittsburgh-zoo-aquarium)*
 
 ### Implementation
 
@@ -258,28 +336,19 @@ Three.js techniques: Fresnel effects, emissive masks, iridescence, transmission 
 
 ## 6. Behavioural personality
 
-![Chapter 6 offline schematic](images/chapter-6.svg)
 
-*Original schematic illustration; not an external reference photograph.*
 
-![Transformable textile sculpture](https://images.squarespace-cdn.com/content/v1/54e08ac5e4b006178711ebf6/1424046018321-3IK9VVU9QUDY877OO45K/BLOOM14.jpg)
 
-[Transformable textile sculpture — source](https://www.lc-a.uk/projects/bloom-2b883) (online image).
 
-![Kinetic botanical sculpture](https://www.2tout2rien.fr/wp-content/uploads/2023/11/les-sculptures-botaniques-cinetiques-de-william-darrell-video-1.gif)
 
-[Kinetic botanical sculpture — source](https://www.2tout2rien.fr/sculptures-botaniques-cinetiques-william-darrell/) (online image).
 
 
 A static image establishes appearance; movement establishes character. Rosie should express internal activity, not necessarily react to the user.
 
-Visual references: [kinetic fabric sculpture](https://www.google.com/search?tbm=isch&q=kinetic+flowing+fabric+sculpture+suspended), [silk ribbon dance](https://www.google.com/search?tbm=isch&q=graceful+silk+ribbon+dance+long+exposure), [jellyfish tendrils](https://www.google.com/search?tbm=isch&q=jellyfish+flowing+translucent+tendrils), [mechanical flower unfolding](https://www.google.com/search?tbm=isch&q=kinetic+mechanical+flower+unfolding+sculpture).
 
 ### 6.1 Multiple movement rhythms
 
-![Swell by Zoro Feigl](https://d7hftxdivxxvm.cloudfront.net/?height=426&quality=85&resize_to=fit&src=https%3A%2F%2Fd32dm0rphc51dk.cloudfront.net%2FWVUZB4JRT0yKFe8NnL19aA%2Flarge.jpg&width=640)
 
-[Reference source](https://www.artsy.net/artwork/zoro-feigl-swell)
 
 
 Avoid synchronising every movement to one breathing cycle. Give each subsystem its own rhythm, with occasional synchronisation:
@@ -294,6 +363,14 @@ Avoid synchronising every movement to one breathing cycle. Give each subsystem i
 
 The result suggests several concurrent computational processes.
 
+![Choreographed fabric ribbons — Pinaffo & Pluvinage](https://www.selvedge.org/cdn/shop/articles/pinaffo_pluvinage_1_85b530d7-14cc-4a89-8729-417ffb8590b3.jpg?v=1768604706&width=1100)
+
+*Choreographed fabric ribbons — Pinaffo & Pluvinage — [source](https://www.selvedge.org/blogs/selvedge/choreographing-cloth-textile-automata-by-pinaffo-pluvinage)*
+
+![Multiple translucent jellyfish under purple illumination](https://www.thebestaquariums.com/images/events/Pittsburgh%20Zoo%20%26%20Aquarium%204-hero.jpg)
+
+*Multiple translucent jellyfish under purple illumination — [source](https://www.thebestaquariums.com/aquariums/pittsburgh-zoo-aquarium)*
+
 ### 6.2 Graceful acceleration and deceleration
 
 | Motion type | Character | Illustrative position curve (normalised time t) |
@@ -303,6 +380,14 @@ The result suggests several concurrent computational processes.
 | Playful | Overshoot and recovery | `1-exp(-5*t)*cos(9*t)` |
 
 The playful curve is illustrative; use a properly settled spring or normalise the endpoint for production transitions. Contrast short bursts of precise mechanical activity with softer secondary motions to preserve the coding-assistant personality.
+
+![Floating translucent silk — Daniel Wurtzel](https://static.wixstatic.com/media/6b05a5_6bfcf7e9dbe642868e011dec66f7c245~mv2.jpg/v1/fill/w_477%2Ch_476%2Cfp_0.5_0.32%2Cq_90/6b05a5_6bfcf7e9dbe642868e011dec66f7c245~mv2.jpg)
+
+*Floating translucent silk — Daniel Wurtzel — [source](https://www.danielwurtzel.com/copy-of-copernicus-science-center-images)*
+
+![Independent curved blades — Gyres by George Sherwood](https://www.boothbayregister.com/sites/default/files/2015/06/field/gallery_large/3_Gyres.jpg)
+
+*Independent curved blades — Gyres by George Sherwood — [source](https://www.boothbayregister.com/article/wind-waves-light-sculpture-show-botanical-gardens/54885)*
 
 ### 6.3 Expressive shielding poses
 
@@ -322,36 +407,66 @@ Use anticipation, inertia, follow-through and asynchronous motion rather than ri
 
 **Impact:** Subtle in still images, very high during animation.
 
+![Sequential fabric unfolding — Shylight by Studio Drift](https://i0.wp.com/studiodrift.com/wp-content/uploads/2021/02/MKG_Drift_Moments_of_Connection_Shylight_2.jpg?resize=1700%2C1220&ssl=1)
+
+*Sequential fabric unfolding — Shylight by Studio Drift — [source](https://studiodrift.com/work/shylight/)*
+
+![Mechanical flower — Una Lumino by Choe U-Ram](https://static.kulturologia.ru/files/u1866/Una_Lumino_05.jpg)
+
+*Mechanical flower — Una Lumino by Choe U-Ram — [source](https://kulturologia.ru/blogs/211112/17428/)*
+
 ## 7. Four distinct personalities
 
-![Chapter 7 offline schematic](images/chapter-7.svg)
 
-*Original schematic illustration; not an external reference photograph.*
 
 
 ### The Weaver
 
 Fluid streams, particle braiding and continuous flowing movement. Femininity predominantly through animation.
 
-[Visual inspiration](https://www.google.com/search?tbm=isch&q=futuristic+abstract+orb+gold+silk+particle+trails+indigo+core)
+![Luminous curved particle trajectories — Tetsuya Kubota](https://mir-s3-cdn-cf.behance.net/project_modules/1400/1e78a573183415.5c00d10b0d873.jpg)
+
+*Luminous curved particle trajectories — Tetsuya Kubota — [source](https://www.behance.net/gallery/73183415/X-Particles-Trail)*
+
+![Flowing fiber-optic strands — Ms. Tree](https://images.squarespace-cdn.com/content/v1/6463d9b3d1727758ab31c176/218fa0c3-a5e8-41f3-a5b9-388d6d452be1/Austin%2BLandscape%2BSculpture%2B-%2BMs%2BTree%2B2024%2B-%2BThe%2BCircle%2B-%2B10.jpg)
+
+*Flowing fiber-optic strands — Ms. Tree — [source](https://www.hush.house/portfolio/miss-tree)*
 
 ### The Geek
 
 Embroidered circuitry, asymmetrical denim, folded fabric and playful mechanical behaviour. Femininity through personal style.
 
-[Visual inspiration](https://www.google.com/search?tbm=isch&q=indigo+denim+sculptural+fabric+sphere+embroidered+gold+stitching)
+![Orange circuitry stitched into indigo denim](https://hbr.org/resources/images/article_assets/2022/02/Feb22_18_953218664-2.jpg)
+
+*Orange circuitry stitched into indigo denim — [source](https://hbr.org/2022/02/4-lessons-from-levis-digital-transformation)*
+
+![Layered asymmetric denim — PERSONA by Jeffrey Wang](https://mir-s3-cdn-cf.behance.net/project_modules/max_632_webp/f6629710813949.560309569c6de.jpg)
+
+*Layered asymmetric denim — PERSONA by Jeffrey Wang — [source](https://www.behance.net/gallery/1540639/PERSONA)*
 
 ### The Bloom
 
 Organic shielding geometry, curved panels and sequential unfolding. Femininity through physical form.
 
-[Visual inspiration](https://www.google.com/search?tbm=isch&q=futuristic+spherical+kinetic+sculpture+metallic+lavender+petals+golden+center)
+![Mechanical flower — Una Lumino by Choe U-Ram](https://static.kulturologia.ru/files/u1866/Una_Lumino_05.jpg)
+
+*Mechanical flower — Una Lumino by Choe U-Ram — [source](https://kulturologia.ru/blogs/211112/17428/)*
+
+![Iridescent radial blade sculpture — Yumi Nishihara](https://ars.electronica.art/panic/files/2025/08/mobile_1_colors_in_the_hazeyumi_nishihara.jpg)
+
+*Iridescent radial blade sculpture — Yumi Nishihara — [source](https://ars.electronica.art/panic/en/view/ars-electronica-features-exhibition-1e338ddb450c80ecaf9bc6a3b948c3c8/)*
 
 ### The Artisan
 
 Fine ornamental structures, pearlescent materials and delicate openwork. Femininity through craftsmanship.
 
-[Visual inspiration](https://www.google.com/search?tbm=isch&q=gold+art+nouveau+filigree+orb+iridescent+purple+glowing+core)
+![Antique gold filigree sphere](https://www.theoldcut.co.uk/cdn/shop/files/37813B48-8382-4E46-AE2E-D2A7C9AAE7E1.jpg?v=1717075948&width=1500)
+
+*Antique gold filigree sphere — [source](https://www.theoldcut.co.uk/products/19th-century-large-18ct-gold-filigree-sphere-pendant)*
+
+![Angle-dependent mother-of-pearl colors](https://hips.hearstapps.com/hmg-prod/images/colorful-pearl-shell-macrophotography-royalty-free-image-1645807093.jpg?crop=0.99953xw%3A1xh%3Bcenter)
+
+*Angle-dependent mother-of-pearl colors — [source](https://www.popularmechanics.com/science/math/a38967842/pearls-could-inspire-super-materials/)*
 
 ## Comparison
 
@@ -379,4 +494,6 @@ Avoid obvious bows, hearts, excessive pink, eyelashes and humanoid silhouettes. 
 
 ## Scope and limitations
 
-The implementation suggestions and effort estimates are conceptual; the current simulation code has not been inspected. The original chat’s dynamically retrieved reference images could not be exported, and external image downloads failed. This edition includes seven locally stored schematic illustrations and six replacement web references embedded by direct URL; the latter require internet access. Original image-search links are preserved. The original user-supplied avatar image is included locally in this package. Interactive illustrations from the chat have been represented as Markdown descriptions, tables and equations.
+The ZIP edition also includes the original avatar and seven local schematic illustrations. This standalone edition omits those local assets.
+
+The design proposals and implementation estimates are conceptual; the current simulation code has not been inspected. The 23 distinct web image references were retrieved in fresh image searches and are embedded directly, with source-page attribution. They are replacements for the original chat galleries. Their continued availability and rendering in your particular Markdown viewer are not guaranteed. Some references recur where a visual principle spans multiple topics. No image-search links or download scripts are included. External artwork remains subject to its original rights.
