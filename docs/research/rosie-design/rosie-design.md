@@ -1,7 +1,7 @@
 # Rosie — Feminine Design Exploration
 
 
-> Reference images are embedded using direct remote image URLs. An internet-enabled Markdown viewer is required. The images are visual precedents, not Rosie concept renders.
+> Each direction opens with a code-drawn concept render of Rosie in plum, lilac and gold (in [concepts/](concepts/)). Reference images are embedded using direct remote image URLs. An internet-enabled Markdown viewer is required. The images are visual precedents, not Rosie concept renders.
 
 ## Design objective
 
@@ -10,6 +10,10 @@ Express femininity through design language rather than anatomy. Preserve Rosie's
 The existing angular panels, radial symmetry and strong golden illumination suggest an industrial reactor. The following six directions explore distinct ways to soften that impression. The visual references are inspiration, not exact renders of Rosie.
 
 ## 1. Fluid particle choreography
+
+![The Weaver: braided particle streams and a particle veil](concepts/01-the-weaver.webp)
+
+*Concept render: The Weaver: braided particle streams and a particle veil. Drawn with code ([render/](concepts/render/)), a mood image rather than final art.*
 
 
 
@@ -76,6 +80,10 @@ Particles collectively form an extremely thin, flowing surface around part of th
 **Impact:** High during animation, relatively subtle in still images.
 
 ## 2. Textile personality
+
+![The Geek: denim sash, circuit, sashiko and botanical embroidery](concepts/02-the-geek.webp)
+
+*Concept render: The Geek: denim sash, circuit, sashiko and botanical embroidery. Drawn with code ([render/](concepts/render/)), a mood image rather than final art.*
 
 
 
@@ -150,6 +158,10 @@ Introduce folded corners, double-layered edges and slightly irregular hems rathe
 
 ## 3. Organic mechanical geometry
 
+![The Bloom: wrapped at Idle, unfolding, in bloom at Working](concepts/03-the-bloom-sequence.webp)
+
+*Concept render: The Bloom: wrapped at Idle, unfolding, in bloom at Working. Drawn with code ([render/](concepts/render/)), a mood image rather than final art.*
+
 
 
 
@@ -204,6 +216,10 @@ Shape progression: angular, uniform segments → sweeping organic segments → a
 *Iridescent radial blade sculpture — Yumi Nishihara — [source](https://ars.electronica.art/panic/en/view/ars-electronica-features-exhibition-1e338ddb450c80ecaf9bc6a3b948c3c8/)*
 
 ## 4. Delicate ornamental structures
+
+![The Artisan: pearlescent plates, gold filigree, skeletal leaf panels](concepts/04-the-artisan.webp)
+
+*Concept render: The Artisan: pearlescent plates, gold filigree, skeletal leaf panels. Drawn with code ([render/](concepts/render/)), a mood image rather than final art.*
 
 
 
@@ -262,6 +278,10 @@ Make some shielding panels partially skeletal: a delicate network of gold filame
 **Impact:** Medium–high. Excess ornamentation risks a decorative Christmas ornament appearance.
 
 ## 5. A softer optical identity
+
+![The four palettes from 5.2 on the same orb](concepts/05-palettes.webp)
+
+*Concept render: The four palettes from 5.2 on the same orb. Drawn with code ([render/](concepts/render/)), a mood image rather than final art.*
 
 
 
@@ -335,6 +355,10 @@ Three.js techniques: Fresnel effects, emissive masks, iridescence, transmission 
 **Impact:** Moderate–high, with relatively little disruption to the existing implementation.
 
 ## 6. Behavioural personality
+
+![Expressive shielding poses](concepts/06-shielding-poses.webp)
+
+*Concept render: Expressive shielding poses. Drawn with code ([render/](concepts/render/)), a mood image rather than final art.*
 
 
 
@@ -480,6 +504,10 @@ Fine ornamental structures, pearlescent materials and delicate openwork. Feminin
 | Behaviour | Subtle when static | Very high | Medium |
 
 ## Recommended direction
+
+![Recommended: The Geek with some of The Weaver](concepts/07-recommended-geek-weaver.webp)
+
+*Concept render: Recommended: The Geek with some of The Weaver. Drawn with code ([render/](concepts/render/)), a mood image rather than final art.*
 
 Start with **The Geek**, incorporating elements of The Weaver.
 
