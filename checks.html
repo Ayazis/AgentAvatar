@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Rosie · checks</title>
+<style>
+  body { margin: 0; padding: 20px 28px; background: #120a14; color: #ece4ec; font: 14px/1.5 system-ui, sans-serif; }
+  canvas { width: 480px; height: 320px; display: block; margin: 12px 0; }
+  ul { list-style: none; padding: 0; } li.ok { color: #9fe3a8; } li.fail { color: #ff8b7e; }
+</style>
+</head>
+<body>
+<h1>Rosie · checks</h1>
+<p>What the unit tests can't reach because it runs on the GPU. Takes a few seconds.</p>
+<canvas id="c"></canvas>
+<ul id="results"></ul>
+<!-- Lets the page run from any plain file server too (python tools/serve.py), not only from Vite, which resolves "three" itself -->
+<script type="importmap">{ "imports": { "three": "./node_modules/three/build/three.module.js", "three/addons/": "./node_modules/three/examples/jsm/" } }</script>
+<script type="module" src="./src/checks.js"></script>
+</body>
+</html>

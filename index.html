@@ -4,20 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>Rosie · Particle orb</title>
+<title>Rosie</title>
 <link rel="stylesheet" href="styles/base.css">
 <link rel="stylesheet" href="styles/panel.css">
-<script type="importmap">
-{ "imports": {
-  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
-} }
-</script>
-<script type="module">import(`./src/main.js?v=${Date.now()}`);</script>
+<!-- Lets the page run from any plain file server too (python tools/serve.py), not only from Vite, which resolves "three" itself -->
+<script type="importmap">{ "imports": { "three": "./node_modules/three/build/three.module.js", "three/addons/": "./node_modules/three/examples/jsm/" } }</script>
+<script type="module" src="./src/main.js"></script>
 </head>
 <body>
 <div class="app">
-<header class="topbar"><h1>Rosie <span>· Particle orb</span></h1>
+<header class="topbar"><h1>Rosie <span>· v2</span></h1>
   <div class="states" role="group" aria-label="State">
     <button data-state="off">Off</button>
     <button data-state="idle" class="on">Idle</button>
@@ -33,7 +29,7 @@
 
 <main class="stage">
   <div class="live"><i></i> Live preview</div>
-  <canvas id="c" aria-label="A shell of glowing denim plates around a burning particle core, floating above a knotted denim scarf"></canvas>
+  <canvas id="c" aria-label="A shell of glowing denim plates around a burning particle core"></canvas>
   <button id="zoom" class="zoom" type="button" title="Zoom: drag up or down, or scroll. Double-click for the whole stage." aria-label="Zoom the view">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21M10.5 7.5v6M7.5 10.5h6"/></svg>
     <output>×1.0</output>
@@ -57,7 +53,7 @@
       <button id="copySettings" type="button">Copy settings</button>
       <button id="pasteSettings" type="button">Paste settings</button>
     </div>
-    <div class="hint">Keys 1 · 2 · 3 switch state. Drag to turn the orb. <a href="versions/">All versions</a></div>
+    <div class="hint">Keys 1 · 2 · 3 switch state, B bursts. Tap her to greet her, drag to turn her. <a href="versions/">All versions</a></div>
   </footer>
 </aside>
 </div>

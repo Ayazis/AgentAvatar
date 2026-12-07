@@ -1,3 +1,6 @@
+> **Out of date:** this summary describes the jacket console (rosie_v10), before the particle orb. For Rosie as she is
+> now (v2), see [README.md](README.md) and [docs/plans/rebuild-plan.md](docs/plans/rebuild-plan.md).
+
 ## What we made
 
 **Rosie, a presence console:** a single HTML file, live as the Rosie console artifact. The latest file is rosie_v10.html.
