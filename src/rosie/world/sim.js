@@ -193,15 +193,35 @@ export class Sim {
     });
     for (const k in this.#values) u[k].value = this.#values[k];
     u.uRibN.value = counts.ribbons;
-    this.#init = false;
+    this.#init2 = this.#init; this.#init = false;
     u.tS0.value = this.#a.textures[0]; u.tS1.value = this.#a.textures[1]; u.tS2.value = this.#a.textures[2]; u.tS3.value = this.#a.textures[3];
-    const r = this.renderer, prev = r.getRenderTarget();
-    r.setRenderTarget(this.#b);
-    r.render(this.#scene, this.#cam);
+    // only the rows in use are stepped (a phone can't afford all ~100k texels a frame); rows given up in the last two
+    // frames are stepped too, so both ping-pong targets see them cleared
+    const used = this.#rows(counts), r = this.renderer, prev = r.getRenderTarget(), tgt = this.#b;
+    const keep = this.#init2 ? null : used.map((n, i) => Math.max(n, this.#was[0][i] ?? 0, this.#was[1][i] ?? 0));
+    this.#was = [used, this.#was[0]];
+    r.setRenderTarget(tgt);
+    if (!keep) { tgt.scissorTest = false; r.render(this.#scene, this.#cam); }
+    else {
+      tgt.scissorTest = true;
+      for (let i = 0; i < BLOCKS.length; i++) {
+        let n = keep[i]; if (!n) continue;
+        const row = BLOCKS[i].row;
+        // merge with the following blocks while they run on without a gap
+        while (i + 1 < BLOCKS.length && row + n === BLOCKS[i + 1].row && keep[i + 1]) n += keep[++i];
+        tgt.scissor.set(0, row, SIM_W, n); r.setRenderTarget(tgt); r.render(this.#scene, this.#cam);
+      }
+      tgt.scissorTest = false;
+    }
     r.setRenderTarget(prev);
     [this.#a, this.#b] = [this.#b, this.#a];
   }
-  #values = {};
+  #values = {}; #init2 = true; #was = [[], []];
+  /** Rows in use per block (BLOCKS order). */
+  #rows(c) {
+    let rib = 0;
+    return BLOCKS.map(b => rows(b.kind === KINDS.ribbon ? c.ribbons[rib++] || 0 : b.kind === KINDS.dust ? c.dust : c.spark));
+  }
 
   /** Read a kind's positions back (slow: for tests and checks only). Returns a Float32Array of RGBA. */
   read(kindRow, nRows, which = 0) {

@@ -3,16 +3,16 @@
 // drawing reads the particle's place from the simulation's textures, so nothing is copied on the CPU.
 import * as THREE from 'three';
 import { HIDE_GLSL, pointsMaterial, points, ADDITIVE, SIM_READ_GLSL } from './common.js';
-import { SIM_W, SIM_H, ROWS } from '../world/sim.js';
+import { SIM_W, SIM_H, ROWS, BLOCKS, KINDS } from '../world/sim.js';
 import { PATHS_GLSL, PALETTE_GLSL, RIB_PER, DUST_MAX } from '../world/paths.js';
 import { HASH_GLSL } from '../world/random.js';
 import { MARGIN_GLSL } from '../world/plates.js';
 import { MAX_RIBBONS } from '../brain/schema.js';
 
 const SIM = SIM_READ_GLSL(SIM_W);
-const ids = (n, trail = 1) => {
+const ids = (n, trail = 1, from = 0) => {
   const g = new THREE.BufferGeometry(), a = new Float32Array(n * trail), k = new Float32Array(n * trail);
-  for (let i = 0; i < n; i++) for (let j = 0; j < trail; j++) { a[i * trail + j] = i; k[i * trail + j] = j; }
+  for (let i = 0; i < n; i++) for (let j = 0; j < trail; j++) { a[i * trail + j] = from + i; k[i * trail + j] = j; }
   g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(n * trail * 3), 3));
   g.setAttribute('aI', new THREE.BufferAttribute(a, 1)); g.setAttribute('aK', new THREE.BufferAttribute(k, 1));
   return g;
@@ -183,9 +183,11 @@ export class Particles {
     });
     this.dust = points(ids(DUST_MAX), pointsMaterial(this.uniforms, DUST_VERT));
     this.sparks = points(ids(1100), pointsMaterial(this.uniforms, SPARK_VERT));
-    this.hits = points(ids(SIM_W * SIM_H), new THREE.ShaderMaterial({ uniforms: { ...this.uniforms, ...shell.uniforms },
-      vertexShader: HIT_VERT, fragmentShader: HIT_FRAG, ...ADDITIVE, depthTest: false, depthWrite: false, transparent: true }));
-    this.group.add(...this.ribbons, this.dust, this.sparks, this.hits);
+    // the hit flashes: one draw per sim block, each only as long as that block's particles in use
+    const hitMat = new THREE.ShaderMaterial({ uniforms: { ...this.uniforms, ...shell.uniforms },
+      vertexShader: HIT_VERT, fragmentShader: HIT_FRAG, ...ADDITIVE, depthTest: false, depthWrite: false, transparent: true });
+    this.hits = BLOCKS.map(bl => points(ids(bl.max, 1, bl.row * SIM_W), hitMat));
+    this.group.add(...this.ribbons, this.dust, this.sparks, ...this.hits);
   }
 
   update(F) {
@@ -201,6 +203,10 @@ export class Particles {
     this.ribbons.forEach((o, i) => { o.visible = c.ribbons[i] > 0; o.geometry.setDrawRange(0, c.ribbons[i] * 3); });
     this.dust.geometry.setDrawRange(0, c.dust);
     this.sparks.geometry.setDrawRange(0, c.spark);
-    this.hits.visible = v.hitGlow > 0;
+    let rib = 0;
+    this.hits.forEach((o, i) => {
+      const k = BLOCKS[i].kind, n = k === KINDS.ribbon ? c.ribbons[rib++] || 0 : k === KINDS.dust ? c.dust : c.spark;
+      o.visible = v.hitGlow > 0 && n > 0; o.geometry.setDrawRange(0, n);
+    });
   }
 }
