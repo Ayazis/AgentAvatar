@@ -1,4 +1,21 @@
-# Rosie concepts: 12 out-of-the-box impressions
+# Rosie concepts: 30 impressions in 3 rounds
+
+## Your picks (8 Dec 2026)
+
+| # | What you like about it |
+|---|---|
+| 01 Ink in Water | The elaborate, stylish swirls and the smokiness |
+| 07 Cocoon | The thick, transparent strands |
+| 22 Silk Veil, 23 Unfolding Canopies | The silky, transparent veils |
+| 26 Leaf Veins | The leaves and their curves: calm and feminine |
+| 29 Stitched Shards | The denim works really well this way, and there seem to be silky petals inside, like the earlier feminine concept (denim patches balanced by silk) |
+
+Together that points to one Rosie: **stitched denim shards outside, silky translucent petals and veils inside, wrapped
+in thick transparent strands, with smoky swirls and calm leaf curves.**
+
+---
+
+## Round 1: 12 out-of-the-box impressions
 
 Twelve art-direction images from ChatGPT, each from its **own new chat**, so no image could influence the next.
 Each one takes a different medium and metaphor, on purpose. The research's directions (particle veil, braids,
