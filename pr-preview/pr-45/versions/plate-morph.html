@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rosie · morphing denim plate (feasibility test)</title>
+<!--
+  Feasibility test: can code draw the curved, pointed, morphing denim plates from the concept images
+  (docs/research/rosie-concepts/images/29 and 30–33)? One plate as a real mesh (not points like today's Rosie), built
+  fresh every frame from a handful of numbers, so its shape can morph between the states.
+
+  The plate: a centre line walks over a sphere round the core (curl bends it sideways into a spiral), lifts off the
+  sphere as it opens, and its tip curls in (Off) or back (Working). Across that line the plate is a tapered blade with a
+  pointed tip, cupped, twisted, with thickness and a rolled hem. Denim twill, sheen and the white sashiko stitches are
+  drawn in the shader from the plate's own fabric coordinates, so the stitches follow the edge through every morph.
+-->
+<style>
+  :root { --bg:#07080d; --card:#11131c; --line:#242838; --text:#e7e9f0; --muted:#8a91a6; --accent:#f0a050; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 system-ui, sans-serif; }
+  header { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; padding:14px 18px; border-bottom:1px solid var(--line); }
+  h1 { font-size:16px; font-weight:600; margin:0; }
+  h1 span { color:var(--muted); font-weight:400; }
+  .group { display:flex; gap:6px; align-items:center; }
+  button { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:7px; padding:6px 11px; font:inherit; cursor:pointer; }
+  button:hover { border-color:#3a4058; }
+  button.on { border-color:var(--accent); color:var(--accent); }
+  button.play { background:#2a1d10; border-color:#6b4520; }
+  label.chk { display:flex; gap:6px; align-items:center; color:var(--muted); cursor:pointer; }
+  select { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:7px; padding:5px 8px; font:inherit; }
+  main { display:flex; flex-wrap:wrap; gap:22px; padding:18px; align-items:flex-start; }
+  .views { display:flex; flex-wrap:wrap; gap:16px; }
+  figure { margin:0; }
+  figcaption { color:var(--muted); font-size:12px; margin-bottom:6px; }
+  .frame { width:var(--size); height:var(--size); border-radius:10px; overflow:hidden; background:#000; border:1px solid var(--line); }
+  .frame img, .frame canvas { width:100%; height:100%; display:block; object-fit:cover; }
+  aside { width:300px; display:grid; gap:14px; }
+  fieldset { border:1px solid var(--line); border-radius:10px; padding:10px 12px 12px; margin:0; display:grid; gap:7px; }
+  legend { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.07em; padding:0 4px; }
+  .row { display:grid; grid-template-columns:92px 1fr 40px; gap:8px; align-items:center; }
+  .row span:first-child { color:var(--muted); }
+  .row output { text-align:right; font-variant-numeric:tabular-nums; color:var(--text); font-size:12px; }
+  input[type=range] { width:100%; accent-color:var(--accent); }
+  p.note { color:var(--muted); font-size:12px; margin:0; max-width:620px; }
+  #stateLabel { color:var(--accent); font-weight:600; min-width:70px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<header>
+  <h1>Morphing denim plate <span>· feasibility test</span></h1>
+  <div class="group" id="states">
+    <button data-state="off">Off</button>
+    <button data-state="idle">Idle</button>
+    <button data-state="waking">Waking</button>
+    <button data-state="working">Working</button>
+  </div>
+  <button class="play" id="play">▶ Play Off → Working</button>
+  <span id="stateLabel"></span>
+  <label class="chk"><input type="checkbox" id="spiral"> Full spiral (×9)</label>
+  <label class="chk"><input type="checkbox" id="slow"> Slow motion</label>
+  <label class="chk"><input type="checkbox" id="spin"> Turn around</label>
+  <div class="group">Size
+    <select id="size"><option>300</option><option selected>480</option><option>600</option></select>
+  </div>
+</header>
+<main>
+  <div class="views">
+    <figure>
+      <figcaption>Reference: <select id="ref">
+        <option value="auto">follows the state (30–33)</option>
+        <option value="29-stitched-shards">29 Stitched Shards</option>
+        <option value="30-combined-off">30 Off</option>
+        <option value="31-combined-idle">31 Idle</option>
+        <option value="32-combined-waking">32 Waking</option>
+        <option value="33-combined-working">33 Working</option>
+      </select></figcaption>
+      <div class="frame"><img id="refImg" alt="Reference concept image"></div>
+    </figure>
+    <figure>
+      <figcaption>Code (three.js, real time)</figcaption>
+      <div class="frame" id="stage"></div>
+    </figure>
+  </div>
+  <aside>
+    <fieldset id="shape"><legend>Shape (morphs between states)</legend></fieldset>
+    <fieldset id="cut"><legend>Cut (the plate's outline)</legend></fieldset>
+    <fieldset id="look"><legend>Look</legend></fieldset>
+    <p class="note">The state buttons move the Shape sliders to that state's values; drag any slider to try your own.
+      The reference images only load when the page runs from the repo (they live in <code>docs/</code>).</p>
+  </aside>
+</main>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+// ---------------------------------------------------------------- parameters
+// [key, label, min, max, step, default]. Shape = what the states change; Cut and Look stay put.
+const SHAPE = [
+  ['open',    'Openness',   0, 1, .01, .12],
+  ['curl',    'Curl',       0, 1.6, .01, .75],
+  ['tipCurl', 'Tip curl',  -1, 1, .01, -.1],
+  ['twist',   'Twist',     -1, 1, .01, .15],
+  ['cup',     'Cup',        0, 1, .01, .32],
+  ['core',    'Core light', 0, 1.5, .01, .5],
+  ['breath',  'Breathing',  0, 1, .01, .5],
+];
+const CUT = [
+  ['length',  'Length',     .8, 3.5, .01, 2.7],
+  ['width',   'Width',      .15, 1, .01, .62],
+  ['taper',   'Taper',      .3, 3, .01, 1.35],
+  ['tipLen',  'Tip length', .1, .9, .01, .42],
+  ['baseAng', 'Base angle', 20, 160, 1, 115],
+  ['lean',    'Lean',       -60, 80, 1, 40],
+  ['thick',   'Thickness',  0, .08, .001, .028],
+  ['hem',     'Rolled hem', 0, 1, .01, .6],
+];
+const LOOK = [
+  ['twill',   'Twill',      0, 1, .01, .55],
+  ['sheen',   'Sheen',      0, 1, .01, .45],
+  ['rim',     'Rim light',  0, 1.5, .01, .7],
+  ['stitch',  'Stitches',   0, 1.5, .01, 1],
+  ['bloom',   'Bloom',      0, 2, .01, .7],
+];
+// The state presets only touch the Shape group.
+const STATES = {
+  off:     { open: 0,   curl: .95, tipCurl: -.45, twist: .1,  cup: .38, core: .12, breath: .15 },
+  idle:    { open: .12, curl: .75, tipCurl: -.1,  twist: .15, cup: .32, core: .5,  breath: .5 },
+  waking:  { open: .45, curl: .62, tipCurl: .2,   twist: .12, cup: .28, core: .75, breath: .3 },
+  working: { open: .95, curl: .78, tipCurl: .15,  twist: .05, cup: .3,  core: .95, breath: .2 },
+};
+const P = {};
+const inputs = {};
+function addSliders(list, box) {
+  for (const [k, label, min, max, step, def] of list) {
+    P[k] = def;
+    const row = document.createElement('label'); row.className = 'row';
+    row.innerHTML = `<span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${def}"><output></output>`;
+    const inp = row.querySelector('input'), out = row.querySelector('output');
+    const show = () => { out.textContent = (+inp.value).toFixed(step < .01 ? 3 : 2); };
+    inp.addEventListener('input', () => { P[k] = +inp.value; tween = null; show(); });
+    inputs[k] = { inp, show };
+    show();
+    box.append(row);
+  }
+}
+addSliders(SHAPE, document.getElementById('shape'));
+addSliders(CUT, document.getElementById('cut'));
+addSliders(LOOK, document.getElementById('look'));
+function setSlider(k, v) { P[k] = v; inputs[k].inp.value = v; inputs[k].show(); }
+
+// ---------------------------------------------------------------- renderer
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+stage.append(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x05060c);
+const camera = new THREE.PerspectiveCamera(30, 1, .1, 50);
+camera.position.set(0, 0, 6.2);
+const root = new THREE.Group(); scene.add(root);
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .7, .55, .55);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+// ---------------------------------------------------------------- the core (a soft glow behind the plates)
+const coreMat = new THREE.ShaderMaterial({
+  uniforms: { uCore: { value: .5 }, uTime: { value: 0 } },
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: `varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }`,
+  fragmentShader: `
+    varying vec2 vP; uniform float uCore, uTime;
+    void main(){
+      float r = length(vP);
+      float pulse = .92 + .08 * sin(uTime * 1.3);
+      float hot = exp(-r * r * 40.) * 2.2, glow = exp(-r * 3.2) * .55, haze = exp(-r * 1.4) * .12;
+      vec3 col = vec3(1.7, 1.05, .6) * hot + vec3(.95, .55, .75) * glow + vec3(.35, .28, .6) * haze;
+      gl_FragColor = vec4(col * uCore * pulse, 1.);
+    }`,
+});
+const core = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.4), coreMat);
+scene.add(core);
+
+// ---------------------------------------------------------------- the plate mesh
+const NU = 96, NV = 26;                 // segments along the plate and across it
+const R0 = 1;                           // radius of the sphere the plates lie on
+function makePlateGeometry() {
+  const nTop = (NU + 1) * (NV + 1);
+  const pos = new Float32Array(nTop * 2 * 3);
+  const uv = new Float32Array(nTop * 2 * 2), side = new Float32Array(nTop * 2), wid = new Float32Array(nTop * 2);
+  for (let s = 0; s < 2; s++) for (let i = 0; i <= NU; i++) for (let j = 0; j <= NV; j++) {
+    const k = s * nTop + i * (NV + 1) + j;
+    uv[k * 2] = i / NU; uv[k * 2 + 1] = j / NV * 2 - 1; side[k] = s ? -1 : 1;
+  }
+  const idx = [];
+  const id = (s, i, j) => s * nTop + i * (NV + 1) + j;
+  for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) {
+    idx.push(id(0, i, j), id(0, i + 1, j), id(0, i, j + 1), id(0, i + 1, j), id(0, i + 1, j + 1), id(0, i, j + 1));
+    idx.push(id(1, i, j), id(1, i, j + 1), id(1, i + 1, j), id(1, i + 1, j), id(1, i, j + 1), id(1, i + 1, j + 1));
+  }
+  for (let i = 0; i < NU; i++) for (const j of [0, NV]) {     // the two long edges
+    const f = j === 0;
+    const a = id(0, i, j), b = id(0, i + 1, j), c = id(1, i, j), d = id(1, i + 1, j);
+    if (f) idx.push(a, c, b, b, c, d); else idx.push(a, b, c, b, d, c);
+  }
+  for (let j = 0; j < NV; j++) {                              // the base edge
+    const a = id(0, 0, j), b = id(0, 0, j + 1), c = id(1, 0, j), d = id(1, 0, j + 1);
+    idx.push(a, b, c, b, d, c);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('aUV', new THREE.BufferAttribute(uv, 2));
+  g.setAttribute('aSide', new THREE.BufferAttribute(side, 1));
+  g.setAttribute('aW', new THREE.BufferAttribute(wid, 1).setUsage(THREE.DynamicDrawUsage));
+  g.setIndex(idx);
+  return g;
+}
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const _c = [], _t = [], _b = [], _n = [];
+for (let i = 0; i <= NU; i++) { _c.push(V()); _t.push(V()); _b.push(V()); _n.push(V()); }
+const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// Half the plate's width at u (0 = base, 1 = tip): a rounded base, a slight belly and a pointed tip.
+function halfWidth(u, q) {
+  const base = .55 + .45 * sstep(0, .14, u);
+  const s = Math.min(1, Math.max(0, (u - (1 - q.tipLen)) / q.tipLen));
+  return q.width * .5 * base * Math.pow(1 - s, q.taper) * (1 + .12 * Math.sin(Math.PI * u));
+}
+
+// Rebuild one plate from its parameters q. `azimuth` places it round the view axis (z points at the camera).
+function buildPlate(g, q, azimuth) {
+  const L = q.length, ds = L / NU;
+  // The base sits 52° from the front pole; the centre line leaves it heading round the pole, tilted towards it.
+  // opening also slides the plate's base back round the ball, so the middle comes free
+  const phi = (q.baseAng + q.open * 22) * Math.PI / 180, beta = q.lean * Math.PI / 180;
+  const ca = Math.cos(azimuth), sa = Math.sin(azimuth);
+  const surf = V(Math.sin(phi) * ca, Math.sin(phi) * sa, Math.cos(phi)).multiplyScalar(R0);
+  const eA = V(-sa, ca, 0), eP = V(-Math.cos(phi) * ca, -Math.cos(phi) * sa, Math.sin(phi));
+  const T = eA.multiplyScalar(Math.cos(beta)).add(eP.multiplyScalar(Math.sin(beta))).normalize();
+  const N = V(), tmp = V();
+  // 1. walk the centre line over the sphere; curl bends it sideways, into a spiral round the pole
+  for (let i = 0; i <= NU; i++) {
+    const u = i / NU;
+    N.copy(surf).normalize();
+    const s = Math.min(1, Math.max(0, (u - (1 - q.tipLen * 1.2)) / (q.tipLen * 1.2)));
+    // opening pushes the whole plate outward (the shell grows, the plates part) and lifts the far end a little
+    const lift = q.open * (.32 + .25 * Math.pow(u, 1.6)) + q.tipCurl * .18 * s * s;
+    _c[i].copy(surf).addScaledVector(N, lift);
+    _b[i].crossVectors(N, T).normalize();                     // across the plate, along the sphere
+    if (i < NU) {
+      // the tip curls on sideways (along the spiral) as well as up or in
+      T.applyAxisAngle(N, (q.curl - Math.max(0, q.tipCurl) * 2.4 * s) * ds);
+      surf.addScaledVector(T, ds).setLength(R0);
+      N.copy(surf).normalize();
+      T.addScaledVector(N, -T.dot(N)).normalize();
+    }
+  }
+  // 2. real tangents (with the lift), the plate's normal, and the twist
+  for (let i = 0; i <= NU; i++) {
+    const a = _c[Math.max(0, i - 1)], b = _c[Math.min(NU, i + 1)];
+    _t[i].subVectors(b, a).normalize();
+    _n[i].crossVectors(_t[i], _b[i]).normalize();             // points away from the core
+    _b[i].crossVectors(_n[i], _t[i]).normalize();
+    const tw = q.twist * 1.4 * (i / NU);
+    _b[i].applyAxisAngle(_t[i], tw); _n[i].applyAxisAngle(_t[i], tw);
+  }
+  // 3. the two faces: cupped across, thicker along the rolled hem
+  const pos = g.attributes.position.array, wid = g.attributes.aW.array, nTop = (NU + 1) * (NV + 1);
+  for (let i = 0; i <= NU; i++) {
+    const u = i / NU, w = halfWidth(u, q);
+    for (let j = 0; j <= NV; j++) {
+      const v = j / NV * 2 - 1, av = Math.abs(v);
+      const hemK = sstep(.8, 1, av);
+      const lift = q.cup * w * v * v * 1.1 + q.hem * q.thick * .6 * hemK;
+      const th = q.thick * (1 + q.hem * 1.6 * hemK) * (.35 + .65 * Math.min(1, w / .08));
+      tmp.copy(_c[i]).addScaledVector(_b[i], v * w).addScaledVector(_n[i], lift);
+      const k = i * (NV + 1) + j;
+      pos[k * 3] = tmp.x; pos[k * 3 + 1] = tmp.y; pos[k * 3 + 2] = tmp.z;
+      tmp.addScaledVector(_n[i], -th);
+      const k2 = nTop + k;
+      pos[k2 * 3] = tmp.x; pos[k2 * 3 + 1] = tmp.y; pos[k2 * 3 + 2] = tmp.z;
+      wid[k] = wid[k2] = w;
+    }
+  }
+  g.attributes.position.needsUpdate = true;
+  g.attributes.aW.needsUpdate = true;
+  g.computeVertexNormals();
+  g.computeBoundingSphere();
+}
+
+// ---------------------------------------------------------------- denim + stitches, drawn from fabric coordinates
+const plateMat = new THREE.ShaderMaterial({
+  side: THREE.DoubleSide,
+  uniforms: {
+    uCore: { value: .5 }, uLen: { value: 2 }, uTwill: { value: .55 }, uSheen: { value: .45 },
+    uRim: { value: .7 }, uStitch: { value: 1 }, uTime: { value: 0 },
+  },
+  vertexShader: `
+    attribute vec2 aUV; attribute float aSide, aW;
+    varying vec2 vUV; varying float vSide, vW; varying vec3 vN, vWP;
+    void main(){
+      vUV = aUV; vSide = aSide; vW = aW;
+      vec4 wp = modelMatrix * vec4(position, 1.);
+      vWP = wp.xyz; vN = normalize(mat3(modelMatrix) * normal);
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }`,
+  fragmentShader: `
+    varying vec2 vUV; varying float vSide, vW; varying vec3 vN, vWP;
+    uniform float uCore, uLen, uTwill, uSheen, uRim, uStitch, uTime;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+      return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y); }
+    void main(){
+      vec3 n = normalize(gl_FrontFacing ? vN : -vN);
+      vec3 V = normalize(cameraPosition - vWP);
+      // fabric coordinates in real units: along the plate and across it
+      float along = vUV.x * uLen, across = vUV.y * vW;
+      float edge = (1. - abs(vUV.y)) * vW;                        // distance to the long edge
+      // denim twill: diagonal ribs, thread noise, slub
+      vec2 f = vec2(along, across) * 70.;
+      float rib = .5 + .5 * sin((f.x + f.y * 1.7) * 1.0);
+      float thread = noise(f * vec2(.6, 3.)) * .6 + noise(f * .23) * .4;
+      float slub = noise(vec2(along * 9., across * 2.));
+      vec3 deep = vec3(.006, .009, .035), mid = vec3(.020, .032, .11), light = vec3(.07, .10, .26);
+      vec3 col = mix(deep, mid, .55 + .45 * slub);
+      col = mix(col, light, uTwill * rib * thread * .55);
+      col *= .85 + .3 * hash(floor(f * .5));
+      // rolled hem: the last bit of the edge is lighter, worn denim
+      float hem = 1. - smoothstep(.0, .035, edge);
+      col = mix(col, vec3(.08, .11, .26), hem * .7);
+      // light: a soft cool fill from upper left, the warm core from inside, a lilac rim
+      vec3 L1 = normalize(vec3(-.5, .6, .8));
+      float diff = max(dot(n, L1), 0.);
+      vec3 toCore = -normalize(vWP); float dCore = length(vWP);
+      float coreLit = max(dot(n, toCore), 0.) * uCore * 1.6 / (.4 + dCore * dCore);
+      float fres = pow(1. - abs(dot(n, V)), 3.);
+      vec3 H = normalize(L1 + V);
+      float sheen = pow(max(dot(n, H), 0.), 18.) * uSheen * (.4 + .6 * thread);
+      vec3 lit = col * (.12 + .75 * diff * diff) + col * vec3(1.9, 1.1, .8) * coreLit * 1.1;
+      lit += vec3(.25, .32, .65) * sheen * .3;
+      lit += vec3(.45, .38, .85) * fres * uRim * .25 * (.5 + uCore);
+      // light leaking round the edges from the core behind
+      lit += vec3(1., .6, .45) * hem * uCore * .25 * (vSide < 0. ? 1.5 : .6);
+      // white sashiko running stitches, a fixed distance in from each long edge, a fixed length each
+      float inset = .04, band = smoothstep(.0065, .0025, abs(edge - inset));
+      band *= step(inset * 1.6, vW);                              // fade out where the tip gets too narrow
+      float dash = smoothstep(.2, .28, fract(along * 20.)) * smoothstep(.8, .72, fract(along * 20.));
+      float st = band * dash * uStitch;
+      vec3 thread3 = vec3(.86, .85, .9) * (.55 + .45 * diff) + vec3(.4, .35, .5) * fres;
+      lit = mix(lit, thread3 * (.7 + .3 * coreLit), st);
+      gl_FragColor = vec4(lit, 1.);
+    }`,
+});
+
+const plates = [];
+function makePlate(azimuth, order) {
+  const g = makePlateGeometry();
+  const m = new THREE.Mesh(g, plateMat);
+  root.add(m);
+  plates.push({ mesh: m, g, azimuth, order, phase: Math.random() * 6.28 });
+}
+const N_SPIRAL = 9;
+for (let i = 0; i < N_SPIRAL; i++) makePlate(i / N_SPIRAL * Math.PI * 2 + 2.1, i);
+function showSpiral(on) { plates.forEach((p, i) => { p.mesh.visible = on || i === 0; }); }
+
+// ---------------------------------------------------------------- states, tween, play
+let tween = null;            // { from, to, t0, dur, stagger }
+let playing = null;          // remaining states to play
+const label = document.getElementById('stateLabel');
+let current = 'idle';
+function goTo(name, dur = 1.4) {
+  current = name;
+  document.querySelectorAll('#states button').forEach(b => b.classList.toggle('on', b.dataset.state === name));
+  label.textContent = name[0].toUpperCase() + name.slice(1);
+  const from = {}; for (const k in STATES[name]) from[k] = P[k];
+  tween = { from, to: STATES[name], t0: clock, dur, stagger: name === 'waking' || name === 'working' ? .09 : .04 };
+  updateRef();
+}
+document.querySelectorAll('#states button').forEach(b => b.addEventListener('click', () => { playing = null; goTo(b.dataset.state); }));
+document.getElementById('play').addEventListener('click', () => {
+  for (const k in STATES.off) setSlider(k, STATES.off[k]);
+  goTo('off', .01);
+  playing = ['idle', 'waking', 'working'];
+  nextAt = clock + 1.4;
+});
+let nextAt = 0;
+const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+// reference image beside the render
+const refSel = document.getElementById('ref'), refImg = document.getElementById('refImg');
+const AUTO = { off: '30-combined-off', idle: '31-combined-idle', waking: '32-combined-waking', working: '33-combined-working' };
+function updateRef() {
+  const name = refSel.value === 'auto' ? AUTO[current] : refSel.value;
+  const src = `../docs/research/rosie-concepts/images/${name}.png`;
+  if (!refImg.src.endsWith(src.slice(2))) refImg.src = src;
+}
+refSel.addEventListener('change', updateRef);
+
+// size
+const sizeSel = document.getElementById('size');
+function resize() {
+  const s = +sizeSel.value;
+  document.documentElement.style.setProperty('--size', s + 'px');
+  renderer.setSize(s, s, false);
+  composer.setSize(s, s);
+  camera.aspect = 1; camera.updateProjectionMatrix();
+}
+sizeSel.addEventListener('change', resize);
+document.getElementById('spiral').addEventListener('change', e => showSpiral(e.target.checked));
+
+// ---------------------------------------------------------------- frame loop
+let clock = 0, last = performance.now();
+const q = {};
+function frame(now) {
+  let dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (document.getElementById('slow').checked) dt *= .25;
+  clock += dt;
+  if (playing && clock >= nextAt) {
+    if (playing.length) { goTo(playing.shift()); nextAt = clock + 2.4; }
+    else playing = null;
+  }
+  // the sliders show plate 0; with the spiral on, each later plate starts its move a little later
+  for (const p of plates) {
+    if (!p.mesh.visible) continue;
+    Object.assign(q, P);
+    if (tween) {
+      const k = ease(Math.min(1, Math.max(0, (clock - tween.t0 - p.order * tween.stagger) / tween.dur)));
+      for (const key in tween.to) q[key] = tween.from[key] + (tween.to[key] - tween.from[key]) * k;
+    }
+    // breathing and a little fabric sway, different for each plate
+    const br = Math.sin(clock * 1.25) * q.breath;
+    q.open = Math.max(0, q.open + br * .045);
+    q.twist += Math.sin(clock * .7 + p.phase) * .04;
+    q.tipCurl += Math.sin(clock * .9 + p.phase * 1.7) * .05;
+    buildPlate(p.g, q, p.azimuth);
+  }
+  if (tween) {
+    const kAll = (clock - tween.t0 - (N_SPIRAL - 1) * tween.stagger) / tween.dur;
+    const k0 = ease(Math.min(1, Math.max(0, (clock - tween.t0) / tween.dur)));
+    for (const key in tween.to) setSlider(key, +(tween.from[key] + (tween.to[key] - tween.from[key]) * k0).toFixed(3));
+    if (kAll >= 1) { for (const key in tween.to) setSlider(key, tween.to[key]); tween = null; }
+    else { for (const key in tween.to) P[key] = tween.from[key]; }
+  }
+  if (document.getElementById('spin').checked) root.rotation.y = Math.sin(clock * .35) * .9;
+  else root.rotation.y *= .9;
+  plateMat.uniforms.uCore.value = coreMat.uniforms.uCore.value = (tween ? lerpCore() : P.core);
+  plateMat.uniforms.uLen.value = P.length;
+  plateMat.uniforms.uTwill.value = P.twill;
+  plateMat.uniforms.uSheen.value = P.sheen;
+  plateMat.uniforms.uRim.value = P.rim;
+  plateMat.uniforms.uStitch.value = P.stitch;
+  coreMat.uniforms.uTime.value = plateMat.uniforms.uTime.value = clock;
+  bloom.strength = P.bloom;
+  composer.render();
+  requestAnimationFrame(frame);
+}
+function lerpCore() {
+  const k = ease(Math.min(1, Math.max(0, (clock - tween.t0) / tween.dur)));
+  return tween.from.core + (tween.to.core - tween.from.core) * k;
+}
+resize();
+showSpiral(false);
+goTo('idle', .01);
+requestAnimationFrame(frame);
+window.__plate = { P, STATES, goTo, setSlider, plates };
+</script>
+</body>
+</html>
