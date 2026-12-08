@@ -30,6 +30,17 @@ to show. Prompts in [prompts.md](prompts.md).
 The four read as one character moving through her states, so this works as a target for the build: the plates keep
 the spiral layout of today's shell; the silk petals, strands and smoke are new layers on top.
 
+### Feasibility in code (decided 8 Dec 2026)
+
+- Today's Rosie is all additive glowing points; the image's plates are dark, solid fabric in front of the light, so
+  the plates must become real surfaces (meshes).
+- Spiral layout, motion through the states, denim plates with stitching, strands: feasible.
+- Silk petals with veins: feasible, but glowing (additive) rather than truly layered see-through, so flatter.
+- **Smoke: assumed not to work at this quality in real time. Nice to have, to try at the very end.**
+- The plates in the image are curved, pointed and look like they could morph. As procedural meshes their shape is a
+  set of numbers (curl, twist, taper, tip, width, openness) that can change every frame, so they can morph between
+  the states.
+
 ---
 
 ## Round 1: 12 out-of-the-box impressions
