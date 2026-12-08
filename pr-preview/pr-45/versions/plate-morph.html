@@ -62,6 +62,12 @@
   </div>
   <button class="play" id="play">▶ Play Off → Working</button>
   <span id="stateLabel"></span>
+  <div class="group">Look
+    <select id="lookSel"><option value="particles" selected>Rosie's particle denim</option><option value="mesh">Solid mesh (first test)</option></select>
+  </div>
+  <div class="group">Stitches
+    <select id="stitchSel"><option value="orange" selected>orange (Rosie)</option><option value="white">white (concepts)</option></select>
+  </div>
   <label class="chk"><input type="checkbox" id="spiral"> Full spiral (×9)</label>
   <label class="chk"><input type="checkbox" id="slow"> Slow motion</label>
   <label class="chk"><input type="checkbox" id="spin"> Turn around</label>
@@ -125,6 +131,9 @@ const CUT = [
   ['hem',     'Rolled hem', 0, 1, .01, .6],
 ];
 const LOOK = [
+  ['top',     'Top light',  0, 2, .01, .9],
+  ['ptSize',  'Point size', .4, 2.5, .01, 1],
+  ['gain',    'Brightness', .02, 1.5, .01, .22],
   ['twill',   'Twill',      0, 1, .01, .55],
   ['sheen',   'Sheen',      0, 1, .01, .45],
   ['rim',     'Rim light',  0, 1.5, .01, .7],
@@ -301,7 +310,23 @@ function buildPlate(g, q, azimuth) {
   g.attributes.aW.needsUpdate = true;
   g.computeVertexNormals();
   g.computeBoundingSphere();
+  // 4. for the particle look: the top face (position + outward normal) as a texture the denim points read from,
+  //    and a dark backing sheet just under the cloth, so the plate blocks the core behind it
+  if (!surf_) return;
+  const nrm = g.attributes.normal.array, bp = surf_.back.attributes.position.array;
+  for (let k = 0; k < nTop; k++) {
+    let nx = nrm[k * 3], ny = nrm[k * 3 + 1], nz = nrm[k * 3 + 2];
+    const px = pos[k * 3], py = pos[k * 3 + 1], pz = pos[k * 3 + 2];
+    if (nx * px + ny * py + nz * pz < 0) { nx = -nx; ny = -ny; nz = -nz; }   // outward, away from the core
+    surf_.pos[k * 4] = px; surf_.pos[k * 4 + 1] = py; surf_.pos[k * 4 + 2] = pz;
+    surf_.nrm[k * 4] = nx; surf_.nrm[k * 4 + 1] = ny; surf_.nrm[k * 4 + 2] = nz;
+    bp[k * 3] = px - nx * .02; bp[k * 3 + 1] = py - ny * .02; bp[k * 3 + 2] = pz - nz * .02;
+  }
+  surf_.posTex.needsUpdate = surf_.nrmTex.needsUpdate = true;
+  surf_.back.attributes.position.needsUpdate = true;
+  surf_.back.computeBoundingSphere();
 }
+let surf_ = null;   // the plate being built's particle-look buffers (set by the frame loop)
 
 // ---------------------------------------------------------------- denim + stitches, drawn from fabric coordinates
 const plateMat = new THREE.ShaderMaterial({
@@ -367,16 +392,195 @@ const plateMat = new THREE.ShaderMaterial({
     }`,
 });
 
+// ---------------------------------------------------------------- the particle look: Rosie's denim on the morphing plate
+// The same recipe as today's Rosie (src/rosie/world/shell.js platePoints): diagonal 2/2 twill cloth with brighter ribs,
+// an inner face, a hot rolled hem in four layers and a double topstitch, laid out in the plate's own fabric coordinates
+// (along, across) so they move with every morph. Each point stores where it sits on the plate (u, v) and how far off the
+// face (aOff); the vertex shader looks the surface up in the plate's texture.
+const KIND = { cloth: 0, inner: 1, hem: 2, stitch: 3 };
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function platePoints(q, seedNo) {
+  const rnd = rng(seedNo * 7919 + 13), L = q.length;
+  const uv = [], kind = [], seed = [], bri = [], edge = [], phase = [], off = [];
+  const push = (u, v, o, k, b, e, ph) => { uv.push(u, v); off.push(o); kind.push(k); seed.push(rnd()); bri.push(b); edge.push(e); phase.push(ph); };
+  const W = u => halfWidth(Math.min(1, Math.max(0, u)), q);
+  let wMax = 0; for (let i = 0; i <= 100; i++) wMax = Math.max(wMax, W(i / 100));
+  // cloth along diagonal twill lines
+  const dw = .026, da = .0105;
+  let line = 0;
+  for (let w = -(L + wMax); w <= L + wMax; w += dw, line++) {
+    let step = 0;
+    for (let a = -(L + wMax); a <= L + wMax; a += da, step++) {
+      const x = (a - w) * .7071 + (rnd() - .5) * da * .7, y = (a + w) * .7071 + (rnd() - .5) * dw * .35;
+      if (x < 0 || x > L) continue;
+      const u = x / L, hw = W(u);
+      const m = Math.min(hw - Math.abs(y), x);                      // distance to the edge (sides and base)
+      if (m <= 0) continue;
+      const rib = ((step >> 1) + line) % 4 < 2 ? 1 : .32;
+      const b = Math.min(1, rib * (.8 + rnd() * .4));
+      push(u, y / hw, .016 * Math.max(0, 1 - m / .035), KIND.cloth, b, Math.min(1, m / .12), 0);
+      if ((step & 1) === 0 && (line & 1) === 0) push(u, y / hw, -.038, KIND.inner, b, Math.min(1, m / .12), 0);
+    }
+  }
+  // an outline at a given distance in from the edge: up one side, round the tip, down the other, across the base
+  const outline = (inset, ds, fn) => {
+    const pts = [];
+    for (let i = 0; i <= 400; i++) { const u = i / 400, hw = W(u) - inset; if (hw > 0 && u * L > inset) pts.push([u, hw / W(u)]); }
+    for (let i = pts.length - 1; i >= 0; i--) pts.push([pts[i][0], -pts[i][1]]);
+    if (pts.length) pts.push(pts[0]);
+    const P = ([u, v]) => [u * L, v * W(u)];
+    let Lc = 0, next = 0;
+    for (let k = 1; k < pts.length; k++) {
+      const [ax, ay] = P(pts[k - 1]), [bx, by] = P(pts[k]), seg = Math.hypot(bx - ax, by - ay);
+      while (seg > 0 && next <= Lc + seg) { const t = (next - Lc) / seg;
+        const u = pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * t, v = pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * t;
+        fn(u, v, next); next += ds; }
+      Lc += seg;
+    }
+  };
+  // hem: a hot rolled edge wrapping from the outer face down to the inner one
+  [[.016, 1], [.004, .85], [-.01, .6], [-.024, .4]].forEach(([o, b]) =>
+    outline(0, .0042, (u, v, Lc) => push(u, v, o + (rnd() - .5) * .004, KIND.hem, b, 0, Lc)));
+  // stitches: two rows of dashes, like the double topstitch on jeans
+  for (const inset of [.065, .092]) outline(inset, .0036, (u, v, Lc) => { if ((Lc / .034) % 1 < .58) push(u, v, .009, KIND.stitch, 1, 0, Lc); });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(kind.length * 3), 3));
+  g.setAttribute('aUV', new THREE.Float32BufferAttribute(uv, 2));
+  for (const [k, v] of [['aKind', kind], ['aSeed', seed], ['aB', bri], ['aEdge', edge], ['aPhase', phase], ['aOff', off]])
+    g.setAttribute(k, new THREE.Float32BufferAttribute(v, 1));
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 4);
+  return g;
+}
+
+// Today's Rosie's plate shader (src/rosie/render/plates.js), reading position and normal from the plate's surface
+// texture instead of a fixed sphere, plus the white light from above.
+const DOT_VERT = `
+  attribute vec2 aUV; attribute float aKind, aSeed, aB, aEdge, aPhase, aOff;
+  uniform sampler2D tPos, tNrm;
+  uniform float uTime, uPower, uCore, uEnergy, uSize, uPx, uDist, uTop, uWhite;
+  varying vec3 vCol; varying float vHot;
+  vec3 grid(sampler2D t, vec2 uv){
+    vec2 g = vec2((uv.y * .5 + .5) * ${NV}., uv.x * ${NU}.);
+    ivec2 i = ivec2(min(floor(g), vec2(${NV - 1}., ${NU - 1}.))); vec2 f = g - vec2(i);
+    vec3 a = texelFetch(t, i, 0).xyz, b = texelFetch(t, i + ivec2(1, 0), 0).xyz;
+    vec3 c = texelFetch(t, i + ivec2(0, 1), 0).xyz, d = texelFetch(t, i + ivec2(1, 1), 0).xyz;
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+  }
+  void main(){
+    vec3 wn = normalize(grid(tNrm, aUV));
+    vec3 wp = grid(tPos, aUV) + wn * aOff;
+    vec4 mv = viewMatrix * vec4(wp, 1.);
+    vec3 n = normalize(mat3(viewMatrix) * wn);
+    vec3 v = normalize(-mv.xyz);
+    float f = dot(n, v), fres = pow(1. - abs(f), 2.2);
+    float near = clamp(.5 - (-mv.z - uDist) * .55, 0., 1.);
+    float tw = .72 + .28 * sin(uTime * (1.1 + aSeed * 3.3) + aSeed * 61.);
+    float glint = pow(max(0., sin(uTime * (.3 + aSeed * .5) + aSeed * 137.)), 70.) * 3.;
+    float sheen = pow(.5 + .5 * sin(dot(wn, normalize(vec3(.55, .8, .25))) * 6. - uTime * .5), 7.);
+    float top = pow(max(dot(wn, normalize(vec3(-.12, 1., .3))), 0.), 2.5) * uTop;    // white light from above
+    vec3 col; float size = 1.; vHot = 0.;
+    if (aKind < .5) {                                    // cloth stipple
+      vec3 deep = vec3(.012, .045, .19), mid = vec3(.04, .24, .9), hi = vec3(.42, .86, 1.7);
+      col = mix(deep, mid, aB) * .75;
+      col = mix(col, hi, fres * .75);
+      col *= .35 + 1.6 * fres + .5 * (1. - smoothstep(0., .3, aEdge));
+      col += hi * sheen * .2 * aB;
+      col += vec3(.75, .82, 1.) * top * (.25 + .75 * aB) * .55;
+      col *= f > 0. ? 1. : .3;
+      col *= tw;
+      col += vec3(.8, .95, 1.4) * glint * aB * .6;
+      vHot = .35 * aB + glint;
+      size = 1.35 + .7 * aB;
+    } else if (aKind < 1.5) {                            // inner face, lit by the core
+      col = vec3(1., .3, .05) * .1 * uCore * (.6 + .4 * tw) + vec3(.01, .03, .1);
+      col *= f > 0. ? .25 : 1.;
+      size = 1.3;
+    } else if (aKind < 2.5) {                            // hot hem
+      col = mix(vec3(1.1, .26, .03), vec3(1.9, .75, .22), aB * aB) * (.7 + .6 * fres) * (.85 + .15 * tw) * .32;
+      col += vec3(.9, .9, 1.) * top * .25 * aB;
+      col *= f > 0. ? 1. : .3;
+      vHot = aB;
+      size = 1.5 + 1.1 * aB;
+    } else {                                             // stitches, with light running along them
+      float run = pow(.5 + .5 * sin(aPhase * 9. - uTime * 1.2), 10.);
+      vec3 base = mix(vec3(1.25, .4, .06), vec3(.95, .95, 1.05), uWhite);
+      col = (base * (.55 + .5 * fres) + vec3(2.2, 1.1, .4) * run * (.4 + uEnergy) * (1. - .6 * uWhite)) * .6;
+      col += vec3(1.) * top * .35;
+      col *= f > 0. ? 1. : .2;
+      vHot = .5 + run;
+      size = 1.7;
+    }
+    col *= uPower * mix(.38, 1., near);
+    gl_Position = projectionMatrix * mv;
+    float px = size * uSize * uPx * (uDist / -mv.z) * mix(1.25, 1., near);
+    if (px > 0. && px < 2.5) { float k = max(px, 1.) / 2.5; col *= k * k; px = 2.5; }
+    gl_PointSize = px;
+    vCol = col;
+  }`;
+const DOT_FRAG = `
+  varying vec3 vCol; varying float vHot;
+  void main(){
+    vec2 c = gl_PointCoord * 2. - 1.; float d = dot(c, c);
+    if (d > 1.) discard;
+    float a = exp(-d * 5.) * (1. - d) + vHot * exp(-d * 40.);
+    gl_FragColor = vec4(vCol * a, 1.);
+  }`;
+const dotUniforms = { uTime: { value: 0 }, uPower: { value: 1 }, uCore: { value: .5 }, uEnergy: { value: .3 }, uSize: { value: 1 },
+  uPx: { value: 1 }, uDist: { value: 6.2 }, uTop: { value: .9 }, uWhite: { value: 0 } };
+// the dark backing: opaque, the colour of the background, so it only blocks what is behind it
+const backMat = new THREE.MeshBasicMaterial({ color: 0x05060c, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+
 const plates = [];
 function makePlate(azimuth, order) {
   const g = makePlateGeometry();
   const m = new THREE.Mesh(g, plateMat);
   root.add(m);
-  plates.push({ mesh: m, g, azimuth, order, phase: Math.random() * 6.28 });
+  const nTop = (NU + 1) * (NV + 1);
+  const pos = new Float32Array(nTop * 4), nrm = new Float32Array(nTop * 4);
+  const tex = d => { const t = new THREE.DataTexture(d, NV + 1, NU + 1, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; };
+  const posTex = tex(pos), nrmTex = tex(nrm);
+  // the backing sheet: the top face's grid, set back under the cloth
+  const back = new THREE.BufferGeometry();
+  back.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nTop * 3), 3).setUsage(THREE.DynamicDrawUsage));
+  const bi = [];
+  for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) {
+    const a = i * (NV + 1) + j, b = a + NV + 1;
+    bi.push(a, b, a + 1, b, b + 1, a + 1);
+  }
+  back.setIndex(bi);
+  const backMesh = new THREE.Mesh(back, backMat);
+  root.add(backMesh);
+  const mat = new THREE.ShaderMaterial({ uniforms: { ...dotUniforms, tPos: { value: posTex }, tNrm: { value: nrmTex } },
+    vertexShader: DOT_VERT, fragmentShader: DOT_FRAG, blending: THREE.AdditiveBlending, depthTest: true, depthWrite: false, transparent: true });
+  const dots = new THREE.Points(new THREE.BufferGeometry(), mat);
+  dots.frustumCulled = false;
+  root.add(dots);
+  plates.push({ mesh: m, g, azimuth, order, phase: Math.random() * 6.28,
+    surf: { pos, nrm, posTex, nrmTex, back }, backMesh, dots, cut: '' });
+}
+// the points depend on the plate's outline (Cut sliders): rebuild them when it changes
+function refreshDots(p, q) {
+  const key = [q.length, q.width, q.taper, q.tipLen].join();
+  if (key === p.cut) return;
+  p.cut = key;
+  p.dots.geometry.dispose();
+  p.dots.geometry = platePoints(q, p.order + 1);
 }
 const N_SPIRAL = 9;
 for (let i = 0; i < N_SPIRAL; i++) makePlate(i / N_SPIRAL * Math.PI * 2 + 2.1, i);
-function showSpiral(on) { plates.forEach((p, i) => { p.mesh.visible = on || i === 0; }); }
+const lookSel = document.getElementById('lookSel');
+function showPlates() {
+  const spiral = document.getElementById('spiral').checked, dots = lookSel.value === 'particles';
+  plates.forEach((p, i) => {
+    p.on = spiral || i === 0;
+    p.mesh.visible = p.on && !dots;
+    p.backMesh.visible = p.dots.visible = p.on && dots;
+  });
+}
+const showSpiral = () => showPlates();
+lookSel.addEventListener('change', showPlates);
+document.getElementById('stitchSel').addEventListener('change', e => { dotUniforms.uWhite.value = e.target.value === 'white' ? 1 : 0; });
 
 // ---------------------------------------------------------------- states, tween, play
 let tween = null;            // { from, to, t0, dur, stagger }
@@ -436,7 +640,7 @@ function frame(now) {
   }
   // the sliders show plate 0; with the spiral on, each later plate starts its move a little later
   for (const p of plates) {
-    if (!p.mesh.visible) continue;
+    if (!p.on) continue;
     Object.assign(q, P);
     if (tween) {
       const k = ease(Math.min(1, Math.max(0, (clock - tween.t0 - p.order * tween.stagger) / tween.dur)));
@@ -447,7 +651,9 @@ function frame(now) {
     q.open = Math.max(0, q.open + br * .045);
     q.twist += Math.sin(clock * .7 + p.phase) * .04;
     q.tipCurl += Math.sin(clock * .9 + p.phase * 1.7) * .05;
+    surf_ = p.dots.visible ? p.surf : null;
     buildPlate(p.g, q, p.azimuth);
+    if (p.dots.visible) refreshDots(p, q);
   }
   if (tween) {
     const kAll = (clock - tween.t0 - (N_SPIRAL - 1) * tween.stagger) / tween.dur;
@@ -465,6 +671,12 @@ function frame(now) {
   plateMat.uniforms.uRim.value = P.rim;
   plateMat.uniforms.uStitch.value = P.stitch;
   coreMat.uniforms.uTime.value = plateMat.uniforms.uTime.value = clock;
+  dotUniforms.uTime.value = clock;
+  dotUniforms.uCore.value = plateMat.uniforms.uCore.value;
+  dotUniforms.uEnergy.value = Math.min(1, P.open);
+  dotUniforms.uTop.value = P.top;
+  dotUniforms.uPower.value = P.gain;
+  dotUniforms.uPx.value = +sizeSel.value / 480 * 1.8 * renderer.getPixelRatio() * P.ptSize;
   bloom.strength = P.bloom;
   composer.render();
   requestAnimationFrame(frame);
@@ -474,7 +686,7 @@ function lerpCore() {
   return tween.from.core + (tween.to.core - tween.from.core) * k;
 }
 resize();
-showSpiral(false);
+showPlates();
 goTo('idle', .01);
 requestAnimationFrame(frame);
 window.__plate = { P, STATES, goTo, setSlider, plates };
