@@ -1,3 +1,8 @@
 .claude/worktrees/
 node_modules/
 _site/
+
+# Local copies of third-party reference images (not ours to publish)
+docs/research/rosie-design/web-images/
+docs/research/rosie-design/rosie-design-full.md
+docs/research/rosie-design/rosie-design.html
