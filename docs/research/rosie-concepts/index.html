@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rosie concepts: 12 impressions</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0d0b12; color: #e8e3ef; font: 15px/1.5 system-ui, sans-serif; }
+  header { max-width: 1200px; margin: 0 auto; padding: 32px 24px 8px; }
+  h1 { margin: 0 0 6px; font-size: 24px; font-weight: 600; }
+  header p { margin: 0; color: #a69fb3; max-width: 70ch; }
+  main { max-width: 1200px; margin: 0 auto; padding: 24px; display: grid; gap: 24px;
+         grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+  figure { margin: 0; background: #16131d; border: 1px solid #2a2533; border-radius: 10px; overflow: hidden; }
+  img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; cursor: zoom-in; }
+  figcaption { padding: 12px 14px 14px; }
+  .t { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+  .fit { color: #d9b36c; letter-spacing: 1px; }
+  .use { margin-top: 4px; color: #b8b0c6; font-size: 14px; }
+  dialog { padding: 0; border: 0; background: transparent; max-width: 92vw; max-height: 92vh; }
+  dialog::backdrop { background: rgba(0,0,0,.85); }
+  dialog img { width: min(92vw, 92vh); cursor: zoom-out; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Rosie concepts: 12 out-of-the-box impressions</h1>
+  <p>Each from its own new ChatGPT chat, each a different medium and metaphor. Stars show how much each could give
+    Rosie. The prompts and notes are in <a href="prompts.md">prompts.md</a> and <a href="README.md">README.md</a>.</p>
+</header>
+<main id="grid"></main>
+<dialog id="big"><img alt=""></dialog>
+<script>
+const C = [
+  ["01-ink-in-water", "Ink in Water", 2, "No shell: a volumetric fluid with gold-lit edges. Risk: generic smoke."],
+  ["02-murmuration", "Murmuration", 3, "Particles become tiny folded triangles that flock; the shape is only a moment."],
+  ["03-the-mobile", "The Mobile", 3, "Asymmetric balance structure with a pearl core. Idle sways, Working spins."],
+  ["04-siphonophore", "Siphonophore", 2, "Glowing bells on a spine, each pulsing in its own rhythm."],
+  ["05-string-figure", "String Figure", 3, "One luminous thread between pins; a state change re-strings the figure."],
+  ["06-molten-glass", "Molten Glass", 2, "A material more than a form: translucent, heat-lit, dripping."],
+  ["07-cocoon", "Cocoon", 3, "Silk wound around a warm light; Working unwinds the threads."],
+  ["08-cymatics", "Cymatics", 3, "Particles settle on standing-wave lines; activity picks the pattern."],
+  ["09-tiny-weather", "Tiny Weather", 1, "Storm sphere with aurora and ice ring. Closest to a fantasy orb."],
+  ["10-paper-pop-up", "Paper Pop-up", 3, "Flat to 3D unfolding as Off to Working; code symbols cut in."],
+  ["11-living-code-line", "Living Code Line", 2, "One glowing line made of code glyphs, looping like a signature."],
+  ["12-bismuth-geode", "Bismuth Geode", 3, "Off is a closed rock; Working cracks it open to glowing crystal steps."],
+];
+const grid = document.getElementById("grid"), big = document.getElementById("big");
+for (const [file, name, fit, use] of C) {
+  const f = document.createElement("figure");
+  f.innerHTML = `<img src="images/${file}.png" alt="${name}" loading="lazy">
+    <figcaption><div class="t"><span>${file.slice(0, 2)} · ${name}</span><span class="fit">${"★".repeat(fit)}</span></div>
+    <div class="use">${use}</div></figcaption>`;
+  f.querySelector("img").onclick = () => { big.querySelector("img").src = `images/${file}.png`; big.showModal(); };
+  grid.append(f);
+}
+big.onclick = () => big.close();
+</script>
+</body>
+</html>
