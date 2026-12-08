@@ -34,3 +34,30 @@ own colour palette, but do NOT use violet, purple or gold", because 01–09 had 
 | 10 | Paper Pop-up | Rosie as an intricate pop-up paper sculpture: layered cut paper in cream, plum and gold folding up from flat into a three-dimensional form, with visible creases, tabs and cast shadows, half unfolded. |
 | 11 | Living Code Line | Rosie as a single unbroken line of glowing handwritten calligraphy that loops and knots into an abstract form, the line made of tiny legible-looking code glyphs, like a signature drawn in light. |
 | 12 | Bismuth Geode | Rosie as a mineral: a cracked-open geode revealing stepped, iridescent bismuth-like crystal terraces inside, rainbow oxide colours against dark rock, with a faint warm glow from the deepest point. |
+
+## Round 2: code-based (14–21)
+
+Same one-chat-per-image rule. This time each prompt is built around a technique we can actually run in the browser,
+so every idea is buildable. Brief:
+
+> Create an image. Ignore any earlier Rosie designs you may remember and start from scratch. I'm designing "Rosie",
+> an animated avatar for an AI coding assistant, rendered in real time in a web browser with Three.js / WebGL. She
+> is an abstract, living entity: not a human, face, robot or mascot. Idle = breathing slowly, Working = busy. She
+> should feel feminine through design language (grace, craft, fluidity, care), never anatomy, and geeky, curious and
+> warm. IMPORTANT: everything in the image must be buildable in real-time code. Use only things like GPU particles,
+> instanced meshes, lines and ribbons, signed-distance shapes (raymarching), and shaders (noise, fresnel,
+> iridescence, glow and bloom). Make it look like a polished real-time WebGL render, not a photograph or a painting.
+> She is shown at 300–600 px, so the silhouette must read at small sizes. Avoid faces, eyes, hearts, bows and HUD
+> rings. Choose a bold palette, but NOT violet, purple or gold. ONE square image, dark background, no text.
+> Technique for this image: …
+
+| # | Name | Technique |
+|---|---|---|
+| 14 | Turing Skin | Reaction-diffusion (Gray-Scott) patterns growing over a sphere: spots and stripes that glow where the reaction is active, the pattern itself is her surface. |
+| 15 | Metaball Core | Raymarched signed-distance metaballs: several liquid blobs that melt together with smooth-min and pull apart, with fresnel rim light and subsurface glow. |
+| 16 | Voronoi Shell | A sphere split into Voronoi cells that drift apart in an exploded view, glowing seams between them, the core visible through the gaps. |
+| 17 | Strange Attractor | Thousands of particles tracing a strange attractor (Aizawa or Lorenz), leaving long glowing trails that form her body as one looping, self-crossing shape. |
+| 18 | Cloth Ribbons | Three or four long fabric ribbons simulated with verlet springs, orbiting a small bright core, with sheen shading and soft folds. |
+| 19 | Growth | Space-colonization / L-system branches growing out from a core: glowing filaments that fork and reach outward, with sparks travelling along them. |
+| 20 | Harmonograph | Glowing lines drawn by coupled oscillators (Lissajous / harmonograph curves) wrapping a core in layered, slowly precessing loops. |
+| 21 | Scale Field | Thousands of instanced small tiles on a Fibonacci sphere, each tilting with a travelling wave like fish scales or sequins, with iridescent shading. |

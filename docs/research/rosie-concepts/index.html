@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rosie concepts: 13 impressions</title>
+<title>Rosie concepts: 21 impressions</title>
 <style>
   :root { color-scheme: dark; }
   body { margin: 0; background: #0d0b12; color: #e8e3ef; font: 15px/1.5 system-ui, sans-serif; }
@@ -25,8 +25,8 @@
 </head>
 <body>
 <header>
-  <h1>Rosie concepts: 13 out-of-the-box impressions</h1>
-  <p>Each from its own new ChatGPT chat, each a different medium and metaphor. Stars show how much each could give
+  <h1>Rosie concepts: 21 out-of-the-box impressions</h1>
+  <p>Each from its own new ChatGPT chat, each a different medium and metaphor. 14–21 are code-based: each is built around a real-time WebGL technique. Stars show how much each could give
     Rosie. The prompts and notes are in <a href="prompts.md">prompts.md</a> and <a href="README.md">README.md</a>.</p>
 </header>
 <main id="grid"></main>
@@ -46,6 +46,14 @@ const C = [
   ["11-living-code-line", "Living Code Line", 2, "One glowing line made of code glyphs, looping like a signature."],
   ["12-bismuth-geode", "Bismuth Geode", 3, "Off is a closed rock; Working cracks it open to glowing crystal steps."],
   ["13-murmuration-from-rosie", "Murmuration, from today's Rosie", 3, "Prompted with a screenshot of Rosie: four stitched denim plates stay, the rest of the shell flocks as triangles."],
+  ["14-turing-skin", "Turing Skin (code)", 2, "Reaction-diffusion on a sphere: slow growth at Idle, fast reaction at Working."],
+  ["15-metaball-core", "Metaball Core (code)", 2, "Raymarched SDF blobs. Better as a liquid core than as all of her."],
+  ["16-voronoi-shell", "Voronoi Shell (code)", 3, "Plates as Voronoi shards with glowing seams; Working explodes the shell."],
+  ["17-strange-attractor", "Strange Attractor (code)", 2, "GPU particles with trails along an attractor; needs a core to feel like her."],
+  ["18-cloth-ribbons", "Cloth Ribbons (code)", 3, "Translucent verlet ribbons orbiting a small bright core."],
+  ["19-growth", "Growth (code)", 2, "Branching filaments with travelling sparks; Working grows outward."],
+  ["20-harmonograph", "Harmonograph (code)", 3, "Oscillator line bands wrapping a soft core; precession as breathing."],
+  ["21-scale-field", "Scale Field (code)", 3, "Thousands of instanced sequin scales tilting with a travelling wave."],
 ];
 const grid = document.getElementById("grid"), big = document.getElementById("big");
 for (const [file, name, fit, use] of C) {

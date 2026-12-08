@@ -32,6 +32,25 @@ around a coral core, and the rest of the shell has broken into a flock of teal a
 around her. Of the whole set, this is the clearest bridge between today's Rosie and something new: the plates stay,
 and the particles become the plates. ★★★
 
+## Round 2: code-based (14–21)
+
+Each prompt named a real-time technique and said that everything must be buildable in Three.js / WebGL and look
+like a WebGL render (see [prompts.md](prompts.md)). These are much closer to something we can build.
+
+| # | Concept | Technique → what Rosie could do | Fit |
+|---|---|---|---|
+| 14 | Turing Skin | Reaction-diffusion on the sphere (ping-pong render target). The pattern grows slowly at Idle and reacts fast at Working. Organic, but reads as a patterned ball. | ★★ |
+| 15 | Metaball Core | Raymarched SDF blobs with smooth-min. Soft and very easy as a shader, but drops all of Rosie's identity. Better as a liquid **core** than as the whole of her. | ★★ |
+| 16 | Voronoi Shell | The plates as Voronoi shards with glowing seams. Idle = closed shell, Working = exploded view with the core showing. The most direct evolution of today's plates. | ★★★ |
+| 17 | Strange Attractor | GPU particles following an attractor, with long trails. Cheap and alive; Working = more particles, faster. Abstract figure-eight, so it needs a core to feel like "her". | ★★ |
+| 18 | Cloth Ribbons | Three translucent verlet ribbons orbiting a small bright core. Ties straight into the ribbon/sash ideas from the research. | ★★★ |
+| 19 | Growth | Branching filaments (space colonization) with sparks travelling along them, woven with ribbons. Working = growing outward. | ★★ |
+| 20 | Harmonograph | Line bands from coupled oscillators wrapping a soft core. Very cheap (lines only); slow precession = breathing. | ★★★ |
+| 21 | Scale Field | Thousands of instanced scales on a Fibonacci sphere, tilting with a travelling wave like sequins. Today's plates × 1000; the wave can carry Idle/Working. | ★★★ |
+
+Round 2 palette: with violet/purple/gold banned, ChatGPT settled on cyan + coral almost every time. 21 also banned
+those and got magenta + blue (purple-ish anyway).
+
 ## Notes on the process
 
 - **Palette drift**: images 01–09 all drifted toward violet and gold, even when the prompt didn't ask for it. That's
