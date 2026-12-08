@@ -24,11 +24,21 @@ The images are screenshots of ChatGPT's full-size viewer (582 × 582), so they'r
 | 11 | Living Code Line | One glowing line, its body made of code glyphs, looping into a signature. Could be a particle stream that leaves text in its trail. | ★★ |
 | 12 | Bismuth Geode | Off = a dull closed rock, Working = cracked open, glowing stepped crystal terraces inside. A strong state metaphor, and the steps echo the plates. | ★★★ |
 
+## 13: Murmuration, starting from today's Rosie
+
+The murmuration idea again, this time with a screenshot of the current Rosie ([rosie-current.png](rosie-current.png))
+attached and the brief "reinvent her boldly while she stays recognisable". Four large stitched denim plates stay
+around a coral core, and the rest of the shell has broken into a flock of teal and coral triangles that swirls
+around her. Of the whole set, this is the clearest bridge between today's Rosie and something new: the plates stay,
+and the particles become the plates. ★★★
+
 ## Notes on the process
 
 - **Palette drift**: images 01–09 all drifted toward violet and gold, even when the prompt didn't ask for it. That's
   probably ChatGPT's memory of earlier Rosie chats. From 10 onwards the prompt said "choose your own palette, but do
   NOT use violet, purple or gold", and the colours opened up straight away.
 - ChatGPT's temporary chats can't generate images, so these are regular chats in the account's history.
-- [rosie-current.png](rosie-current.png) is Rosie as she is today (build 131, Idle), for a follow-up prompt that
-  shows ChatGPT the current avatar.
+- [rosie-current.png](rosie-current.png) is Rosie as she is today (build 131, Idle), used for image 13. That one
+  was sent in a chat that already held the same murmuration text, so it wasn't a fully fresh chat.
+- ChatGPT shares an unsent draft across all its tabs, so prompts in parallel tabs have to be typed and sent one
+  at a time.
