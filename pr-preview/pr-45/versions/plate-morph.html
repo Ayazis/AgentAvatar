@@ -114,7 +114,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 // [key, label, min, max, step, default]. Shape = what the states change; Cut and Look stay put.
 const SHAPE = [
   ['open',    'Openness',   0, 1, .01, .08],
-  ['curl',    'Curl',       0, 1.6, .01, .78],
+  ['curl',    'Curl',       0, 3, .01, 1.7],
   ['tipCurl', 'Tip curl',  -1, 1, .01, -.3],
   ['twist',   'Twist',     -1, 1, .01, .05],
   ['cup',     'Cup',        0, 1, .01, .32],
@@ -122,12 +122,12 @@ const SHAPE = [
   ['breath',  'Breathing',  0, 1, .01, .5],
 ];
 const CUT = [
-  ['length',  'Length',     .8, 3.5, .01, 3.1],
-  ['width',   'Width',      .15, 1, .01, .38],
+  ['length',  'Length',     .6, 3.5, .01, 1.15],
+  ['width',   'Width',      .15, 1, .01, .42],
   ['taper',   'Taper',      .3, 3, .01, 1.35],
-  ['tipLen',  'Tip length', .1, .9, .01, .42],
-  ['baseAng', 'Base angle', 20, 160, 1, 100],
-  ['lean',    'Lean',       -60, 80, 1, 12],
+  ['tipLen',  'Tip length', .1, .9, .01, .5],
+  ['baseAng', 'Base angle', 20, 160, 1, 82],
+  ['lean',    'Lean',       -60, 80, 1, 20],
   ['thick',   'Thickness',  0, .08, .001, .028],
   ['hem',     'Rolled hem', 0, 1, .01, .6],
 ];
@@ -148,10 +148,10 @@ const LOOK = [
 ];
 // The state presets only touch the Shape group.
 const STATES = {
-  off:     { open: 0,   curl: .85, tipCurl: -.3,  twist: .05, cup: .38, core: .12, breath: .15 },
-  idle:    { open: .08, curl: .78, tipCurl: -.3,  twist: .05, cup: .32, core: .5,  breath: .5 },
-  waking:  { open: .25, curl: .8,  tipCurl: -.05, twist: .03, cup: .28, core: .75, breath: .3 },
-  working: { open: .45, curl: .82, tipCurl: .2,   twist: 0,   cup: .3,  core: .95, breath: .2 },
+  off:     { open: 0,   curl: 1.8, tipCurl: -.3,  twist: .05, cup: .38, core: .12, breath: .15 },
+  idle:    { open: .08, curl: 1.7, tipCurl: -.3,  twist: .05, cup: .32, core: .5,  breath: .5 },
+  waking:  { open: .25, curl: 1.6, tipCurl: -.05, twist: .03, cup: .28, core: .75, breath: .3 },
+  working: { open: .45, curl: 1.5, tipCurl: .2,   twist: 0,   cup: .3,  core: .95, breath: .2 },
 };
 const P = {};
 const inputs = {};
