@@ -1,9 +1,13 @@
 # Rosie, feminine: plan
 
-> **Status, 7 Dec 2026 (build 125):** plan only, nothing built. Reference art:
-> [assets/source/feminine-rosie/working-bloom-concept.png](../../assets/source/feminine-rosie/working-bloom-concept.png)
-> (Working). The Idle concept (the wrapped ball with ribbons) is not in the repo yet. The decisions marked **Decide**
-> below are the user's; the recommendation next to each is only a starting point.
+> **Status, 8 Dec 2026 (build 131):** plan only, nothing built. Reference art, all in `assets/source/feminine-rosie/`:
+> - [idle-wrapped-concept.webp](../../assets/source/feminine-rosie/idle-wrapped-concept.webp): Idle, the wrapped ball with ribbons.
+> - [working-bloom-concept.png](../../assets/source/feminine-rosie/working-bloom-concept.png): Working, the bloom.
+> - [embroidery-concept.webp](../../assets/source/feminine-rosie/embroidery-concept.webp): blue denim with embroidered
+>   patches (orange circuit traces, a silver leaf sprig), a stitched denim sash and folded corners. The user likes this
+>   too; not in the steps below yet. It fits on the denim patches and could combine with the silk.
+>
+> The decisions marked **Decide** below are the user's; the recommendation next to each is only a starting point.
 
 ## In one paragraph
 
@@ -114,8 +118,6 @@ Each step is a build of its own, on its own branch and PR, so you can look at it
 
 ## What ChatGPT could make
 
-- The **Idle concept** (concept 1) into `assets/source/feminine-rosie/idle-wrapped-concept.png`, so both states have
-  a reference in the repo.
 - Optional: a **transition strip**, 4 to 6 frames from wrapped to bloomed, to show how the opening should travel.
 - Optional: a close-up of **one silk patch and one denim patch** side by side, at a size where the weave, stitching and
   edge glow are clear.
