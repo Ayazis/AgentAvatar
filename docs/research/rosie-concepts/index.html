@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rosie concepts: 21 impressions</title>
+<title>Rosie concepts: 30 impressions</title>
 <style>
   :root { color-scheme: dark; }
   body { margin: 0; background: #0d0b12; color: #e8e3ef; font: 15px/1.5 system-ui, sans-serif; }
@@ -25,8 +25,10 @@
 </head>
 <body>
 <header>
-  <h1>Rosie concepts: 21 out-of-the-box impressions</h1>
-  <p>Each from its own new ChatGPT chat, each a different medium and metaphor. 14–21 are code-based: each is built around a real-time WebGL technique. Stars show how much each could give
+  <h1>Rosie concepts: 30 impressions</h1>
+  <p>Each from its own new ChatGPT chat. 01–13 are free art directions; 14–21 are code-based, each built around a
+    real-time WebGL technique; 22–29 are code-based plus a reference image from the research, to make her feminine.
+    Stars show how much each could give
     Rosie. The prompts and notes are in <a href="prompts.md">prompts.md</a> and <a href="README.md">README.md</a>.</p>
 </header>
 <main id="grid"></main>
@@ -54,6 +56,15 @@ const C = [
   ["19-growth", "Growth (code)", 2, "Branching filaments with travelling sparks; Working grows outward."],
   ["20-harmonograph", "Harmonograph (code)", 3, "Oscillator line bands wrapping a soft core; precession as breathing."],
   ["21-scale-field", "Scale Field (code)", 3, "Thousands of instanced sequin scales tilting with a travelling wave."],
+  ["22-silk-veil", "Silk Veil (code + ref)", 2, "One translucent verlet veil drifting around a soft core; best as a layer."],
+  ["23a-unfolding-canopies", "Unfolding Canopies, open (code + ref)", 3, "Translucent silk petals around a light. The open state: Working."],
+  ["23b-unfolding-canopies-closed", "Unfolding Canopies, closed (code + ref)", 3, "The same idea, more closed: Idle."],
+  ["24-mechanical-bloom", "Mechanical Bloom (code + ref)", 3, "Ribbed satin petals around a filigree core of wire stamens."],
+  ["25-pearl-scales", "Pearl Scales (code + ref)", 3, "Iridescent pearl scales swirling into a sphere like feathers."],
+  ["26-leaf-veins", "Leaf Veins (code + ref)", 2, "Translucent leaf plates with glowing veins and travelling sparks."],
+  ["27-dancing-ribbons", "Dancing Ribbons (code + ref)", 2, "Silk ribbons swirling around a bright core; close to 18."],
+  ["28-moon-jelly", "Moon Jelly (code + ref)", 1, "A beautiful translucent bell, but a jellyfish rather than Rosie."],
+  ["29-stitched-shards", "Stitched Shards (code + ref)", 3, "Curved denim plates with sashiko stitching around a glowing core. Closest to today's Rosie."],
 ];
 const grid = document.getElementById("grid"), big = document.getElementById("big");
 for (const [file, name, fit, use] of C) {

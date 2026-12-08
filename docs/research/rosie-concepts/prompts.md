@@ -61,3 +61,31 @@ so every idea is buildable. Brief:
 | 19 | Growth | Space-colonization / L-system branches growing out from a core: glowing filaments that fork and reach outward, with sparks travelling along them. |
 | 20 | Harmonograph | Glowing lines drawn by coupled oscillators (Lissajous / harmonograph curves) wrapping a core in layered, slowly precessing loops. |
 | 21 | Scale Field | Thousands of instanced small tiles on a Fibonacci sphere, each tilting with a travelling wave like fish scales or sequins, with iridescent shading. |
+
+## Round 3: code-based + a research reference image (22–29)
+
+Round 2 was buildable but not feminine. Here each chat gets one reference image from the research
+(`docs/research/rosie-design/web-images/`, attached by hand) and is told to borrow its *principle*, not copy it.
+Brief:
+
+> Create an image. Ignore any earlier Rosie designs you may remember. I'm designing "Rosie", an animated avatar for
+> an AI coding assistant, rendered in real time in a web browser with Three.js / WebGL. She is an abstract, living
+> entity: not a human, face, robot or mascot. Idle = breathing slowly, Working = busy. The attached image is a
+> reference from our design research. Do NOT copy it or reproduce the artwork; borrow its principle: … She must
+> read as clearly FEMININE through softness, translucency, delicacy, curves, craft and graceful motion, never
+> through anatomy, and stay geeky, curious and warm. Avoid faces, eyes, hearts, bows, lots of pink and HUD rings.
+> Everything must be buildable in real-time code (GPU particles, instanced meshes, lines and ribbons, cloth or
+> spring simulation, signed-distance shapes, shaders with noise, fresnel, iridescence, glow and bloom); make it look
+> like a polished real-time WebGL render. She is shown at 300–600 px, so the silhouette must read small. Take the
+> palette from the reference. ONE square image, dark background, no text. Technique: …
+
+| # | Name | Reference | Principle → technique |
+|---|---|---|---|
+| 22 | Silk Veil | floating-translucent-silk-daniel-wurtzel.jpg | weightless silk hanging in the air → a verlet-cloth veil drifting around a small glowing core |
+| 23 | Unfolding Canopies | sequential-fabric-unfolding-shylight-by-studio-drift.jpg | fabric that unfolds in sequence → plates as silk canopies that open one after another, animated per instance |
+| 24 | Mechanical Bloom | mechanical-flower-una-lumino-by-choe-u-ram.jpg | a mechanical flower with delicate petals → instanced thin petals around the core, opening by angle |
+| 25 | Pearl Scales | angle-dependent-mother-of-pearl-colors.jpg | angle-dependent mother-of-pearl colour → a field of instanced scales with a thin-film iridescence shader |
+| 26 | Leaf Veins | gold-dipped-skeleton-leaf-delicate-vein-network.jpg | a delicate vein network → plates made of glowing branching filaments (space colonization) with travelling sparks |
+| 27 | Dancing Ribbons | choreographed-fabric-ribbons-pinaffo-pluvinage.jpg | choreographed fabric → simulated ribbons that move in a dance around the core |
+| 28 | Moon Jelly | translucent-moon-jelly-with-luminous-radial-canals.jpg | a translucent bell with glowing radial canals → a raymarched bell with emissive canals, pulsing |
+| 29 | Stitched Shards | circular-sashiko-stitching-on-indigo-denim.jpg | hand stitching on indigo denim → a Voronoi shell of denim shards held together by glowing stitched seams |

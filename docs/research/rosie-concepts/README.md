@@ -51,6 +51,23 @@ like a WebGL render (see [prompts.md](prompts.md)). These are much closer to som
 Round 2 palette: with violet/purple/gold banned, ChatGPT settled on cyan + coral almost every time. 21 also banned
 those and got magenta + blue (purple-ish anyway).
 
+## Round 3: code-based + a research reference image (22–29)
+
+Round 2 was buildable but didn't read as feminine. Here every chat got one reference image from the research,
+attached by hand, with the instruction to borrow its principle, not copy it. The palettes follow the references, so
+the cyan/coral drift is gone, and the results read as much softer and more feminine.
+
+| # | Concept | Reference → technique | What Rosie could do | Fit |
+|---|---|---|---|---|
+| 22 | Silk Veil | Floating silk → verlet cloth | One translucent veil drifts around a soft core. Very feminine, but has no structure of its own; best as a layer. | ★★ |
+| 23a/b | Unfolding Canopies | Sequential fabric unfolding → per-instance plates | Layered translucent silk "petals" around a light: a rose made of fabric. 23b is the more closed version (Idle), 23a the open one (Working): both states in one idea. | ★★★ |
+| 24 | Mechanical Bloom | Mechanical flower → instanced petals | Satin petals with fine ribbing around a filigree core of wire stamens with light beads. Mechanical and feminine at once. | ★★★ |
+| 25 | Pearl Scales | Mother-of-pearl → instanced scales + thin-film shader | Iridescent pearl scales swirling into a sphere like feathers. Directly the scale field (21) made feminine. | ★★★ |
+| 26 | Leaf Veins | Skeleton leaf → branching filaments | Translucent leaf-shaped plates with glowing veins and travelling sparks. | ★★ |
+| 27 | Dancing Ribbons | Choreographed fabric → ribbon simulation | Silk ribbons swirling around a bright core. Graceful, but close to 18. | ★★ |
+| 28 | Moon Jelly | Moon jelly → raymarched bell | Translucent bell with glowing canals and a frilled edge. Beautiful, but it's a jellyfish, not Rosie. | ★ |
+| 29 | Stitched Shards | Sashiko on denim → Voronoi shell | Curved indigo denim plates in a spiral, with white sashiko running stitches and a few honeycomb stitches, glowing core between them. **The closest to today's Rosie: her denim plates, made feminine by craft.** | ★★★ |
+
 ## Notes on the process
 
 - **Palette drift**: images 01–09 all drifted toward violet and gold, even when the prompt didn't ask for it. That's
