@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rosie concepts: 30 impressions</title>
+<title>Rosie concepts: 34 impressions</title>
 <style>
   :root { color-scheme: dark; }
   body { margin: 0; background: #0d0b12; color: #e8e3ef; font: 15px/1.5 system-ui, sans-serif; }
@@ -25,9 +25,9 @@
 </head>
 <body>
 <header>
-  <h1>Rosie concepts: 30 impressions</h1>
+  <h1>Rosie concepts: 34 impressions</h1>
   <p>Each from its own new ChatGPT chat. 01–13 are free art directions; 14–21 are code-based, each built around a
-    real-time WebGL technique; 22–29 are code-based plus a reference image from the research, to make her feminine.
+    real-time WebGL technique; 22–29 are code-based plus a reference image from the research, to make her feminine; 30–33 combine your picks, one image per state.
     Stars show how much each could give
     Rosie. The prompts and notes are in <a href="prompts.md">prompts.md</a> and <a href="README.md">README.md</a>.</p>
 </header>
@@ -65,6 +65,10 @@ const C = [
   ["27-dancing-ribbons", "Dancing Ribbons (code + ref)", 2, "Silk ribbons swirling around a bright core; close to 18."],
   ["28-moon-jelly", "Moon Jelly (code + ref)", 1, "A beautiful translucent bell, but a jellyfish rather than Rosie."],
   ["29-stitched-shards", "Stitched Shards (code + ref)", 3, "Curved denim plates with sashiko stitching around a glowing core. Closest to today's Rosie."],
+  ["30-combined-off", "Combined: Off", 3, "Your picks combined. Closed stitched denim spiral, a faint ember, one wisp of smoke."],
+  ["31-combined-idle", "Combined: Idle", 3, "Plates loosely closed, veined silk glowing through, strands wrapping her, plum smoke."],
+  ["32-combined-waking", "Combined: Waking", 3, "Plates part one by one, the first leaf-shaped silk petals push out."],
+  ["33-combined-working", "Combined: Working", 3, "Full bloom: plates as an outer ring, veined silk rose around a bright core."],
 ];
 const grid = document.getElementById("grid"), big = document.getElementById("big");
 for (const [file, name, fit, use] of C) {

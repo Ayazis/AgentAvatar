@@ -89,3 +89,28 @@ Brief:
 | 27 | Dancing Ribbons | choreographed-fabric-ribbons-pinaffo-pluvinage.jpg | choreographed fabric → simulated ribbons that move in a dance around the core |
 | 28 | Moon Jelly | translucent-moon-jelly-with-luminous-radial-canals.jpg | a translucent bell with glowing radial canals → a raymarched bell with emissive canals, pulsing |
 | 29 | Stitched Shards | circular-sashiko-stitching-on-indigo-denim.jpg | hand stitching on indigo denim → a Voronoi shell of denim shards held together by glowing stitched seams |
+
+## Round 4: combining the picks (30–33)
+
+One reference sheet built from our own picks ([combine-reference-sheet.png](combine-reference-sheet.png): 29, 23b,
+22 / 07, 26, 01), pasted into each new chat. One image per state. Brief:
+
+> Create an image. Ignore any earlier Rosie designs you may remember. I'm designing "Rosie", an animated avatar for
+> an AI coding assistant, rendered in real time in a web browser with Three.js / WebGL. The attached sheet shows six
+> of our own earlier concept images for her. Combine them into ONE Rosie: top-left = her shell, curved indigo denim
+> shards with white sashiko stitching (keep this as the outside; it is the most recognisable part); top-middle and
+> top-right = silky, translucent petals and veils that live inside the shell; bottom-left = thick transparent
+> strands that wrap around her; bottom-middle = calm, curvy leaf shapes with fine glowing veins (use this shape
+> language for the silk petals); bottom-right = elaborate, smoky swirls. She must read as feminine through softness,
+> translucency, craft and calm curves, never anatomy, and stay geeky, curious and warm. No faces, eyes, hearts or
+> bows. Everything must be buildable in real-time code (instanced meshes, cloth and ribbon simulation, particles,
+> shaders); make it look like a polished real-time WebGL render. She is shown at 300–600 px, so the silhouette must
+> read small. Palette: indigo denim, white stitching, pearl and champagne silk, a warm core, a touch of plum smoke.
+> ONE square image, dark background, no text. State to show: …
+
+| # | State | Description |
+|---|---|---|
+| 30 | Off | Asleep. The denim shards are fully closed and still, the core is a faint ember, only a thin wisp of smoke and one or two slack strands; almost no light. |
+| 31 | Idle | Wrapped and breathing. The shards are closed but loosely; silk petals peek through the seams; thick transparent strands wrap around the shell like a cocoon; a slow, thin smoky swirl trails off. |
+| 32 | Waking | Between Idle and Working. The strands loosen and slide off, the shards begin to part one after another, the first leaf-shaped silk petals unfold through the gaps, smoke curls out. |
+| 33 | Working | Full bloom. The shards spread open like an outer ring of petals, the leaf-shaped silk petals inside are fully unfolded around a bright core, the strands stream outward, and elaborate smoky swirls flow around her. |

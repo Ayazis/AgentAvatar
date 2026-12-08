@@ -1,4 +1,4 @@
-# Rosie concepts: 30 impressions in 3 rounds
+# Rosie concepts: 34 impressions in 4 rounds
 
 ## Your picks (8 Dec 2026)
 
@@ -12,6 +12,23 @@
 
 Together that points to one Rosie: **stitched denim shards outside, silky translucent petals and veils inside, wrapped
 in thick transparent strands, with smoky swirls and calm leaf curves.**
+
+## Round 4: the picks combined, one image per state (30–33)
+
+Each chat got a [reference sheet](combine-reference-sheet.png) of the picks (29, 23b, 22 / 07, 26, 01) and one state
+to show. Prompts in [prompts.md](prompts.md).
+
+![Off, Idle, Waking, Working](combined-states-strip.png)
+
+| # | State | What it shows |
+|---|---|---|
+| 30 | Off | Closed spiral of stitched denim plates, a faint ember inside, one thin wisp of smoke. Calm and asleep. |
+| 31 | Idle | The plates closed but loose, silk with leaf veins glowing through the gaps, translucent strands wrapping around her, plum smoke trailing off. |
+| 32 | Waking | The plates part one after another, the first leaf-shaped silk petals push out, strands loosen, smoke curls out. |
+| 33 | Working | Full bloom: the plates spread into an outer ring, a rose of veined silk petals around a bright core, strands and smoke streaming around her. |
+
+The four read as one character moving through her states, so this works as a target for the build: the plates keep
+the spiral layout of today's shell; the silk petals, strands and smoke are new layers on top.
 
 ---
 
