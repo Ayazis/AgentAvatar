@@ -68,7 +68,7 @@
   <div class="group">Stitches
     <select id="stitchSel"><option value="orange" selected>orange (Rosie)</option><option value="white">white (concepts)</option></select>
   </div>
-  <label class="chk"><input type="checkbox" id="spiral"> Full spiral (×9)</label>
+  <label class="chk"><input type="checkbox" id="spiral"> All strands (×8)</label>
   <label class="chk"><input type="checkbox" id="slow"> Slow motion</label>
   <label class="chk"><input type="checkbox" id="spin"> Turn around</label>
   <div class="group">Size
@@ -96,6 +96,7 @@
   <aside>
     <fieldset id="shape"><legend>Shape (morphs between states)</legend></fieldset>
     <fieldset id="cut"><legend>Cut (the plate's outline)</legend></fieldset>
+    <fieldset id="strands"><legend>Strands (with "All strands" on)</legend></fieldset>
     <fieldset id="look"><legend>Look</legend></fieldset>
     <p class="note">The state buttons move the Shape sliders to that state's values; drag any slider to try your own.
       The reference images only load when the page runs from the repo (they live in <code>docs/</code>).</p>
@@ -112,23 +113,28 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 // ---------------------------------------------------------------- parameters
 // [key, label, min, max, step, default]. Shape = what the states change; Cut and Look stay put.
 const SHAPE = [
-  ['open',    'Openness',   0, 1, .01, .12],
-  ['curl',    'Curl',       0, 1.6, .01, .75],
-  ['tipCurl', 'Tip curl',  -1, 1, .01, -.1],
-  ['twist',   'Twist',     -1, 1, .01, .15],
+  ['open',    'Openness',   0, 1, .01, .08],
+  ['curl',    'Curl',       0, 1.6, .01, .78],
+  ['tipCurl', 'Tip curl',  -1, 1, .01, -.3],
+  ['twist',   'Twist',     -1, 1, .01, .05],
   ['cup',     'Cup',        0, 1, .01, .32],
   ['core',    'Core light', 0, 1.5, .01, .5],
   ['breath',  'Breathing',  0, 1, .01, .5],
 ];
 const CUT = [
-  ['length',  'Length',     .8, 3.5, .01, 2.7],
-  ['width',   'Width',      .15, 1, .01, .62],
+  ['length',  'Length',     .8, 3.5, .01, 3.1],
+  ['width',   'Width',      .15, 1, .01, .38],
   ['taper',   'Taper',      .3, 3, .01, 1.35],
   ['tipLen',  'Tip length', .1, .9, .01, .42],
-  ['baseAng', 'Base angle', 20, 160, 1, 115],
-  ['lean',    'Lean',       -60, 80, 1, 40],
+  ['baseAng', 'Base angle', 20, 160, 1, 100],
+  ['lean',    'Lean',       -60, 80, 1, 12],
   ['thick',   'Thickness',  0, .08, .001, .028],
   ['hem',     'Rolled hem', 0, 1, .01, .6],
+];
+const STRANDS = [
+  ['gap',       'Gap',        0, .3, .005, .12],
+  ['variation', 'Variation',  0, 1, .01, 0],
+  ['drift',     'Drift',      0, 1, .01, .3],
 ];
 const LOOK = [
   ['top',     'Top light',  0, 2, .01, .9],
@@ -142,10 +148,10 @@ const LOOK = [
 ];
 // The state presets only touch the Shape group.
 const STATES = {
-  off:     { open: 0,   curl: .95, tipCurl: -.45, twist: .1,  cup: .38, core: .12, breath: .15 },
-  idle:    { open: .12, curl: .75, tipCurl: -.1,  twist: .15, cup: .32, core: .5,  breath: .5 },
-  waking:  { open: .45, curl: .62, tipCurl: .2,   twist: .12, cup: .28, core: .75, breath: .3 },
-  working: { open: .95, curl: .78, tipCurl: .15,  twist: .05, cup: .3,  core: .95, breath: .2 },
+  off:     { open: 0,   curl: .85, tipCurl: -.3,  twist: .05, cup: .38, core: .12, breath: .15 },
+  idle:    { open: .08, curl: .78, tipCurl: -.3,  twist: .05, cup: .32, core: .5,  breath: .5 },
+  waking:  { open: .25, curl: .8,  tipCurl: -.05, twist: .03, cup: .28, core: .75, breath: .3 },
+  working: { open: .45, curl: .82, tipCurl: .2,   twist: 0,   cup: .3,  core: .95, breath: .2 },
 };
 const P = {};
 const inputs = {};
@@ -164,6 +170,7 @@ function addSliders(list, box) {
 }
 addSliders(SHAPE, document.getElementById('shape'));
 addSliders(CUT, document.getElementById('cut'));
+addSliders(STRANDS, document.getElementById('strands'));
 addSliders(LOOK, document.getElementById('look'));
 function setSlider(k, v) { P[k] = v; inputs[k].inp.value = v; inputs[k].show(); }
 
@@ -240,8 +247,6 @@ function makePlateGeometry() {
 }
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const _c = [], _t = [], _b = [], _n = [];
-for (let i = 0; i <= NU; i++) { _c.push(V()); _t.push(V()); _b.push(V()); _n.push(V()); }
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // Half the plate's width at u (0 = base, 1 = tip): a rounded base, a slight belly and a pointed tip.
@@ -251,26 +256,31 @@ function halfWidth(u, q) {
   return q.width * .5 * base * Math.pow(1 - s, q.taper) * (1 + .12 * Math.sin(Math.PI * u));
 }
 
-// Rebuild one plate from its parameters q. `azimuth` places it round the view axis (z points at the camera).
-function buildPlate(g, q, azimuth) {
-  const L = q.length, ds = L / NU;
-  // The base sits 52° from the front pole; the centre line leaves it heading round the pole, tilted towards it.
-  // opening also slides the plate's base back round the ball, so the middle comes free
-  const phi = (q.baseAng + q.open * 22) * Math.PI / 180, beta = q.lean * Math.PI / 180;
+// A strand is built in three steps, so all strands can be kept apart in between:
+//   walkStrand  - its centre line over the ball, and how wide it is along it
+//   relaxStrands - push the centre lines of different strands apart where they come too close (they never touch)
+//   finishStrand - the faces, the rolled hem, and the texture the denim points read from
+// `azimuth` places a strand round the view axis (z points at the camera).
+function walkStrand(p, q, azimuth) {
+  p.q = { ...q };
+  const L = q.length, ds = L / NU, _c = p.c, _b = p.b;
+  // the base sits behind the ball's edge; the centre line leaves it heading round the front pole, tilted towards it.
+  // opening also slides the base back round the ball, so the middle comes free
+  const phi = (q.baseAng + q.open * 85) * Math.PI / 180, beta = q.lean * Math.PI / 180;
   const ca = Math.cos(azimuth), sa = Math.sin(azimuth);
   const surf = V(Math.sin(phi) * ca, Math.sin(phi) * sa, Math.cos(phi)).multiplyScalar(R0);
   const eA = V(-sa, ca, 0), eP = V(-Math.cos(phi) * ca, -Math.cos(phi) * sa, Math.sin(phi));
   const T = eA.multiplyScalar(Math.cos(beta)).add(eP.multiplyScalar(Math.sin(beta))).normalize();
-  const N = V(), tmp = V();
-  // 1. walk the centre line over the sphere; curl bends it sideways, into a spiral round the pole
+  const N = V();
   for (let i = 0; i <= NU; i++) {
     const u = i / NU;
     N.copy(surf).normalize();
     const s = Math.min(1, Math.max(0, (u - (1 - q.tipLen * 1.2)) / (q.tipLen * 1.2)));
-    // opening pushes the whole plate outward (the shell grows, the plates part) and lifts the far end a little
-    const lift = q.open * (.32 + .25 * Math.pow(u, 1.6)) + q.tipCurl * .18 * s * s;
+    // opening pushes the whole strand outward and lifts the far end a little; a negative tip curl bends it in
+    const lift = q.open * (.32 + .25 * Math.pow(u, 1.6)) + q.tipCurl * .18 * s * s - Math.max(0, -q.tipCurl) * .22 * Math.pow(u, 2.2);
     _c[i].copy(surf).addScaledVector(N, lift);
-    _b[i].crossVectors(N, T).normalize();                     // across the plate, along the sphere
+    _b[i].crossVectors(N, T).normalize();                     // across the strand, along the sphere
+    p.hw[i] = halfWidth(u, q);
     if (i < NU) {
       // the tip curls on sideways (along the spiral) as well as up or in
       T.applyAxisAngle(N, (q.curl - Math.max(0, q.tipCurl) * 2.4 * s) * ds);
@@ -279,7 +289,44 @@ function buildPlate(g, q, azimuth) {
       T.addScaledVector(N, -T.dot(N)).normalize();
     }
   }
-  // 2. real tangents (with the lift), the plate's normal, and the twist
+}
+
+// Keep strands apart: wherever two centre lines are closer than their half widths plus `gap`, push both away from
+// each other, then spread each push smoothly along the strand so it bends instead of kinking.
+const STEP = 3, NS = Math.floor(NU / STEP) + 1, _d = V();
+function relaxStrands(list, gap) {
+  for (const p of list) for (let k = 0; k < NS; k++) p.push[k].set(0, 0, 0);
+  for (let it = 0; it < 4; it++) {
+    for (let a = 0; a < list.length; a++) for (let b = a + 1; b < list.length; b++) {
+      const A = list[a], B = list[b];
+      for (let i = 0; i < NS; i++) {
+        const ia = Math.min(NU, i * STEP);
+        const pa = _d.copy(A.c[ia]).add(A.push[i]), ax = pa.x, ay = pa.y, az = pa.z;
+        for (let j = 0; j < NS; j++) {
+          const jb = Math.min(NU, j * STEP), pb = B.c[jb], qb = B.push[j];
+          const dx = ax - pb.x - qb.x, dy = ay - pb.y - qb.y, dz = az - pb.z - qb.z;
+          const need = A.hw[ia] + B.hw[jb] + gap, d2 = dx * dx + dy * dy + dz * dz;
+          if (d2 >= need * need) continue;
+          const d = Math.sqrt(d2) || 1e-4, k = (need - d) * .5 / d * .5;
+          A.push[i].x += dx * k; A.push[i].y += dy * k; A.push[i].z += dz * k;
+          qb.x -= dx * k; qb.y -= dy * k; qb.z -= dz * k;
+        }
+      }
+    }
+  }
+  for (const p of list) {
+    // smooth the pushes along the strand (a few blur passes), then add them to the centre line
+    for (let pass = 0; pass < 3; pass++) for (let k = 1; k < NS - 1; k++) p.push[k].lerp(_d.copy(p.push[k - 1]).add(p.push[k + 1]).multiplyScalar(.5), .5);
+    for (let i = 0; i <= NU; i++) {
+      const f = i / STEP, k = Math.min(NS - 2, Math.floor(f)), t = Math.min(1, f - k);
+      p.c[i].add(_d.copy(p.push[k]).lerp(p.push[k + 1], t));
+    }
+  }
+}
+
+function finishStrand(p) {
+  const g = p.g, q = p.q, _c = p.c, _t = p.t, _b = p.b, _n = p.n, tmp = V();
+  // 2. real tangents (with the lift), the strand's normal, and the twist
   for (let i = 0; i <= NU; i++) {
     const a = _c[Math.max(0, i - 1)], b = _c[Math.min(NU, i + 1)];
     _t[i].subVectors(b, a).normalize();
@@ -291,7 +338,7 @@ function buildPlate(g, q, azimuth) {
   // 3. the two faces: cupped across, thicker along the rolled hem
   const pos = g.attributes.position.array, wid = g.attributes.aW.array, nTop = (NU + 1) * (NV + 1);
   for (let i = 0; i <= NU; i++) {
-    const u = i / NU, w = halfWidth(u, q);
+    const w = p.hw[i];
     for (let j = 0; j <= NV; j++) {
       const v = j / NV * 2 - 1, av = Math.abs(v);
       const hemK = sstep(.8, 1, av);
@@ -312,6 +359,7 @@ function buildPlate(g, q, azimuth) {
   g.computeBoundingSphere();
   // 4. for the particle look: the top face (position + outward normal) as a texture the denim points read from,
   //    and a dark backing sheet just under the cloth, so the plate blocks the core behind it
+  const surf_ = p.dots.visible ? p.surf : null;
   if (!surf_) return;
   const nrm = g.attributes.normal.array, bp = surf_.back.attributes.position.array;
   for (let k = 0; k < nTop; k++) {
@@ -326,7 +374,6 @@ function buildPlate(g, q, azimuth) {
   surf_.back.attributes.position.needsUpdate = true;
   surf_.back.computeBoundingSphere();
 }
-let surf_ = null;   // the plate being built's particle-look buffers (set by the frame loop)
 
 // ---------------------------------------------------------------- denim + stitches, drawn from fabric coordinates
 const plateMat = new THREE.ShaderMaterial({
@@ -556,8 +603,10 @@ function makePlate(azimuth, order) {
   const dots = new THREE.Points(new THREE.BufferGeometry(), mat);
   dots.frustumCulled = false;
   root.add(dots);
+  const arr = n => Array.from({ length: n }, () => V());
   plates.push({ mesh: m, g, azimuth, order, phase: Math.random() * 6.28,
-    surf: { pos, nrm, posTex, nrmTex, back }, backMesh, dots, cut: '' });
+    surf: { pos, nrm, posTex, nrmTex, back }, backMesh, dots, cut: '',
+    c: arr(NU + 1), t: arr(NU + 1), b: arr(NU + 1), n: arr(NU + 1), hw: new Float32Array(NU + 1), push: arr(NS) });
 }
 // the points depend on the plate's outline (Cut sliders): rebuild them when it changes
 function refreshDots(p, q) {
@@ -567,8 +616,37 @@ function refreshDots(p, q) {
   p.dots.geometry.dispose();
   p.dots.geometry = platePoints(q, p.order + 1);
 }
-const N_SPIRAL = 9;
-for (let i = 0; i < N_SPIRAL; i++) makePlate(i / N_SPIRAL * Math.PI * 2 + 2.1, i);
+// The strands, traced from the concept images (31 Idle, 30 Off): eight ribbons of different length, width, lean and
+// bend, unevenly spread round the ball, each starting behind its edge and bending in towards the core without ever
+// reaching it. Each value is a change from the sliders: az = where round the ball (degrees), len/wid/curl = times,
+// base/lean = degrees added, twist/tip = added. `delay` is when it starts its move between states.
+const TRACE = [
+  { az:  12, len: 1.00, wid: 1.00, base:  0, lean:   0, curl: 1.00, twist:  .05, tip:  .00, delay: 0 },
+  { az:  61, len:  .80, wid:  .78, base: -7, lean:  10, curl: 1.18, twist: -.10, tip: -.12, delay: 3 },
+  { az: 103, len: 1.10, wid: 1.08, base:  8, lean:  -6, curl:  .88, twist:  .14, tip:  .06, delay: 6 },
+  { az: 152, len:  .90, wid:  .86, base: -3, lean:   5, curl: 1.06, twist:  .00, tip: -.05, delay: 1 },
+  { az: 201, len: 1.06, wid: 1.04, base:  5, lean: -10, curl:  .95, twist: -.07, tip:  .08, delay: 4 },
+  { az: 244, len:  .76, wid:  .72, base: -9, lean:  13, curl: 1.22, twist:  .16, tip: -.14, delay: 7 },
+  { az: 293, len: 1.00, wid:  .98, base:  2, lean:   0, curl: 1.00, twist: -.12, tip:  .00, delay: 2 },
+  { az: 337, len:  .88, wid:  .90, base: -4, lean:   7, curl: 1.10, twist:  .08, tip: -.06, delay: 5 },
+];
+const N_SPIRAL = TRACE.length;
+TRACE.forEach((t, i) => makePlate(t.az * Math.PI / 180, t.delay));
+// a fixed random offset per strand, scaled by the Variation slider
+const JIT = TRACE.map((t, i) => { const r = rng(i * 31 + 7); return { az: r() * 2 - 1, len: r() * 2 - 1, wid: r() * 2 - 1, lean: r() * 2 - 1, curl: r() * 2 - 1, tip: r() * 2 - 1 }; });
+function strandParams(q, i, clock) {
+  const t = TRACE[i], j = JIT[i], v = P.variation;
+  if (!document.getElementById('spiral').checked) return { q, az: TRACE[0].az * Math.PI / 180 };   // one strand: the sliders as they are
+  q.length *= t.len * (1 + .15 * v * j.len);
+  q.width *= t.wid * (1 + .2 * v * j.wid);
+  q.baseAng += t.base;
+  q.lean += t.lean + 12 * v * j.lean;
+  q.curl *= t.curl * (1 + .2 * v * j.curl);
+  q.twist += t.twist;
+  q.tipCurl += t.tip + .15 * v * j.tip;
+  const az = (t.az + 18 * v * j.az + 22 * P.drift * Math.sin(clock * .06 + i * 1.7)) * Math.PI / 180;
+  return { q, az };
+}
 const lookSel = document.getElementById('lookSel');
 function showPlates() {
   const spiral = document.getElementById('spiral').checked, dots = lookSel.value === 'particles';
@@ -638,22 +716,28 @@ function frame(now) {
     if (playing.length) { goTo(playing.shift()); nextAt = clock + 2.4; }
     else playing = null;
   }
-  // the sliders show plate 0; with the spiral on, each later plate starts its move a little later
-  for (const p of plates) {
-    if (!p.on) continue;
+  // the sliders show the first strand; with all strands on, each starts its move at its own moment
+  const live = [];
+  plates.forEach((p, i) => {
+    if (!p.on) return;
     Object.assign(q, P);
     if (tween) {
       const k = ease(Math.min(1, Math.max(0, (clock - tween.t0 - p.order * tween.stagger) / tween.dur)));
       for (const key in tween.to) q[key] = tween.from[key] + (tween.to[key] - tween.from[key]) * k;
     }
-    // breathing and a little fabric sway, different for each plate
-    const br = Math.sin(clock * 1.25) * q.breath;
+    const sp = strandParams(q, i, clock);
+    // breathing and a little fabric sway, each strand in its own rhythm
+    const br = Math.sin(clock * 1.25 + p.phase * .5) * q.breath;
     q.open = Math.max(0, q.open + br * .045);
     q.twist += Math.sin(clock * .7 + p.phase) * .04;
     q.tipCurl += Math.sin(clock * .9 + p.phase * 1.7) * .05;
-    surf_ = p.dots.visible ? p.surf : null;
-    buildPlate(p.g, q, p.azimuth);
-    if (p.dots.visible) refreshDots(p, q);
+    walkStrand(p, q, sp.az);
+    live.push(p);
+  });
+  if (live.length > 1) relaxStrands(live, P.gap);
+  for (const p of live) {
+    finishStrand(p);
+    if (p.dots.visible) refreshDots(p, p.q);
   }
   if (tween) {
     const kAll = (clock - tween.t0 - (N_SPIRAL - 1) * tween.stagger) / tween.dur;
