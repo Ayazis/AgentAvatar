@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rosie concepts: 34 impressions</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0d0b12; color: #e8e3ef; font: 15px/1.5 system-ui, sans-serif; }
+  header { max-width: 1200px; margin: 0 auto; padding: 32px 24px 8px; }
+  h1 { margin: 0 0 6px; font-size: 24px; font-weight: 600; }
+  header p { margin: 0; color: #a69fb3; max-width: 70ch; }
+  main { max-width: 1200px; margin: 0 auto; padding: 24px; display: grid; gap: 24px;
+         grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+  figure { margin: 0; background: #16131d; border: 1px solid #2a2533; border-radius: 10px; overflow: hidden; }
+  img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; cursor: zoom-in; }
+  figcaption { padding: 12px 14px 14px; }
+  .t { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+  .fit { color: #d9b36c; letter-spacing: 1px; }
+  .use { margin-top: 4px; color: #b8b0c6; font-size: 14px; }
+  dialog { padding: 0; border: 0; background: transparent; max-width: 92vw; max-height: 92vh; }
+  dialog::backdrop { background: rgba(0,0,0,.85); }
+  dialog img { width: min(92vw, 92vh); cursor: zoom-out; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Rosie concepts: 34 impressions</h1>
+  <p>Each from its own new ChatGPT chat. 01–13 are free art directions; 14–21 are code-based, each built around a
+    real-time WebGL technique; 22–29 are code-based plus a reference image from the research, to make her feminine; 30–33 combine your picks, one image per state.
+    Stars show how much each could give
+    Rosie. The prompts and notes are in <a href="prompts.md">prompts.md</a> and <a href="README.md">README.md</a>.</p>
+</header>
+<main id="grid"></main>
+<dialog id="big"><img alt=""></dialog>
+<script>
+const C = [
+  ["01-ink-in-water", "Ink in Water", 2, "No shell: a volumetric fluid with gold-lit edges. Risk: generic smoke."],
+  ["02-murmuration", "Murmuration", 3, "Particles become tiny folded triangles that flock; the shape is only a moment."],
+  ["03-the-mobile", "The Mobile", 3, "Asymmetric balance structure with a pearl core. Idle sways, Working spins."],
+  ["04-siphonophore", "Siphonophore", 2, "Glowing bells on a spine, each pulsing in its own rhythm."],
+  ["05-string-figure", "String Figure", 3, "One luminous thread between pins; a state change re-strings the figure."],
+  ["06-molten-glass", "Molten Glass", 2, "A material more than a form: translucent, heat-lit, dripping."],
+  ["07-cocoon", "Cocoon", 3, "Silk wound around a warm light; Working unwinds the threads."],
+  ["08-cymatics", "Cymatics", 3, "Particles settle on standing-wave lines; activity picks the pattern."],
+  ["09-tiny-weather", "Tiny Weather", 1, "Storm sphere with aurora and ice ring. Closest to a fantasy orb."],
+  ["10-paper-pop-up", "Paper Pop-up", 3, "Flat to 3D unfolding as Off to Working; code symbols cut in."],
+  ["11-living-code-line", "Living Code Line", 2, "One glowing line made of code glyphs, looping like a signature."],
+  ["12-bismuth-geode", "Bismuth Geode", 3, "Off is a closed rock; Working cracks it open to glowing crystal steps."],
+  ["13-murmuration-from-rosie", "Murmuration, from today's Rosie", 3, "Prompted with a screenshot of Rosie: four stitched denim plates stay, the rest of the shell flocks as triangles."],
+  ["14-turing-skin", "Turing Skin (code)", 2, "Reaction-diffusion on a sphere: slow growth at Idle, fast reaction at Working."],
+  ["15-metaball-core", "Metaball Core (code)", 2, "Raymarched SDF blobs. Better as a liquid core than as all of her."],
+  ["16-voronoi-shell", "Voronoi Shell (code)", 3, "Plates as Voronoi shards with glowing seams; Working explodes the shell."],
+  ["17-strange-attractor", "Strange Attractor (code)", 2, "GPU particles with trails along an attractor; needs a core to feel like her."],
+  ["18-cloth-ribbons", "Cloth Ribbons (code)", 3, "Translucent verlet ribbons orbiting a small bright core."],
+  ["19-growth", "Growth (code)", 2, "Branching filaments with travelling sparks; Working grows outward."],
+  ["20-harmonograph", "Harmonograph (code)", 3, "Oscillator line bands wrapping a soft core; precession as breathing."],
+  ["21-scale-field", "Scale Field (code)", 3, "Thousands of instanced sequin scales tilting with a travelling wave."],
+  ["22-silk-veil", "Silk Veil (code + ref)", 2, "One translucent verlet veil drifting around a soft core; best as a layer."],
+  ["23a-unfolding-canopies", "Unfolding Canopies, open (code + ref)", 3, "Translucent silk petals around a light. The open state: Working."],
+  ["23b-unfolding-canopies-closed", "Unfolding Canopies, closed (code + ref)", 3, "The same idea, more closed: Idle."],
+  ["24-mechanical-bloom", "Mechanical Bloom (code + ref)", 3, "Ribbed satin petals around a filigree core of wire stamens."],
+  ["25-pearl-scales", "Pearl Scales (code + ref)", 3, "Iridescent pearl scales swirling into a sphere like feathers."],
+  ["26-leaf-veins", "Leaf Veins (code + ref)", 2, "Translucent leaf plates with glowing veins and travelling sparks."],
+  ["27-dancing-ribbons", "Dancing Ribbons (code + ref)", 2, "Silk ribbons swirling around a bright core; close to 18."],
+  ["28-moon-jelly", "Moon Jelly (code + ref)", 1, "A beautiful translucent bell, but a jellyfish rather than Rosie."],
+  ["29-stitched-shards", "Stitched Shards (code + ref)", 3, "Curved denim plates with sashiko stitching around a glowing core. Closest to today's Rosie."],
+  ["30-combined-off", "Combined: Off", 3, "Your picks combined. Closed stitched denim spiral, a faint ember, one wisp of smoke."],
+  ["31-combined-idle", "Combined: Idle", 3, "Plates loosely closed, veined silk glowing through, strands wrapping her, plum smoke."],
+  ["32-combined-waking", "Combined: Waking", 3, "Plates part one by one, the first leaf-shaped silk petals push out."],
+  ["33-combined-working", "Combined: Working", 3, "Full bloom: plates as an outer ring, veined silk rose around a bright core."],
+];
+const grid = document.getElementById("grid"), big = document.getElementById("big");
+for (const [file, name, fit, use] of C) {
+  const f = document.createElement("figure");
+  f.innerHTML = `<img src="images/${file}.png" alt="${name}" loading="lazy">
+    <figcaption><div class="t"><span>${file.slice(0, 2)} · ${name}</span><span class="fit">${"★".repeat(fit)}</span></div>
+    <div class="use">${use}</div></figcaption>`;
+  f.querySelector("img").onclick = () => { big.querySelector("img").src = `images/${file}.png`; big.showModal(); };
+  grid.append(f);
+}
+big.onclick = () => big.close();
+</script>
+</body>
+</html>
