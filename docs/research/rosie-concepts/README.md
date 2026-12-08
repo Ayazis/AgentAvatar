@@ -41,6 +41,15 @@ the spiral layout of today's shell; the silk petals, strands and smoke are new l
   set of numbers (curl, twist, taper, tip, width, openness) that can change every frame, so they can morph between
   the states.
 
+### After the plate morph test (versions/plate-morph.html)
+
+- **Morphing works** in code, well enough.
+- **The look doesn't yet:** nowhere near the concept images or Rosie's current denim. What the images have and the
+  test lacks: real fabric texture, padded (cushion-like) plates with a thick seam, light and shadow between the
+  plates, bloom on edges and stitches.
+- **Light from the top:** the concept images have a clean **white light from above** that catches the tops of the
+  plates, on top of the warm core lighting them from inside. Keep both in any look pass.
+
 ---
 
 ## Round 1: 12 out-of-the-box impressions
