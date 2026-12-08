@@ -135,6 +135,7 @@ const STRANDS = [
   ['gap',       'Gap',        0, .3, .005, .12],
   ['variation', 'Variation',  0, 1, .01, 0],
   ['drift',     'Drift',      0, 1, .01, .3],
+  ['sAmt',      'S-curves',   0, 1.5, .01, 1],
 ];
 const LOOK = [
   ['top',     'Top light',  0, 2, .01, .9],
@@ -283,7 +284,9 @@ function walkStrand(p, q, azimuth) {
     p.hw[i] = halfWidth(u, q);
     if (i < NU) {
       // the tip curls on sideways (along the spiral) as well as up or in
-      T.applyAxisAngle(N, (q.curl - Math.max(0, q.tipCurl) * 2.4 * s) * ds);
+      // the bend along the strand: a simple arc (sCurve 0) or an S that turns back the other way towards the tip
+      const bend = q.curl * (1 - 2 * (q.sCurve || 0) * sstep(.38, .72, u));
+      T.applyAxisAngle(N, (bend - Math.max(0, q.tipCurl) * 2.4 * s) * ds);
       surf.addScaledVector(T, ds).setLength(R0);
       N.copy(surf).normalize();
       T.addScaledVector(N, -T.dot(N)).normalize();
@@ -619,16 +622,17 @@ function refreshDots(p, q) {
 // The strands, traced from the concept images (31 Idle, 30 Off): eight ribbons of different length, width, lean and
 // bend, unevenly spread round the ball, each starting behind its edge and bending in towards the core without ever
 // reaching it. Each value is a change from the sliders: az = where round the ball (degrees), len/wid/curl = times,
-// base/lean = degrees added, twist/tip = added. `delay` is when it starts its move between states.
+// base/lean = degrees added, twist/tip = added, s = how much of an S (0 = a simple arc, 1 = turns fully back towards
+// the tip). `delay` is when it starts its move between states.
 const TRACE = [
-  { az:  12, len: 1.00, wid: 1.00, base:  0, lean:   0, curl: 1.00, twist:  .05, tip:  .00, delay: 0 },
-  { az:  61, len:  .80, wid:  .78, base: -7, lean:  10, curl: 1.18, twist: -.10, tip: -.12, delay: 3 },
-  { az: 103, len: 1.10, wid: 1.08, base:  8, lean:  -6, curl:  .88, twist:  .14, tip:  .06, delay: 6 },
-  { az: 152, len:  .90, wid:  .86, base: -3, lean:   5, curl: 1.06, twist:  .00, tip: -.05, delay: 1 },
-  { az: 201, len: 1.06, wid: 1.04, base:  5, lean: -10, curl:  .95, twist: -.07, tip:  .08, delay: 4 },
-  { az: 244, len:  .76, wid:  .72, base: -9, lean:  13, curl: 1.22, twist:  .16, tip: -.14, delay: 7 },
-  { az: 293, len: 1.00, wid:  .98, base:  2, lean:   0, curl: 1.00, twist: -.12, tip:  .00, delay: 2 },
-  { az: 337, len:  .88, wid:  .90, base: -4, lean:   7, curl: 1.10, twist:  .08, tip: -.06, delay: 5 },
+  { az:  12, len: 1.00, wid: 1.00, base:  0, lean:   0, curl: 1.00, twist:  .05, tip:  .00, s: 0.0, delay: 0 },
+  { az:  61, len:  .80, wid:  .78, base: -7, lean:  10, curl: 1.25, twist: -.10, tip: -.12, s: 0.9, delay: 3 },
+  { az: 103, len: 1.10, wid: 1.08, base:  8, lean:  -6, curl: 0.75, twist:  .14, tip:  .06, s: 0.0, delay: 6 },
+  { az: 152, len:  .90, wid:  .86, base: -3, lean:   5, curl: 1.10, twist:  .00, tip: -.05, s: 0.5, delay: 1 },
+  { az: 201, len: 1.06, wid: 1.04, base:  5, lean: -10, curl: 0.85, twist: -.07, tip:  .08, s: 0.0, delay: 4 },
+  { az: 244, len:  .76, wid:  .72, base: -9, lean:  13, curl: 1.30, twist:  .16, tip: -.14, s: 1.0, delay: 7 },
+  { az: 293, len: 1.00, wid:  .98, base:  2, lean:   0, curl: 0.70, twist: -.12, tip:  .00, s: 0.2, delay: 2 },
+  { az: 337, len:  .88, wid:  .90, base: -4, lean:   7, curl: 1.15, twist:  .08, tip: -.06, s: 0.7, delay: 5 },
 ];
 const N_SPIRAL = TRACE.length;
 TRACE.forEach((t, i) => makePlate(t.az * Math.PI / 180, t.delay));
@@ -642,6 +646,7 @@ function strandParams(q, i, clock) {
   q.baseAng += t.base;
   q.lean += t.lean + 12 * v * j.lean;
   q.curl *= t.curl * (1 + .2 * v * j.curl);
+  q.sCurve = t.s * P.sAmt;
   q.twist += t.twist;
   q.tipCurl += t.tip + .15 * v * j.tip;
   const az = (t.az + 18 * v * j.az + 22 * P.drift * Math.sin(clock * .06 + i * 1.7)) * Math.PI / 180;
