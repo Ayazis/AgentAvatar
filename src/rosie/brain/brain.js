@@ -10,7 +10,7 @@ import { STATES, STATE_KEYS, PARAMS, GROUP_OFF, RESPONSES, DRIVERS, rxKey, tempo
 const smooth = v => v * v * (3 - 2 * v);
 const smoother = v => v * v * v * (v * (v * 6 - 15) + 10);   // eases in and out, softer at both ends than smooth
 const TAP_RISE = 1.4, TAP_FALL = 2.6;                           // seconds
-const GLIDE = { open: 1.6 };                                    // how fast each value glides to a new state (default 1.3)
+const GLIDE = { denimOpen: 1.6 };                                    // how fast each value glides to a new state (default 1.3)
 const SNAP = Object.fromEntries(STATE_KEYS.map(k => [k, (PARAMS[k].max - PARAMS[k].min) * 1e-4]));
 
 /** Breathing: a slower in, a longer softer out, running -1 .. 1 (times Depth). It nearly stops when she is off. */

@@ -6,8 +6,7 @@
 //  - Hem rays (both): the hot hems alone, smeared outward, so streaks run on from the plate edges. Follow core light
 //    weights each bit of hem by the core's light escaping beside it (the volume rays, or the screen rays' source).
 import * as THREE from 'three';
-import { WALLS_GLSL } from '../world/shell.js';
-import { MAX_PLATES } from '../world/plates.js';
+import { CLOTH_GLSL } from '../world/cloth.js';
 
 const FULLSCREEN_VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
 const quad = material => { const s = new THREE.Scene(); s.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material)); return s; };
@@ -30,30 +29,17 @@ const OCT_GLSL = `
 
 const VIS_FRAG = `
   varying vec2 vUv;
-  ${WALLS_GLSL}
-  uniform float uPlateCos[MAX_PLATES];
+  ${CLOTH_GLSL}
   uniform float uOpacity, uSoft;
   ${OCT_GLSL}
+  // for each direction out of the core: how much light gets through the denim (rgb) and how far out the cloth is (a)
   void main(){
     vec3 u = octDecode(vUv);
-    vec3 T = vec3(1.); float hit = 1., best = 0.;
-    for (int i = 0; i < MAX_PLATES; i++) {
-      if (i >= uPlateCount) break;
-      mat4 M = plateIn(i);
-      float k = length(M[0].xyz);                       // the plate's frame is scaled by 1 / Shell size
-      vec3 a = M[3].xyz, d = mat3(M) * u / k;
-      float b = dot(a, d), c = dot(a, a) - 1., disc = b * b - c;
-      if (disc < 0.) continue;
-      float t = -b + sqrt(disc);
-      if (t <= 0.) continue;
-      vec3 s = a + d * t;
-      if (dot(s, plateC(i)) < uPlateCos[i]) continue;
-      float cov = smoothstep(-.004 - .05 * uSoft, .03 + .12 * uSoft, plateMargin(s, i));
-      if (cov <= 0.) continue;
-      T *= 1. - cov * mix(vec3(.72, .62, .45), vec3(1.), uOpacity);
-      if (cov > best) { best = cov; hit = t / k; }
-    }
-    gl_FragColor = vec4(T, hit);
+    vec3 l = normalize(mat3(uClothIn) * u);
+    vec4 s = clothAt(l);
+    float cov = uClothOn > .5 ? smoothstep(-.012 - .06 * uSoft, .03 + .12 * uSoft, s.b) : 0.;
+    vec3 T = vec3(1.) - cov * mix(vec3(.72, .62, .45), vec3(1.), uOpacity);
+    gl_FragColor = vec4(T, (cov > 0. ? s.g : 1.2) * uClothS);
   }`;
 
 const MARCH_FRAG = `
@@ -183,7 +169,7 @@ export class Rays {
     this.visRT = rt(MAP_SIZE, MAP_SIZE, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
     this.volumeRT = rt(); this.occRT = rt(); this.hemRT = rt(); this.raysRT = rt();
     this.visMaterial = new THREE.ShaderMaterial({
-      uniforms: { ...shell.uniforms, uPlateCos: { value: new Array(MAX_PLATES).fill(1) }, uOpacity: { value: 1 }, uSoft: { value: .5 } },
+      uniforms: { ...shell.uniforms, uOpacity: { value: 1 }, uSoft: { value: .5 } },
       depthTest: false, depthWrite: false, vertexShader: FULLSCREEN_VERT, fragmentShader: VIS_FRAG,
     });
     this.march = new THREE.ShaderMaterial({
@@ -202,7 +188,7 @@ export class Rays {
       depthTest: false, depthWrite: false, vertexShader: FULLSCREEN_VERT, fragmentShader: SMEAR_FRAG,
     });
     this.scenes = { vis: quad(this.visMaterial), march: quad(this.march), source: quad(this.source), smear: quad(this.smear) };
-    shell.onBuild.add(s => { const cos = this.visMaterial.uniforms.uPlateCos.value; s.plates.slice(0, MAX_PLATES).forEach((p, i) => cos[i] = Math.cos(Math.min(Math.PI, p.alpha + .06))); });
+    this.shell = shell;
     this._m = new THREE.Matrix4();
   }
 
@@ -220,7 +206,7 @@ export class Rays {
     s.uHemGain.value = v.hemRays * .52;
     s.uFollow.value = v.hemFollow ?? 0;
     s.tCore.value = this.model ? this.volumeRT.texture : this.occRT.texture; s.uCoreK.value = this.model ? 2.5 : 1.5;
-    m.uS.value = v.shellSize; m.uSoft.value = v.raySoft; m.uGain.value = (this.model ? v.rays : 0) * .55; m.uLen.value = v.rayLength; m.uOpacity.value = opacity;
+    m.uS.value = 1.18 * this.shell.scale;   // where the denim is, in orb units m.uSoft.value = v.raySoft; m.uGain.value = (this.model ? v.rays : 0) * .55; m.uLen.value = v.rayLength; m.uOpacity.value = opacity;
     this.visMaterial.uniforms.uSoft.value = v.raySoft; this.visMaterial.uniforms.uOpacity.value = opacity;
     this.source.uniforms.uRayAmount.value = v.rayAmount;
   }

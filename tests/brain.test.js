@@ -34,21 +34,21 @@ describe('settings', () => {
   it('start from the defaults, and keep what is set', () => {
     const store = memory(), s = new Settings(store);
     expect(s.target.core).toBe(STATE_DEFAULTS.idle.core);
-    s.set('core', 2); s.set('count', 12);
+    s.set('core', 2); s.set('denimLength', 2);
     const again = new Settings(store);
     expect(again.presets.idle.core).toBe(2);
-    expect(again.build.count).toBe(12);
+    expect(again.build.denimLength).toBe(2);
   });
   it('keep values in range and drop unknown keys', () => {
-    const s = sanitize({ version: 1, presets: { idle: { core: 99, nonsense: 3 } }, build: { count: -4, shape: 99 } });
+    const s = sanitize({ version: 1, presets: { idle: { core: 99, nonsense: 3 } }, build: { denimLength: -4, denimStitchColour: 99 } });
     expect(s.presets.idle.core).toBe(PARAMS.core.max);
     expect('nonsense' in s.presets.idle).toBe(false);
-    expect(s.build.count).toBe(0);
-    expect(s.build.shape).toBe(BUILD_DEFAULTS.shape);   // not one of its options
+    expect(s.build.denimLength).toBe(PARAMS.denimLength.min);
+    expect(s.build.denimStitchColour).toBe(BUILD_DEFAULTS.denimStitchColour);   // not one of its options
   });
   it('carry v1 settings over: breathing becomes responses, ticks become burst responses, screen rays become Low', () => {
     const v1 = { presets: { idle: { core: 1.8, breathCore: 2, flowBreath: 1.2, ribWidth: 1.4 } },
-                 tune: { count: 12, rayModel: 0, flareOn: { core: true, energy: false }, shellMaterial: 2 } };
+                 tune: { backdrop: 2, rayModel: 0, flareOn: { core: true, energy: false }, shellMaterial: 2 } };
     const s = new Settings(memory({ 'rosie-particle-orb-presets-v4': JSON.stringify(v1) }));
     expect(s.imported).toBe(true);
     expect(s.presets.idle.core).toBe(1.8);
@@ -56,7 +56,7 @@ describe('settings', () => {
     expect(s.presets.idle[rxKey('air', 'breath')]).toBeCloseTo(2);
     expect(s.presets.idle.ribWidthMin).toBe(1.4);
     expect(s.presets.idle[rxKey('energy', 'burst')]).toBe(0);
-    expect(s.build.count).toBe(12);
+    expect(s.build.backdrop).toBe(2);
     expect(s.build.quality).toBe(2);
     expect(fromV1(v1).build.shellMaterial).toBeUndefined();
   });

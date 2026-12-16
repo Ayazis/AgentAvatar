@@ -7,7 +7,8 @@
 // Coordinates are plate-morph's own: the shell is about 1.2 across, z points at the viewer. The group is scaled to
 // Rosie's stage by the caller. Everything here writes 0 to alpha (the stage reads alpha as extra plate bloom).
 import * as THREE from 'three';
-import { ADDITIVE, LAYER } from './common.js';
+import { ADDITIVE, LAYER, HIDE_GLSL } from './common.js';
+import { plateViewMaterial } from './plates.js';
 
 const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
@@ -16,7 +17,8 @@ function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let
 const SHADOW_LAYER = 1;
 const TIED = true;
 
-// ---------------------------------------------------------------- parameters (plate-morph's slider defaults)
+// ---------------------------------------------------------------- parameters (plate-morph's slider defaults; the Tune
+// panel's Denim page sets them every frame, see update)
 const P = {
   // cut
   length: 1.15, width: .42, taper: 1.35, tipLen: .5, baseAng: 82, lean: 20, thick: .028, hem: .6,
@@ -32,6 +34,12 @@ export const DENIM_STATES = {
   working: { open: .45, curl: 1.5, tipCurl: .2,   twist: 0,   cup: .3,  core: .95, breath: .78 },
 };
 const SHAPE_KEYS = Object.keys(DENIM_STATES.idle);
+// the Tune panel's keys (brain/schema.js, Denim page) for each parameter
+const STATE_MAP = { growth: 'denimGrowth', softness: 'denimSoftness', tempo: 'denimTempo', gap: 'denimGap', variation: 'denimVariation', drift: 'denimDrift' };
+const SHAPE_MAP = { open: 'denimOpen', curl: 'denimCurl', tipCurl: 'denimTipCurl', twist: 'denimTwist', cup: 'denimCup', core: 'denimLight', breath: 'denimBreath' };
+const BUILD_MAP = { length: 'denimLength', width: 'denimWidth', taper: 'denimTaper', tipLen: 'denimTipLen', baseAng: 'denimBaseAng', lean: 'denimLean',
+  thick: 'denimThick', hem: 'denimHem', top: 'denimTop', gain: 'denimGain', twill: 'denimTwill', sheen: 'denimSheen', rim: 'denimRim',
+  stitchLen: 'denimStitchLen', stitch: 'denimStitch', white: 'denimStitchColour' };
 
 // When each panel starts its move between states, and a fixed random offset per panel (scaled by Variation)
 const DELAY = [0, 3, 6, 1, 4, 7, 2, 5];
@@ -135,7 +143,7 @@ const PETAL_VERT = SHELL_GLSL + `
   }`;
 const PETAL_FRAG = `
   varying vec3 eye; varying vec2 leaf; varying float seed;
-  uniform float layer,uTime,uCore,uPower;
+  uniform float layer,uTime,uCore,uPower,uFlower;
   float line(float d,float w){ float aa=max(.0001,fwidth(d)); return (1.-smoothstep(0.,w+aa,abs(d)))*w/(w+.45*aa); }
   void main(){
     float u=leaf.x,v=leaf.y;
@@ -160,7 +168,7 @@ const PETAL_FRAG = `
     float awake=smoothstep(.12,.48,uCore);
     c=mix(vec3(.39,.30,.48)*dot(c,vec3(.4,.45,.15)),c,awake);
     float transmission=mix(.92,.43*smoothstep(.32,.77,u),veil);
-    gl_FragColor=vec4(c*uCore*uPower*(.84-.065*layer)*smoothstep(.05,.49,u)*transmission,0.);
+    gl_FragColor=vec4(c*uCore*uPower*uFlower*(.84-.065*layer)*smoothstep(.05,.49,u)*transmission,0.);
   }`;
 
 const CLOTH_VERT = `
@@ -265,6 +273,26 @@ const CLOTH_FRAG = `
     gl_FragColor=vec4(c*uPower,0.);
   }`;
 
+// The hem mask (the stage's hem rays): the bound rims, in stretches Amount lets through, only in front of the core and
+// not behind other cloth
+const HEM_VERT = `
+  varying float vSeed, vDepth; varying vec4 vClip;
+  void main(){
+    vec4 mv = modelViewMatrix * vec4(position, 1.);
+    vSeed = dot(position, vec3(12.9, 7.8, 9.1)); vDepth = -mv.z;
+    gl_Position = vClip = projectionMatrix * mv;
+  }`;
+const HEM_FRAG = `
+  uniform float uPower, uHemAmount, uCoreDepth, uHemLight;
+  varying float vSeed, vDepth; varying vec4 vClip;
+  ${HIDE_GLSL}
+  void main(){
+    if (vDepth > uCoreDepth) discard;
+    float g = .5 + .5 * sin(vSeed * 3.7 + sin(vSeed * 1.3) * 2.);
+    float on = smoothstep(1. - uHemAmount - .08, 1. - uHemAmount + .08, g);
+    gl_FragColor = vec4(vec3(1., .38, .07) * 1.1 * uPower * uHemLight * on * (1. - plateHide(vClip, vDepth)), 1.);
+  }`;
+
 // an opaque material that leaves alpha at 0 (the stage reads alpha as extra plate bloom)
 const noAlpha = m => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace(/}\s*$/, ' gl_FragColor.a = 0.; }'); }; return m; };
 // blending that leaves the target's alpha as it is
@@ -278,17 +306,21 @@ export class Denim {
   group = new THREE.Group();
   /** Lights for the bound rims (standard materials): add these to the scene. */
   lights = [];
-  #clock = 0; #phase = 0; #state = 'idle';
+  #clock = 0; #phase = 0;
   #shellLimits = { value: new THREE.Vector2() };
   #unfurl = { value: 0 };
 
   /**
-   * @param viewMaterial  the stage's plate-view material (render/plates.js), so the denim hides what is behind it
-   * @param textureUrl    the indigo twill swatch
+   * @param G           the globals (see common.js): the hem mask hides behind the cloth through the plate view
+   * @param textureUrl  the indigo twill swatch
    */
-  constructor(viewMaterial, textureUrl) {
-    this.viewMaterial = viewMaterial;
-    this.base = { uTime: { value: 0 }, uCore: { value: .5 }, uPower: { value: 1 }, shellLimits: this.#shellLimits };
+  constructor(G, textureUrl) {
+    this.viewMaterial = plateViewMaterial();
+    this.params = { ...P };
+    this.base = { uTime: { value: 0 }, uCore: { value: .5 }, uPower: { value: 1 }, uFlower: { value: 1 }, shellLimits: this.#shellLimits };
+    this.hemUniforms = { ...G, uPower: this.base.uPower, uHemAmount: { value: 1 }, uCoreDepth: { value: 1 }, uHemLight: { value: 1 } };
+    this.hemMaterial = new THREE.ShaderMaterial({ uniforms: this.hemUniforms, vertexShader: HEM_VERT, fragmentShader: HEM_FRAG,
+      side: THREE.DoubleSide, ...ADDITIVE, depthTest: false, depthWrite: false, transparent: true });
 
     // the shadow map: the panels seen from the softbox
     this.keyCamera = new THREE.OrthographicCamera(-1.85, 1.85, 1.85, -1.85, .1, 10);
@@ -403,10 +435,12 @@ export class Denim {
     geo.setIndex(indices);
     const rim = new THREE.Mesh(geo, this.bindingMat);
     rim.frustumCulled = false;
-    mesh.add(lining, rim);
+    const hem = new THREE.Mesh(geo, this.hemMaterial);
+    hem.layers.set(LAYER.hems); hem.frustumCulled = false;
+    mesh.add(lining, rim, hem);
     return (vertices, thickness) => {
       const scale = 1 - thickness * .63;
-      lining.visible = rim.visible = thickness > 0;
+      lining.visible = rim.visible = hem.visible = thickness > 0;
       lining.scale.setScalar(scale);
       for (let k = 0; k < border.length; k++) {
         const n = border[k] * 3, x = vertices[n], y = vertices[n + 1], z = vertices[n + 2];
@@ -482,7 +516,7 @@ export class Denim {
     const lint = this.#makeLint(index);
     mesh.add(lint.lines);
     this.#view(mesh);
-    return { mesh, sections, lint, binding, lag: this.#makeDrapeLag() };
+    return { mesh, sections, lint, binding, lag: this.#makeDrapeLag(), kick: 0, kickV: 0, rock: 0, rockV: 0, k: (index * .618) % 1, k2: (index * .382 + .2) % 1 };
   }
 
   // ---------------------------------------------------------------- the knot: one denim binding over the gathered ends
@@ -531,7 +565,7 @@ export class Denim {
 
   #animateKnot(time) {
     const { value, gather } = this.responses[0], T = this.tension;
-    const open = sstep(.04, .45, value.open), energy = P.growth * value.breath, breath = energy * respiration(time - .4);
+    const open = sstep(.04, .45, value.open), energy = this.params.growth * value.breath, breath = energy * respiration(time - .4);
     T.turn = .32 * open + .12 * breath - .58 * gather;
     T.width = 1.03 - .12 * open - .47 * gather + .055 * breath;
     T.lift = .027 * open + .09 * gather + .019 * breath;
@@ -544,7 +578,7 @@ export class Denim {
 
   // ---------------------------------------------------------------- the drape
   #drape(i, q, time, dt) {
-    const { mesh, sections } = this.panels[i], pos = mesh.geometry.attributes.position;
+    const panel = this.panels[i], { mesh, sections } = panel, pos = mesh.geometry.attributes.position;
     const [, , start, mid, end, crown, dx, dy] = CUTS[i];
     const open = Math.max(0, (q.open - .08) / .37);
     const energy = q.growth * q.breath;
@@ -603,11 +637,11 @@ export class Denim {
         const rise = pucker + tuck * 3.55 + crown * (1 - 4 * t * t) * (.44 + q.cup * 1.75 + .25 * lift) + width * t * (q.twist - .05 + open * .18 + .2 * flex * u)
           + q.hem * 2.6 * Math.exp(-Math.abs(seam - 1.6) * .72) - q.thick * 145 * Math.exp(-seam * 1.12);
         const relief = rise * roundEnd * Math.min(1, width / 42) + flutter * 9 + give * 3.6 * Math.sin(ripple + v * 4.2);
-        const a = lane + travel * (.53 + .22 * (q.curl - 1.7)) + t * spread + .12 + (inner ? 0 : .48 * sstep(.43, 1, u) - .26 * pose)
+        const a = lane + panel.rock * .35 * u + travel * (.53 + .22 * (q.curl - 1.7)) + t * spread + .12 + (inner ? 0 : .48 * sstep(.43, 1, u) - .26 * pose)
           + release * (angle + .12 * Math.sin(6.28 * u + i) + .09 * flex + .25 * q.tipCurl * u * u);
         const pleat = (1 - release) * sstep(.035, .18, travel) * (.022 * Math.cos(t * 10 + i * .7 + travel * 4) + (inner ? -.021 : .021));
         const depthOffset = .07 * Math.tanh((.004 * relief + .00065 * z) / .07);
-        const radius = 1.18 + pleat + release * ((inner ? -.104 : .063) + depthOffset + .13 * open * u * u + .035 * lift * bend);
+        const radius = 1.18 + panel.kick * u + pleat + release * ((inner ? -.104 : .063) + depthOffset + .13 * open * u * u + .035 * lift * bend);
         const polar = travel - .29 * t * spread * Math.sin(travel);
         const ring = radius * Math.sin(polar);
         const px = ring * Math.cos(a), py = ring * Math.sin(a), pz = -radius * Math.cos(polar);
@@ -650,44 +684,65 @@ export class Denim {
     this.liningGlow.scale.setScalar(Math.min(1, this.#shellLimits.value.x / 1.015));
   }
 
-  /** Jump to a state's shape at once (no morph). */
-  snap(state) {
-    this.#state = state;
-    for (const r of this.responses) { r.gather = 0; Object.assign(r.value, DENIM_STATES[state]); for (const k of SHAPE_KEYS) r.velocity[k] = 0; }
+  /** Jump to a preset's shape at once, no morph (preset: a state's values, brain/settings.js). */
+  snap(preset) {
+    const to = Object.fromEntries(Object.entries(SHAPE_MAP).map(([k, key]) => [k, preset[key] ?? DENIM_STATES.idle[k]]));
+    for (const r of this.responses) { r.gather = 0; Object.assign(r.value, to); for (const k of SHAPE_KEYS) r.velocity[k] = 0; }
   }
 
   /**
-   * Advance and pose everything.
-   * @param dt     seconds
-   * @param state  'off' | 'idle' | 'working': the shape it morphs towards
-   * @param power  her brightness (0..1+), dims everything
+   * Advance and pose everything, from the frame's Denim values (brain/schema.js).
+   * @param F      the frame (see brain.js)
+   * @param waves  the air's shockwaves this frame ({ r, a }, see air.js): each panel is kicked as one passes it
+   * @param radius where the cloth is, in orb units (for the shockwaves)
    */
-  update(dt, state, power = 1) {
-    if (DENIM_STATES[state]) this.#state = state;
-    const target = DENIM_STATES[this.#state];
+  update(F, waves = [], radius = 1) {
+    const { v, b, mod } = F, dt = F.dt, Q = this.params;
+    for (const [k, key] of Object.entries(STATE_MAP)) if (v[key] !== undefined) Q[k] = v[key];
+    for (const [k, key] of Object.entries(BUILD_MAP)) if (b[key] !== undefined) Q[k] = +b[key];
+    const target = {};
+    for (const [k, key] of Object.entries(SHAPE_MAP)) target[k] = v[key] ?? DENIM_STATES.idle[k];
+    target.open = Math.max(0, target.open * (mod.openBoost ?? 1) + (mod.openPush ?? 0));   // the drivers part and open it
     this.#clock += dt;
-    this.#phase += dt * P.tempo * (.68 + .59 * this.responses[0].value.core) * (1 + .075 * Math.sin(this.#clock * .39));
+    this.#phase += dt * Q.tempo * F.tempo * (.68 + .59 * this.responses[0].value.core) * (1 + .075 * Math.sin(this.#clock * .39));
+    // shockwaves: each panel bounces out and rocks on its own springs as the ring passes the cloth
+    const wobble = v.wobble ?? 1;
+    for (const p of this.panels) {
+      for (const w of waves) {
+        const near = Math.exp(-(((w.r - radius) / .25) ** 2));
+        if (near > .02) { p.kickV += w.a * near * dt * 3.5 * wobble * (.7 + .6 * p.k); p.rockV += w.a * near * dt * 7 * wobble * (p.k2 - .5); }
+      }
+      p.kickV += (-30 * p.kick - 3.2 * p.kickV) * dt; p.kick += p.kickV * dt;
+      p.rockV += (-26 * p.rock - 2.6 * p.rockV) * dt; p.rock += p.rockV * dt;
+      p.kick = Math.max(-.05, Math.min(.25, p.kick)); p.rock = Math.max(-.4, Math.min(.4, p.rock));
+    }
     const q = {};
     this.panels.forEach((_, i) => {
       const shape = this.#follow(i, dt, target);
       if (i === 0) this.#animateKnot(this.#phase);
-      Object.assign(q, P, shape);
+      Object.assign(q, Q, shape);
       this.#drape(i, q, this.#phase, dt);
     });
     this.#updateShellLimits();
-    const core = this.responses[0].value.core;
+    const core = this.responses[0].value.core, power = Math.min(1.2, v.power / 1.6);   // tuned at Idle's brightness
     this.base.uCore.value = core;
     this.base.uPower.value = power;
+    this.base.uFlower.value = v.flowerBright ?? 1;
     this.#unfurl.value = sstep(0, .45, this.responses[0].value.open);
-    this.silk.rotation.z = .065 * this.#phase;
+    this.#spin += dt * .065 * (v.flowerSpin ?? 1) * Q.tempo * F.tempo * (.68 + .59 * core);
+    this.silk.rotation.z = this.#spin;
+    this.silk.visible = (v.flowerBright ?? 1) > 0;
     this.base.uTime.value = (this.#phase + .27) / 1.3;
-    this.lintMat.opacity = P.twill * (.42 + .5 * core) * Math.min(1, power);
+    this.lintMat.opacity = Q.twill * (.42 + .5 * core) * Math.min(1, power);
     const U = this.cloth.uniforms;
-    U.light.value = core; U.white.value = P.white;
-    U.weave.value = P.twill; U.roll.value = P.hem;
-    U.shine.value = P.sheen; U.rim.value = P.rim;
-    U.top.value = P.top; U.thread.value = P.stitch; U.stitchLen.value = P.stitchLen; U.gain.value = P.gain / .22;
+    U.light.value = core; U.white.value = Q.white;
+    U.weave.value = Q.twill; U.roll.value = Q.hem;
+    U.shine.value = Q.sheen; U.rim.value = Q.rim;
+    U.top.value = Q.top; U.thread.value = Q.stitch; U.stitchLen.value = Q.stitchLen; U.gain.value = Q.gain / .22;
+    this.hemUniforms.uHemAmount.value = v.hemAmount ?? 1;
+    this.hemUniforms.uHemLight.value = Math.min(1.5, .4 + core);
   }
+  #spin = 0;
 
   /**
    * Before the frame is drawn: the shadow map from the softbox, and where the core is for the cloth's light.
@@ -705,6 +760,7 @@ export class Denim {
     this.keyLight.position.copy(k.position); this.keyLight.target.position.copy(core);
     this.cloth.uniforms.coreEye.value.copy(core).applyMatrix4(camera.matrixWorldInverse);
     this.cloth.uniforms.uScale.value = s;
+    this.hemUniforms.uCoreDepth.value = -this.cloth.uniforms.coreEye.value.z;
     const target = renderer.getRenderTarget(), bg = scene.background;
     scene.overrideMaterial = this.depthPass; scene.background = null;
     renderer.setRenderTarget(this.shadows); renderer.clear();

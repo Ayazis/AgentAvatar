@@ -9,7 +9,7 @@
 //                           T3 = velocity (dust), the plates' lean, eased (swirls)
 import * as THREE from 'three';
 import { MAX_RIBBONS } from '../brain/schema.js';
-import { WALLS_GLSL } from './shell.js';
+import { WALLS_GLSL } from './cloth.js';
 import { AIR_GLSL } from './air.js';
 import { PATHS_GLSL, RIB_PER, DUST_MAX } from './paths.js';
 import { HASH_GLSL } from './random.js';
