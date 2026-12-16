@@ -25,8 +25,9 @@ const COMPOSITE_FRAG = `
     vec3 bg = mix(vec3(.016, .004, .013), vec3(.002, .001, .003), smoothstep(.05, .95, r));
     bg += vec3(.045, .014, .007) * exp(-dot(q * vec2(1., 1.6), q * vec2(1., 1.6)) * 2.2) * min(uLit, 2.) * min(uCoreLight, 2.);   // her warm light on the dark behind her
     vec4 pv = texture2D(tPlateView, vUv);
+    bg *= pv.a > .5 ? 0. : 1.;                                       // the solid denim covers the background
     float front = pv.a > .5 && pv.r < uCoreDepth ? mix(.8, 1., uOpacity) * uOpacity : 0.;
-    gl_FragColor = vec4(bg + texture2D(tDiffuse, vUv).rgb + texture2D(tRays, vUv).rgb * (1. - front) + texture2D(tVol, vUv).rgb, 1.);
+    gl_FragColor = vec4(bg + texture2D(tDiffuse, vUv).rgb + texture2D(tRays, vUv).rgb * (1. - front) + texture2D(tVol, vUv).rgb * (1. - front), 1.);
   }`;
 
 export class Stage {
