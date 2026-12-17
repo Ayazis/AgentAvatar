@@ -12,12 +12,12 @@ import * as THREE from 'three';
 import { Settings } from './brain/settings.js';
 import { Brain } from './brain/brain.js';
 import { STATES } from './brain/schema.js';
-import { Shell } from './world/shell.js';
+import { Cloth } from './world/cloth.js';
 import { Air } from './world/air.js';
 import { Paths } from './world/paths.js';
 import { Sim } from './world/sim.js';
 import { Stage } from './render/stage.js';
-import { Plates } from './render/plates.js';
+import { Denim } from './render/denim.js';
 import { Core } from './render/core.js';
 import { Particles } from './render/particles.js';
 import { Wisps } from './render/wisps.js';
@@ -27,7 +27,9 @@ import { Resolution, Tier } from './render/quality.js';
 
 const _q = new THREE.Quaternion(), _twist = new THREE.Quaternion(), _inv = new THREE.Quaternion(), _a = new THREE.Vector3(), _e = new THREE.Euler();
 const UP = new THREE.Vector3(0, 1, 0), RIGHT = new THREE.Vector3(1, 0, 0);
-const REBUILD = ['count', 'shape', 'shapeSize', 'gap', 'density', 'petalLayout'];
+/** The woven denim's size against the stage at Size 1 (its shell is about 1.2 across; at Idle's Size it looks as tuned in plate-morph). */
+const DENIM_SCALE = 1.23;
+const _core = new THREE.Vector3(), _m = new THREE.Matrix4();
 
 export class Rosie {
   /**
@@ -49,6 +51,7 @@ export class Rosie {
   /** The right-drag: turns the whole orb, which stays where it is put. */
   view = { dx: 0, dy: 0 };
 
+  #denimQ = new THREE.Quaternion();
   #turn = 0; #running = false; #clock = new THREE.Clock(false); #shellKey = '';
   #recoil = { p: new THREE.Vector3(), v: new THREE.Vector3() };
 
@@ -62,21 +65,23 @@ export class Rosie {
     this.tier = new Tier();
     this.stage.setPixelRatio(this.resolution.ratio);
 
-    // the world
-    this.shell = new Shell();
+    // the world: the denim's walls (the shell: everything that meets the cloth reads it from here)
+    this.shell = new Cloth();
     this.air = new Air();
     this.paths = new Paths();
     this.sim = new Sim(this.renderer, this.shell, this.air, this.paths);
     this.stage.attach(this.shell);
 
-    // the drawing: orb (floats, swells, the right-drag) > spin (her turn, the drag, the wobble) > shell > plates
+    // the drawing: orb (floats, swells, the right-drag) > spin (her turn, the drag, the wobble); the denim turns with
+    // the drag and the wobble but not her slow turn, so the knot stays behind her
     this.orb = new THREE.Group();
     this.spin = new THREE.Group();
     this.orb.add(this.spin);
-    this.spin.add(this.shell.group);
     const G = this.stage.G;
-    this.plates = new Plates(this.shell, G);
-    this.shell.group.add(this.plates.group);
+    this.denim = new Denim(G, new URL('assets/rosie-indigo-twill.jpg', document.baseURI).href);
+    this.denim.snap(this.settings.target);
+    this.denimTurn = new THREE.Group();
+    this.denimTurn.add(this.denim.group);
     this.core = new Core(G);
     this.particles = new Particles(this.sim, this.shell, this.paths, G);
     this.wispHits = new WispHits(this.shell, this.particles.uniforms);
@@ -84,15 +89,14 @@ export class Rosie {
     this.arcs = new Arcs(this.wispHits, G);
     this.orb.add(...this.core.objects, this.particles.group, this.wisps.object, this.wispHits.object, ...this.arcs.objects);
     this.backdrop = new Backdrop(G);
-    this.stage.scene.add(this.backdrop.object, this.orb);
+    this.orb.add(this.denimTurn);
+    this.stage.scene.add(this.backdrop.object, this.orb, ...this.denim.lights);
 
-    this.#rebuildShell();
-    this.#off = this.settings.onChange(what => { if (REBUILD.includes(what) || what === 'all' || what === 'group:shell') this.#rebuildShell(); });
     this.#resizeObserver = new ResizeObserver(() => this.stage.resize());
     this.#resizeObserver.observe(canvas);
     this.stage.resize();
   }
-  #off; #resizeObserver;
+  #resizeObserver;
 
   // ---------------------------------------------------------------- the API
   /** 'off' | 'idle' | 'working': every value glides to that state's preset. */
@@ -116,7 +120,7 @@ export class Rosie {
   /** Stop and free everything on the GPU. The canvas stays. */
   destroy() {
     this.pause();
-    this.#off?.(); this.#resizeObserver.disconnect();
+    this.#resizeObserver.disconnect();
     this.sim.dispose();
     this.stage.scene.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); });
     this.stage.composer.dispose?.();
@@ -126,14 +130,6 @@ export class Rosie {
   setZoom(z) { this.stage.zoom = z; this.stage.resize(); }
 
   // ---------------------------------------------------------------- the frame
-  #rebuildShell() {
-    const b = this.settings.build, on = this.settings.groupOn.shell !== false;
-    const key = JSON.stringify([on, ...REBUILD.map(k => b[k])]);
-    if (key === this.#shellKey) return;
-    this.#shellKey = key;
-    this.shell.build(on ? b : { ...b, count: 0 });
-  }
-
   async #warm() {
     const F = this.brain.update(0);
     this.#world(F); this.#draw(F);
@@ -167,6 +163,7 @@ export class Rosie {
     const yaw = 2 * Math.atan2(twist.y, twist.w);
     this.spin.quaternion.copy(drag.q).multiply(_q.setFromAxisAngle(UP, this.#turn));
     this.core.group.rotation.y = -this.#turn * .6 + yaw;
+    this.#denimQ.copy(drag.q);
 
     // the air, then the recoil: shockwaves jolt her, the flow's exhaust pushes her, a spring brings her back
     this.air.update(F);
@@ -177,13 +174,20 @@ export class Rosie {
     rc.p.addScaledVector(rc.v, dt).clampLength(0, .25);
     this.orb.position.set(rc.p.x, .025 * Math.sin(t * .8) + rc.p.y, rc.p.z);
     _q.setFromEuler(_e.set(rc.v.z * .35 - rc.p.z * .6, 0, -rc.v.x * .35 + rc.p.x * .6)); this.spin.quaternion.premultiply(_q);
+    this.denimTurn.quaternion.copy(this.#denimQ).premultiply(_q);
     this.orb.scale.setScalar(mod.scale);
     _q.setFromAxisAngle(UP, this.view.dx); this.orb.quaternion.premultiply(_q);
     _q.setFromAxisAngle(RIGHT, this.view.dy); this.orb.quaternion.premultiply(_q);
     this.view.dx = this.view.dy = 0;
 
     // the shell, the swirls' paths, the wisps' heads, then the simulation
-    this.shell.update(F, this.spin, this.air.waves);
+    // the denim: posed for this frame, then laid onto the walls' map before anything moves against it
+    const on = F.groupOn.shell !== false;
+    this.denim.group.visible = on;
+    this.denim.group.scale.setScalar(DENIM_SCALE * v.shellSize);
+    this.denimTurn.updateMatrix(); this.denim.group.updateMatrix();
+    if (on) this.denim.update(F, this.air.waves, 1.2 * DENIM_SCALE * v.shellSize);
+    this.shell.update(this.denim, _m.multiplyMatrices(this.denimTurn.matrix, this.denim.group.matrix), F);
     const counts = this.paths.update(F);
     const high = this.tier.update(b.quality, this.resolution, this.resolution.fps);
     const lo = high ? 1 : .5;
@@ -205,7 +209,8 @@ export class Rosie {
     g.uOpacity.value = Math.min(1, Math.max(0, v.shellOpacity));
     this.backdrop.update(this.orb, F.groupOn.backdrop === false ? 0 : +b.backdrop);
     this.core.heart.quaternion.copy(this.orb.quaternion).invert().multiply(this.stage.camera.quaternion);
-    this.plates.update(F);
+    this.orb.updateMatrixWorld(); this.stage.camera.updateMatrixWorld();
+    this.denim.prepare(this.renderer, this.stage.scene, this.stage.camera, this.orb.getWorldPosition(_core), this.denim.group.scale.x * this.orb.scale.x);
     this.core.update(F, this.stage.coreDepth ?? this.stage.camera.position.z);
     this.particles.update(F);
     this.stage.render(F, this.orb, this.arcs.zap);

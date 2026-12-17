@@ -1,0 +1,1719 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rosie · morphing denim plate (feasibility test)</title>
+<!--
+  Woven indigo maps four polar patterns and four equatorial patterns to
+  the sphere. Each has a second instance, a lining and a bound rim.
+  Drag to turn around either axis. The other modes use the older walk.
+
+  Feasibility test: can code draw the curved, pointed, morphing denim plates from the concept images
+  (docs/research/rosie-concepts/images/29 and 30–33)? One plate as a real mesh (not points like today's Rosie), built
+  fresh every frame from a handful of numbers, so its shape can morph between the states.
+
+  The plate: a centre line walks over a sphere round the core (curl bends it sideways into a spiral), lifts off the
+  sphere as it opens, and its tip curls in (Off) or back (Working). Across that line the plate is a tapered blade with a
+  pointed tip, cupped, twisted, with thickness and a rolled hem. Denim twill, sheen and the white sashiko stitches are
+  drawn in the shader from the plate's own fabric coordinates, so the stitches follow the edge through every morph.
+-->
+<style>
+  :root { --bg:#07080d; --card:#11131c; --line:#242838; --text:#e7e9f0; --muted:#8a91a6; --accent:#f0a050; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 system-ui, sans-serif; }
+  header { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; padding:14px 18px; border-bottom:1px solid var(--line); }
+  h1 { font-size:16px; font-weight:600; margin:0; }
+  h1 span { color:var(--muted); font-weight:400; }
+  .group { display:flex; gap:6px; align-items:center; }
+  button { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:7px; padding:6px 11px; font:inherit; cursor:pointer; }
+  button:hover { border-color:#3a4058; }
+  button.on { border-color:var(--accent); color:var(--accent); }
+  button.play { background:#2a1d10; border-color:#6b4520; }
+  label.chk { display:flex; gap:6px; align-items:center; color:var(--muted); cursor:pointer; }
+  select { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:7px; padding:5px 8px; font:inherit; }
+  main { display:flex; flex-wrap:wrap; gap:22px; padding:18px; align-items:flex-start; }
+  .views { display:flex; flex-wrap:wrap; gap:16px; }
+  figure { margin:0; }
+  figcaption { color:var(--muted); font-size:12px; margin-bottom:6px; }
+  .frame { width:var(--size); height:var(--size); border-radius:10px; overflow:hidden; background:#000; border:1px solid var(--line); }
+  #stage canvas { touch-action:none; cursor:grab; }
+  #stage canvas:active { cursor:grabbing; }
+  .frame img, .frame canvas { width:100%; height:100%; display:block; object-fit:cover; }
+  aside { width:300px; display:grid; gap:14px; }
+  fieldset { border:1px solid var(--line); border-radius:10px; padding:10px 12px 12px; margin:0; display:grid; gap:7px; }
+  legend { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.07em; padding:0 4px; }
+  .row { display:grid; grid-template-columns:92px 1fr 40px; gap:8px; align-items:center; }
+  .row span:first-child { color:var(--muted); }
+  .row output { text-align:right; font-variant-numeric:tabular-nums; color:var(--text); font-size:12px; }
+  input[type=range] { width:100%; accent-color:var(--accent); }
+  p.note { color:var(--muted); font-size:12px; margin:0; max-width:620px; }
+  #stateLabel { color:var(--accent); font-weight:600; min-width:70px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<header>
+  <h1>Morphing denim plate <span>· feasibility test</span></h1>
+  <div class="group" id="states">
+    <button data-state="off">Off</button>
+    <button data-state="idle">Idle</button>
+    <button data-state="waking">Waking</button>
+    <button data-state="working">Working</button>
+  </div>
+  <button class="play" id="play">▶ Play Off → Working</button>
+  <span id="stateLabel"></span>
+  <div class="group">Look
+    <select id="lookSel"><option value="woven" selected>Woven indigo</option><option value="particles">Rosie's particle denim</option><option value="mesh">Solid mesh (first test)</option></select>
+  </div>
+  <div class="group">Stitches
+    <select id="stitchSel"><option value="orange">orange (Rosie)</option><option value="white" selected>white (concepts)</option></select>
+  </div>
+  <label class="chk"><input type="checkbox" id="spiral" checked> Full shell</label>
+  <label class="chk"><input type="checkbox" id="tied" checked> Shared knot</label>
+  <label class="chk"><input type="checkbox" id="inside"> Petals only</label>
+  <button id="back">Knot view</button>
+  <label class="chk"><input type="checkbox" id="slow"> Slow motion</label>
+  <label class="chk"><input type="checkbox" id="spin"> Auto rotate</label>
+  <button id="home">Front view</button>
+  <button id="quarter">Turn 90°</button>
+  <div class="group">Size
+    <select id="size"><option>300</option><option>480</option><option selected>600</option><option>900</option></select>
+  </div>
+</header>
+<main>
+  <div class="views">
+    <figure>
+      <figcaption>Reference: <select id="ref">
+        <option value="auto">follows the state (30–33)</option>
+        <option value="29-stitched-shards">29 Stitched Shards</option>
+        <option value="30-combined-off">30 Off</option>
+        <option value="31-combined-idle">31 Idle</option>
+        <option value="32-combined-waking">32 Waking</option>
+        <option value="33-combined-working">33 Working</option>
+      </select></figcaption>
+      <div class="frame"><img id="refImg" alt="Reference concept image"></div>
+    </figure>
+    <figure>
+      <figcaption>Code (three.js, real time) · Drag to turn · Double-click to reset</figcaption>
+      <div class="frame" id="stage"></div>
+    </figure>
+  </div>
+  <aside>
+    <fieldset id="shape"><legend>Shape (morphs between states)</legend></fieldset>
+    <fieldset id="cut"><legend>Cut (the plate's outline)</legend></fieldset>
+    <fieldset id="strands"><legend>Fabric motion</legend></fieldset>
+    <fieldset id="look"><legend>Look</legend></fieldset>
+    <p class="note">Growth sets how far the tips extend and retract. Tempo changes the speed of the wave. Use Stitch length to adjust the running stitches.
+      The reference images only load when the page runs from the repo (they live in <code>docs/</code>).</p>
+  </aside>
+</main>
+
+<script>
+window.addEventListener('error', event => {
+  const notice=document.createElement('pre');
+  notice.textContent=event.message+' (line '+event.lineno+')';
+  document.body.prepend(notice);
+},{once:true});
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+// ---------------------------------------------------------------- parameters
+// [key, label, min, max, step, default]. Shape = what the states change; Cut and Look stay put.
+const SHAPE = [
+  ['open',    'Openness',   0, 1, .01, .08],
+  ['curl',    'Curl',       0, 3, .01, 1.7],
+  ['tipCurl', 'Tip curl',  -1, 1, .01, -.3],
+  ['twist',   'Twist',     -1, 1, .01, .05],
+  ['cup',     'Cup',        0, 1, .01, .32],
+  ['core',    'Core light', 0, 1.5, .01, .5],
+  ['breath',  'Breathing',  0, 1, .01, .5],
+];
+const CUT = [
+  ['length',  'Length',     .6, 3.5, .01, 1.15],
+  ['width',   'Width',      .15, 1, .01, .42],
+  ['taper',   'Taper',      .3, 3, .01, 1.35],
+  ['tipLen',  'Tip length', .1, .9, .01, .5],
+  ['baseAng', 'Base angle', 20, 160, 1, 82],
+  ['lean',    'Lean',       -60, 80, 1, 20],
+  ['thick',   'Thickness',  0, .08, .001, .028],
+  ['hem',     'Rolled hem', 0, 1, .01, .6],
+];
+const STRANDS = [
+  ['growth',    'Growth',     0, 1.5, .01, 1],
+  ['softness',  'Softness',   0, 1.5, .01, .85],
+  ['tempo',     'Tempo',      .3, 2, .01, 1],
+  ['gap',       'Gap',        0, .3, .005, .12],
+  ['variation', 'Variation',  0, 1, .01, 0],
+  ['drift',     'Drift',      0, 1, .01, .3],
+  ['sAmt',      'S-curves',   0, 1.5, .01, 1],
+];
+const LOOK = [
+  ['top',     'Top light',  0, 2, .01, .9],
+  ['ptSize',  'Point size', .4, 2.5, .01, 1],
+  ['gain',    'Brightness', .02, 1.5, .01, .22],
+  ['twill',   'Twill',      0, 1, .01, .55],
+  ['sheen',   'Sheen',      0, 1, .01, .45],
+  ['rim',     'Rim light',  0, 1.5, .01, .7],
+  ['stitchLen','Stitch length',.65,1.8,.01,1.25],
+  ['stitch',  'Stitches',   0, 1.5, .01, 1],
+  ['bloom',   'Bloom',      0, 2, .01, .7],
+];
+// The state presets only touch the Shape group.
+const STATES = {
+  off:     { open: 0,   curl: 1.8, tipCurl: -.3,  twist: .05, cup: .38, core: .12, breath: .09 },
+  idle:    { open: .08, curl: 1.7, tipCurl: -.3,  twist: .05, cup: .32, core: .5,  breath: .5 },
+  waking:  { open: .25, curl: 1.6, tipCurl: -.05, twist: .03, cup: .28, core: .75, breath: .68 },
+  working: { open: .45, curl: 1.5, tipCurl: .2,   twist: 0,   cup: .3,  core: .95, breath: .78 },
+};
+const P = {};
+const inputs = {};
+function addSliders(list, box) {
+  for (const [k, label, min, max, step, def] of list) {
+    P[k] = def;
+    const row = document.createElement('label'); row.className = 'row';
+    row.innerHTML = `<span>${label}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${def}"><output></output>`;
+    const inp = row.querySelector('input'), out = row.querySelector('output');
+    const show = () => { out.textContent = (+inp.value).toFixed(step < .01 ? 3 : 2); };
+    inp.addEventListener('input', () => { P[k] = +inp.value; playing = null; show(); });
+    inputs[k] = { inp, show };
+    show();
+    box.append(row);
+  }
+}
+addSliders(SHAPE, document.getElementById('shape'));
+addSliders(CUT, document.getElementById('cut'));
+addSliders(STRANDS, document.getElementById('strands'));
+addSliders(LOOK, document.getElementById('look'));
+function setSlider(k, v) { P[k] = v; inputs[k].inp.value = v; inputs[k].show(); }
+
+// ---------------------------------------------------------------- renderer
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(2);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+stage.append(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x05060c);
+const camera = new THREE.PerspectiveCamera(30, 1, .1, 50);
+camera.position.set(0, 0, 6.2);
+const root = new THREE.Group(); scene.add(root);
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), .7, .55, .55);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+// Keep the glowing interior inside the deformed denim.
+const shellLimits={value:new THREE.Vector2()};
+const shellGLSL=`
+  uniform vec2 shellLimits;
+  vec3 insideCloth(vec3 p){
+    float limit=shellLimits.x, r=length(p);
+    if(limit<=0. || r<=limit*.82) return p;
+    float d=r-limit*.82;
+    return p*((limit*.82+d/(1.+d/(.18*limit)))/r);
+  }
+`;
+
+// ---------------------------------------------------------------- the core (a soft glow behind the plates)
+const coreMat = new THREE.ShaderMaterial({
+  uniforms: { uCore: { value: .5 }, uTime: { value: 0 }, shellLimits },
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: `varying vec2 vP; varying float radius;
+    void main(){
+      vP = position.xy;
+      radius=length(modelMatrix[0].xyz);
+      gl_Position=projectionMatrix * modelViewMatrix * vec4(position,1.);
+    }`,
+  fragmentShader: `
+    varying vec2 vP; varying float radius;
+    uniform vec2 shellLimits;
+    uniform float uCore, uTime;
+    void main(){
+      float r = length(vP);
+      float pulse = .92 + .08 * sin(uTime * 1.3);
+      float hot = exp(-r*r*315.)*3.2, glow=exp(-r*r*16.)*.8, haze=exp(-r*r*1.65)*.135;
+      vec3 col = vec3(1.7, 1.05, .32) * hot + vec3(1.12, .39, .055) * glow + vec3(.56, .21, .5) * haze;
+      if(shellLimits.x>0.) col*=1.-smoothstep(.72,1.,r*radius/shellLimits.x);
+      gl_FragColor = vec4(col * uCore * pulse*mix(.19,1.,smoothstep(.1,.44,uCore)), 1.);
+    }`,
+});
+const core = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 4.4), coreMat);
+scene.add(core);
+
+// Three nested whorls of luminous silk. Each blade has a cupped cross
+// section and a lifted, recurved point. Additive layers share the shell depth.
+const silk=new THREE.Group();
+root.add(silk);
+// Backlit lining behind the leaves. Only the far wall contributes, keeping
+// the veins and the front layer crisp as the viewer turns the shell.
+const liningGlow=new THREE.Mesh(new THREE.SphereGeometry(1.015,64,40),
+  new THREE.ShaderMaterial({
+    uniforms:coreMat.uniforms,side:THREE.BackSide,transparent:true,
+    depthWrite:false,blending:THREE.AdditiveBlending,
+    vertexShader:`
+      varying vec3 local,viewN;
+      void main(){
+        local=position;
+        viewN=normalMatrix*normal;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`
+      varying vec3 local,viewN;
+      uniform float uTime,uCore;
+      void main(){
+        vec3 p=normalize(local);
+        float t=.31*uTime;
+        float a=atan(p.y,p.x)+p.z*1.6+.15*sin(t+p.y*5.);
+        float wave=sin(a*5.+t+.72*sin(3.*a-t+p.z*8.));
+        float ridge=pow(.5+.5*wave,8.)*smoothstep(.1,.8,length(p.xy));
+        float rim=1.-abs(normalize(viewN).z);
+        vec3 base=mix(vec3(.051,.042,.092),vec3(.31,.065,.17),uCore);
+        vec3 c=base*(.51+.34*wave)+ridge*vec3(.22,.12,.17);
+        gl_FragColor=vec4(c*(.08+.31*uCore)*(1.-smoothstep(.25,.91,rim)),1.);
+      }`
+  }));
+silk.add(liningGlow);
+const inside=document.getElementById('inside');
+const unfurl={value:0};
+const petalGrid=new THREE.PlaneGeometry(1,1,80,32);
+for(let layer=0;layer<4;layer++){
+  const count=[7,5,4,8][layer];
+  const mat=new THREE.ShaderMaterial({
+    side:THREE.DoubleSide,transparent:true,depthWrite:false,
+    blending:THREE.AdditiveBlending,forceSinglePass:true,
+    uniforms:{...coreMat.uniforms,unfurl,layer:{value:layer},count:{value:count}},
+    vertexShader:shellGLSL+`
+      uniform float layer,count,uTime,unfurl;
+      varying vec3 eye;
+      varying vec2 leaf;
+      varying float seed;
+      void main(){
+        float u=uv.x,v=uv.y*2.-1.;
+        leaf=vec2(u,v);
+        seed=float(gl_InstanceID)+layer*7.;
+        float phase=uTime+seed*2.39;
+        float wave=sin(phase-4.*u);
+        float bell=pow(max(0.,sin(3.141593*u)),.82);
+        float veil=step(2.5,layer);
+        float reach=(.47+.314*layer-.24*veil)*(.96+.04*unfurl+.036*wave+.054*sin(seed*8.));
+        float r=.014+reach*u;
+        float a=float(gl_InstanceID)*6.283185/count+layer*1.93
+          +(1.94+.23*sin(seed)+.65*veil)*pow(1.-u,2.)-.22*sin(5.5*u)-.41*u
+          +.11*wave*u+.34*unfurl+.11*cos(seed*4.)+.15*sin(.35*uTime+layer);
+        float w=reach*bell*(.16+.195*u+.14*veil);
+        vec2 radial=vec2(cos(a),sin(a));
+        float twist=(.75+.29*veil)*sin(4.5*u+.65*layer+.47*wave+.45*cos(seed));
+        vec2 xy=radial*r+vec2(-radial.y,radial.x)*w*v*cos(twist);
+        float z=.12-.12*layer+(.31+.19*(1.-unfurl))*sin(u*2.74)
+          +(.36*step(1.5,layer)-.58*veil)*bell
+          +w*(v*sin(twist)+.56*v*v+.09*sin(v*7.+u*8.+phase))
+          +u*(.12*wave+.12*cos(seed*5.)+.16*unfurl);
+        vec4 p=modelViewMatrix*vec4(insideCloth(vec3(xy,z)),1.);
+        eye=p.xyz;
+        gl_Position=projectionMatrix*p;
+      }`,
+    fragmentShader:`
+      varying vec3 eye;
+      varying vec2 leaf;
+      varying float seed;
+      uniform float layer,uTime,uCore;
+      float line(float d,float w){
+        float aa=max(.0001,fwidth(d));
+        return (1.-smoothstep(0.,w+aa,abs(d)))*w/(w+.45*aa);
+      }
+      void main(){
+        float u=leaf.x,v=leaf.y;
+        float s=abs(v), edge=1.-s;
+        vec3 n=normalize(cross(dFdx(eye),dFdy(eye)));
+        float grazing=pow(1.-abs(dot(n,normalize(eye))),2.);
+        float grain=sin(u*52.+seed+v*6.)*.012+sin(u*103.-v*11.)*.005;
+        float mid=v+.046*sin(8.*u+seed)+grain;
+        float branch=u*6.7-abs(mid)*1.23-.43*mid*mid+grain*3.+seed+.25*sin(15.*u+seed)+.25*v;
+        float b=fract(branch+.5)-.5;
+        float vein=line(mid,.014)+.84*line(b,.019)*(1.-s)
+          +.49*line(fract(branch*2.-abs(mid)*2.7+.5)-.5,.024)*s*(1.-s);
+        float shine=pow(.5+.5*sin(u*8.+v*3.1+seed+.57*uTime),5.);
+        float pulse=.68+.32*cos(u*9.-uTime*2.3+seed);
+        vec3 pearl=mix(vec3(1.,.22,.035),vec3(.69,.36,.95),smoothstep(.31,1.2,u+.14*layer));
+        float veil=step(2.5,layer);
+        vec3 c=pearl*(.049+.14*shine+.62*grazing+.32*exp(-edge*9.));
+        c+=vec3(1.,.49,.12)*(.65+.65*pulse)*(2.6*vein+.21*exp(-abs(mid)*9.))*(1.-smoothstep(.76,1.,u))*(1.-.94*veil);
+        c+=vec3(1.,.74,.65)*(.86*line(edge,.015)+.19*shine*shine);
+        c+=vec3(1.,.46,.11)*.23*exp(-u*3.);
+        c+=vec3(1.,.23,.025)*exp(-u*5.);
+        c*=mix(vec3(.86,.43,.12),vec3(1.),smoothstep(.15,.83,u+.12*layer));
+        float awake=smoothstep(.12,.48,uCore);
+        c=mix(vec3(.39,.30,.48)*dot(c,vec3(.4,.45,.15)),c,awake);
+        float transmission=mix(.92,.43*smoothstep(.32,.77,u),veil);
+        gl_FragColor=vec4(c*uCore*(.84-.065*layer)*smoothstep(.05,.49,u)*transmission,1.);
+      }`
+  });
+  const whorl=new THREE.InstancedMesh(petalGrid,mat,count);
+  whorl.frustumCulled=false;
+  silk.add(whorl);
+}
+
+// ---------------------------------------------------------------- the plate mesh
+const NU = 96, NV = 26;                 // segments along the plate and across it
+const R0 = 1;                           // radius of the sphere the plates lie on
+function makePlateGeometry() {
+  const nTop = (NU + 1) * (NV + 1);
+  const pos = new Float32Array(nTop * 2 * 3);
+  const uv = new Float32Array(nTop * 2 * 2), side = new Float32Array(nTop * 2), wid = new Float32Array(nTop * 2);
+  for (let s = 0; s < 2; s++) for (let i = 0; i <= NU; i++) for (let j = 0; j <= NV; j++) {
+    const k = s * nTop + i * (NV + 1) + j;
+    uv[k * 2] = i / NU; uv[k * 2 + 1] = j / NV * 2 - 1; side[k] = s ? -1 : 1;
+  }
+  const idx = [];
+  const id = (s, i, j) => s * nTop + i * (NV + 1) + j;
+  for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) {
+    idx.push(id(0, i, j), id(0, i + 1, j), id(0, i, j + 1), id(0, i + 1, j), id(0, i + 1, j + 1), id(0, i, j + 1));
+    idx.push(id(1, i, j), id(1, i, j + 1), id(1, i + 1, j), id(1, i + 1, j), id(1, i, j + 1), id(1, i + 1, j + 1));
+  }
+  for (let i = 0; i < NU; i++) for (const j of [0, NV]) {     // the two long edges
+    const f = j === 0;
+    const a = id(0, i, j), b = id(0, i + 1, j), c = id(1, i, j), d = id(1, i + 1, j);
+    if (f) idx.push(a, c, b, b, c, d); else idx.push(a, b, c, b, d, c);
+  }
+  for (let j = 0; j < NV; j++) {                              // the base edge
+    const a = id(0, 0, j), b = id(0, 0, j + 1), c = id(1, 0, j), d = id(1, 0, j + 1);
+    idx.push(a, b, c, b, d, c);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage));
+  g.setAttribute('aUV', new THREE.BufferAttribute(uv, 2));
+  g.setAttribute('aSide', new THREE.BufferAttribute(side, 1));
+  g.setAttribute('aW', new THREE.BufferAttribute(wid, 1).setUsage(THREE.DynamicDrawUsage));
+  g.setIndex(idx);
+  return g;
+}
+
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// Half the plate's width at u (0 = base, 1 = tip): a rounded base, a slight belly and a pointed tip.
+function halfWidth(u, q) {
+  const base = .55 + .45 * sstep(0, .14, u);
+  const s = Math.min(1, Math.max(0, (u - (1 - q.tipLen)) / q.tipLen));
+  return q.width * .5 * base * Math.pow(1 - s, q.taper) * (1 + .12 * Math.sin(Math.PI * u));
+}
+
+// A strand is built in three steps, so all strands can be kept apart in between:
+//   walkStrand  - its centre line over the ball, and how wide it is along it
+//   relaxStrands - push the centre lines of different strands apart where they come too close (they never touch)
+//   finishStrand - the faces, the rolled hem, and the texture the denim points read from
+// `azimuth` places a strand round the view axis (z points at the camera).
+function walkStrand(p, q, azimuth) {
+  p.q = { ...q };
+  const L = q.length, ds = L / NU, _c = p.c, _b = p.b;
+  // the base sits behind the ball's edge; the centre line leaves it heading round the front pole, tilted towards it.
+  // opening also slides the base back round the ball, so the middle comes free
+  const phi = (q.baseAng + q.open * 85) * Math.PI / 180, beta = q.lean * Math.PI / 180;
+  const ca = Math.cos(azimuth), sa = Math.sin(azimuth);
+  const surf = V(Math.sin(phi) * ca, Math.sin(phi) * sa, Math.cos(phi)).multiplyScalar(R0);
+  const eA = V(-sa, ca, 0), eP = V(-Math.cos(phi) * ca, -Math.cos(phi) * sa, Math.sin(phi));
+  const T = eA.multiplyScalar(Math.cos(beta)).add(eP.multiplyScalar(Math.sin(beta))).normalize();
+  const N = V();
+  for (let i = 0; i <= NU; i++) {
+    const u = i / NU;
+    N.copy(surf).normalize();
+    const s = Math.min(1, Math.max(0, (u - (1 - q.tipLen * 1.2)) / (q.tipLen * 1.2)));
+    // opening pushes the whole strand outward and lifts the far end a little; a negative tip curl bends it in
+    const lift = q.open * (.32 + .25 * Math.pow(u, 1.6)) + q.tipCurl * .18 * s * s - Math.max(0, -q.tipCurl) * .22 * Math.pow(u, 2.2);
+    _c[i].copy(surf).addScaledVector(N, lift);
+    _b[i].crossVectors(N, T).normalize();                     // across the strand, along the sphere
+    p.hw[i] = halfWidth(u, q);
+    if (i < NU) {
+      // the tip curls on sideways (along the spiral) as well as up or in
+      // the bend along the strand: a simple arc (sCurve 0) or an S that turns back the other way towards the tip
+      const bend = q.curl * (1 - 2 * (q.sCurve || 0) * sstep(.38, .72, u));
+      T.applyAxisAngle(N, (bend - Math.max(0, q.tipCurl) * 2.4 * s) * ds);
+      surf.addScaledVector(T, ds).setLength(R0);
+      N.copy(surf).normalize();
+      T.addScaledVector(N, -T.dot(N)).normalize();
+    }
+  }
+}
+
+// Keep strands apart: wherever two centre lines are closer than their half widths plus `gap`, push both away from
+// each other, then spread each push smoothly along the strand so it bends instead of kinking.
+const STEP = 3, NS = Math.floor(NU / STEP) + 1, _d = V();
+function relaxStrands(list, gap) {
+  for (const p of list) for (let k = 0; k < NS; k++) p.push[k].set(0, 0, 0);
+  for (let it = 0; it < 4; it++) {
+    for (let a = 0; a < list.length; a++) for (let b = a + 1; b < list.length; b++) {
+      const A = list[a], B = list[b];
+      for (let i = 0; i < NS; i++) {
+        const ia = Math.min(NU, i * STEP);
+        const pa = _d.copy(A.c[ia]).add(A.push[i]), ax = pa.x, ay = pa.y, az = pa.z;
+        for (let j = 0; j < NS; j++) {
+          const jb = Math.min(NU, j * STEP), pb = B.c[jb], qb = B.push[j];
+          const dx = ax - pb.x - qb.x, dy = ay - pb.y - qb.y, dz = az - pb.z - qb.z;
+          const need = A.hw[ia] + B.hw[jb] + gap, d2 = dx * dx + dy * dy + dz * dz;
+          if (d2 >= need * need) continue;
+          const d = Math.sqrt(d2) || 1e-4, k = (need - d) * .5 / d * .5;
+          A.push[i].x += dx * k; A.push[i].y += dy * k; A.push[i].z += dz * k;
+          qb.x -= dx * k; qb.y -= dy * k; qb.z -= dz * k;
+        }
+      }
+    }
+  }
+  for (const p of list) {
+    // smooth the pushes along the strand (a few blur passes), then add them to the centre line
+    for (let pass = 0; pass < 3; pass++) for (let k = 1; k < NS - 1; k++) p.push[k].lerp(_d.copy(p.push[k - 1]).add(p.push[k + 1]).multiplyScalar(.5), .5);
+    for (let i = 0; i <= NU; i++) {
+      const f = i / STEP, k = Math.min(NS - 2, Math.floor(f)), t = Math.min(1, f - k);
+      p.c[i].add(_d.copy(p.push[k]).lerp(p.push[k + 1], t));
+    }
+  }
+}
+
+function finishStrand(p) {
+  const g = p.g, q = p.q, _c = p.c, _t = p.t, _b = p.b, _n = p.n, tmp = V();
+  // 2. real tangents (with the lift), the strand's normal, and the twist
+  for (let i = 0; i <= NU; i++) {
+    const a = _c[Math.max(0, i - 1)], b = _c[Math.min(NU, i + 1)];
+    _t[i].subVectors(b, a).normalize();
+    _n[i].crossVectors(_t[i], _b[i]).normalize();             // points away from the core
+    _b[i].crossVectors(_n[i], _t[i]).normalize();
+    const tw = q.twist * 1.4 * (i / NU);
+    _b[i].applyAxisAngle(_t[i], tw); _n[i].applyAxisAngle(_t[i], tw);
+  }
+  // 3. the two faces: cupped across, thicker along the rolled hem
+  const pos = g.attributes.position.array, wid = g.attributes.aW.array, nTop = (NU + 1) * (NV + 1);
+  for (let i = 0; i <= NU; i++) {
+    const w = p.hw[i];
+    for (let j = 0; j <= NV; j++) {
+      const v = j / NV * 2 - 1, av = Math.abs(v);
+      const hemK = sstep(.8, 1, av);
+      const lift = q.cup * w * v * v * 1.1 + q.hem * q.thick * .6 * hemK;
+      const th = q.thick * (1 + q.hem * 1.6 * hemK) * (.35 + .65 * Math.min(1, w / .08));
+      tmp.copy(_c[i]).addScaledVector(_b[i], v * w).addScaledVector(_n[i], lift);
+      const k = i * (NV + 1) + j;
+      pos[k * 3] = tmp.x; pos[k * 3 + 1] = tmp.y; pos[k * 3 + 2] = tmp.z;
+      tmp.addScaledVector(_n[i], -th);
+      const k2 = nTop + k;
+      pos[k2 * 3] = tmp.x; pos[k2 * 3 + 1] = tmp.y; pos[k2 * 3 + 2] = tmp.z;
+      wid[k] = wid[k2] = w;
+    }
+  }
+  g.attributes.position.needsUpdate = true;
+  g.attributes.aW.needsUpdate = true;
+  g.computeVertexNormals();
+  g.computeBoundingSphere();
+  // 4. for the particle look: the top face (position + outward normal) as a texture the denim points read from,
+  //    and a dark backing sheet just under the cloth, so the plate blocks the core behind it
+  const surf_ = p.dots.visible ? p.surf : null;
+  if (!surf_) return;
+  const nrm = g.attributes.normal.array, bp = surf_.back.attributes.position.array;
+  for (let k = 0; k < nTop; k++) {
+    let nx = nrm[k * 3], ny = nrm[k * 3 + 1], nz = nrm[k * 3 + 2];
+    const px = pos[k * 3], py = pos[k * 3 + 1], pz = pos[k * 3 + 2];
+    if (nx * px + ny * py + nz * pz < 0) { nx = -nx; ny = -ny; nz = -nz; }   // outward, away from the core
+    surf_.pos[k * 4] = px; surf_.pos[k * 4 + 1] = py; surf_.pos[k * 4 + 2] = pz;
+    surf_.nrm[k * 4] = nx; surf_.nrm[k * 4 + 1] = ny; surf_.nrm[k * 4 + 2] = nz;
+    bp[k * 3] = px - nx * .02; bp[k * 3 + 1] = py - ny * .02; bp[k * 3 + 2] = pz - nz * .02;
+  }
+  surf_.posTex.needsUpdate = surf_.nrmTex.needsUpdate = true;
+  surf_.back.attributes.position.needsUpdate = true;
+  surf_.back.computeBoundingSphere();
+}
+
+// ---------------------------------------------------------------- denim + stitches, drawn from fabric coordinates
+const plateMat = new THREE.ShaderMaterial({
+  side: THREE.DoubleSide,
+  uniforms: {
+    uCore: { value: .5 }, uLen: { value: 2 }, uTwill: { value: .55 }, uSheen: { value: .45 },
+    uRim: { value: .7 }, uStitch: { value: 1 }, uTime: { value: 0 },
+  },
+  vertexShader: `
+    attribute vec2 aUV; attribute float aSide, aW;
+    varying vec2 vUV; varying float vSide, vW; varying vec3 vN, vWP;
+    void main(){
+      vUV = aUV; vSide = aSide; vW = aW;
+      vec4 wp = modelMatrix * vec4(position, 1.);
+      vWP = wp.xyz; vN = normalize(mat3(modelMatrix) * normal);
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }`,
+  fragmentShader: `
+    varying vec2 vUV; varying float vSide, vW; varying vec3 vN, vWP;
+    uniform float uCore, uLen, uTwill, uSheen, uRim, uStitch, uTime;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+      return mix(mix(hash(i), hash(i + vec2(1,0)), f.x), mix(hash(i + vec2(0,1)), hash(i + vec2(1,1)), f.x), f.y); }
+    void main(){
+      vec3 n = normalize(gl_FrontFacing ? vN : -vN);
+      vec3 V = normalize(cameraPosition - vWP);
+      // fabric coordinates in real units: along the plate and across it
+      float along = vUV.x * uLen, across = vUV.y * vW;
+      float edge = (1. - abs(vUV.y)) * vW;                        // distance to the long edge
+      // denim twill: diagonal ribs, thread noise, slub
+      vec2 f = vec2(along, across) * 70.;
+      float rib = .5 + .5 * sin((f.x + f.y * 1.7) * 1.0);
+      float thread = noise(f * vec2(.6, 3.)) * .6 + noise(f * .23) * .4;
+      float slub = noise(vec2(along * 9., across * 2.));
+      vec3 deep = vec3(.006, .009, .035), mid = vec3(.020, .032, .11), light = vec3(.07, .10, .26);
+      vec3 col = mix(deep, mid, .55 + .45 * slub);
+      col = mix(col, light, uTwill * rib * thread * .55);
+      col *= .85 + .3 * hash(floor(f * .5));
+      // rolled hem: the last bit of the edge is lighter, worn denim
+      float hem = 1. - smoothstep(.0, .035, edge);
+      col = mix(col, vec3(.08, .11, .26), hem * .7);
+      // light: a soft cool fill from upper left, the warm core from inside, a lilac rim
+      vec3 L1 = normalize(vec3(-.5, .6, .8));
+      float diff = max(dot(n, L1), 0.);
+      vec3 toCore = -normalize(vWP); float dCore = length(vWP);
+      float coreLit = max(dot(n, toCore), 0.) * uCore * 1.6 / (.4 + dCore * dCore);
+      float fres = pow(1. - abs(dot(n, V)), 3.);
+      vec3 H = normalize(L1 + V);
+      float sheen = pow(max(dot(n, H), 0.), 18.) * uSheen * (.4 + .6 * thread);
+      vec3 lit = col * (.12 + .75 * diff * diff) + col * vec3(1.9, 1.1, .8) * coreLit * 1.1;
+      lit += vec3(.25, .32, .65) * sheen * .3;
+      lit += vec3(.45, .38, .85) * fres * uRim * .25 * (.5 + uCore);
+      // light leaking round the edges from the core behind
+      lit += vec3(1., .6, .45) * hem * uCore * .25 * (vSide < 0. ? 1.5 : .6);
+      // white sashiko running stitches, a fixed distance in from each long edge, a fixed length each
+      float inset = .04, band = smoothstep(.0065, .0025, abs(edge - inset));
+      band *= step(inset * 1.6, vW);                              // fade out where the tip gets too narrow
+      float dash = smoothstep(.2, .28, fract(along * 20.)) * smoothstep(.8, .72, fract(along * 20.));
+      float st = band * dash * uStitch;
+      vec3 thread3 = vec3(.86, .85, .9) * (.55 + .45 * diff) + vec3(.4, .35, .5) * fres;
+      lit = mix(lit, thread3 * (.7 + .3 * coreLit), st);
+      gl_FragColor = vec4(lit, 1.);
+    }`,
+});
+
+// ---------------------------------------------------------------- the particle look: Rosie's denim on the morphing plate
+// The same recipe as today's Rosie (src/rosie/world/shell.js platePoints): diagonal 2/2 twill cloth with brighter ribs,
+// an inner face, a hot rolled hem in four layers and a double topstitch, laid out in the plate's own fabric coordinates
+// (along, across) so they move with every morph. Each point stores where it sits on the plate (u, v) and how far off the
+// face (aOff); the vertex shader looks the surface up in the plate's texture.
+const KIND = { cloth: 0, inner: 1, hem: 2, stitch: 3 };
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function platePoints(q, seedNo) {
+  const rnd = rng(seedNo * 7919 + 13), L = q.length;
+  const uv = [], kind = [], seed = [], bri = [], edge = [], phase = [], off = [];
+  const push = (u, v, o, k, b, e, ph) => { uv.push(u, v); off.push(o); kind.push(k); seed.push(rnd()); bri.push(b); edge.push(e); phase.push(ph); };
+  const W = u => halfWidth(Math.min(1, Math.max(0, u)), q);
+  let wMax = 0; for (let i = 0; i <= 100; i++) wMax = Math.max(wMax, W(i / 100));
+  // cloth along diagonal twill lines
+  const dw = .026, da = .0105;
+  let line = 0;
+  for (let w = -(L + wMax); w <= L + wMax; w += dw, line++) {
+    let step = 0;
+    for (let a = -(L + wMax); a <= L + wMax; a += da, step++) {
+      const x = (a - w) * .7071 + (rnd() - .5) * da * .7, y = (a + w) * .7071 + (rnd() - .5) * dw * .35;
+      if (x < 0 || x > L) continue;
+      const u = x / L, hw = W(u);
+      const m = Math.min(hw - Math.abs(y), x);                      // distance to the edge (sides and base)
+      if (m <= 0) continue;
+      const rib = ((step >> 1) + line) % 4 < 2 ? 1 : .32;
+      const b = Math.min(1, rib * (.8 + rnd() * .4));
+      push(u, y / hw, .016 * Math.max(0, 1 - m / .035), KIND.cloth, b, Math.min(1, m / .12), 0);
+      if ((step & 1) === 0 && (line & 1) === 0) push(u, y / hw, -.038, KIND.inner, b, Math.min(1, m / .12), 0);
+    }
+  }
+  // an outline at a given distance in from the edge: up one side, round the tip, down the other, across the base
+  const outline = (inset, ds, fn) => {
+    const pts = [];
+    for (let i = 0; i <= 400; i++) { const u = i / 400, hw = W(u) - inset; if (hw > 0 && u * L > inset) pts.push([u, hw / W(u)]); }
+    for (let i = pts.length - 1; i >= 0; i--) pts.push([pts[i][0], -pts[i][1]]);
+    if (pts.length) pts.push(pts[0]);
+    const P = ([u, v]) => [u * L, v * W(u)];
+    let Lc = 0, next = 0;
+    for (let k = 1; k < pts.length; k++) {
+      const [ax, ay] = P(pts[k - 1]), [bx, by] = P(pts[k]), seg = Math.hypot(bx - ax, by - ay);
+      while (seg > 0 && next <= Lc + seg) { const t = (next - Lc) / seg;
+        const u = pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * t, v = pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * t;
+        fn(u, v, next); next += ds; }
+      Lc += seg;
+    }
+  };
+  // hem: a hot rolled edge wrapping from the outer face down to the inner one
+  [[.016, 1], [.004, .85], [-.01, .6], [-.024, .4]].forEach(([o, b]) =>
+    outline(0, .0042, (u, v, Lc) => push(u, v, o + (rnd() - .5) * .004, KIND.hem, b, 0, Lc)));
+  // stitches: two rows of dashes, like the double topstitch on jeans
+  for (const inset of [.065, .092]) outline(inset, .0036, (u, v, Lc) => { if ((Lc / .034) % 1 < .58) push(u, v, .009, KIND.stitch, 1, 0, Lc); });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(kind.length * 3), 3));
+  g.setAttribute('aUV', new THREE.Float32BufferAttribute(uv, 2));
+  for (const [k, v] of [['aKind', kind], ['aSeed', seed], ['aB', bri], ['aEdge', edge], ['aPhase', phase], ['aOff', off]])
+    g.setAttribute(k, new THREE.Float32BufferAttribute(v, 1));
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 4);
+  return g;
+}
+
+// Today's Rosie's plate shader (src/rosie/render/plates.js), reading position and normal from the plate's surface
+// texture instead of a fixed sphere, plus the white light from above.
+const DOT_VERT = `
+  attribute vec2 aUV; attribute float aKind, aSeed, aB, aEdge, aPhase, aOff;
+  uniform sampler2D tPos, tNrm;
+  uniform float uTime, uPower, uCore, uEnergy, uSize, uPx, uDist, uTop, uWhite;
+  varying vec3 vCol; varying float vHot;
+  vec3 grid(sampler2D t, vec2 uv){
+    vec2 g = vec2((uv.y * .5 + .5) * ${NV}., uv.x * ${NU}.);
+    ivec2 i = ivec2(min(floor(g), vec2(${NV - 1}., ${NU - 1}.))); vec2 f = g - vec2(i);
+    vec3 a = texelFetch(t, i, 0).xyz, b = texelFetch(t, i + ivec2(1, 0), 0).xyz;
+    vec3 c = texelFetch(t, i + ivec2(0, 1), 0).xyz, d = texelFetch(t, i + ivec2(1, 1), 0).xyz;
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+  }
+  void main(){
+    vec3 wn = normalize(grid(tNrm, aUV));
+    vec3 wp = grid(tPos, aUV) + wn * aOff;
+    vec4 mv = viewMatrix * vec4(wp, 1.);
+    vec3 n = normalize(mat3(viewMatrix) * wn);
+    vec3 v = normalize(-mv.xyz);
+    float f = dot(n, v), fres = pow(1. - abs(f), 2.2);
+    float near = clamp(.5 - (-mv.z - uDist) * .55, 0., 1.);
+    float tw = .72 + .28 * sin(uTime * (1.1 + aSeed * 3.3) + aSeed * 61.);
+    float glint = pow(max(0., sin(uTime * (.3 + aSeed * .5) + aSeed * 137.)), 70.) * 3.;
+    float sheen = pow(.5 + .5 * sin(dot(wn, normalize(vec3(.55, .8, .25))) * 6. - uTime * .5), 7.);
+    float top = pow(max(dot(wn, normalize(vec3(-.12, 1., .3))), 0.), 2.5) * uTop;    // white light from above
+    vec3 col; float size = 1.; vHot = 0.;
+    if (aKind < .5) {                                    // cloth stipple
+      vec3 deep = vec3(.012, .045, .19), mid = vec3(.04, .24, .9), hi = vec3(.42, .86, 1.7);
+      col = mix(deep, mid, aB) * .75;
+      col = mix(col, hi, fres * .75);
+      col *= .35 + 1.6 * fres + .5 * (1. - smoothstep(0., .3, aEdge));
+      col += hi * sheen * .2 * aB;
+      col += vec3(.75, .82, 1.) * top * (.25 + .75 * aB) * .55;
+      col *= f > 0. ? 1. : .3;
+      col *= tw;
+      col += vec3(.8, .95, 1.4) * glint * aB * .6;
+      vHot = .35 * aB + glint;
+      size = 1.35 + .7 * aB;
+    } else if (aKind < 1.5) {                            // inner face, lit by the core
+      col = vec3(1., .3, .05) * .1 * uCore * (.6 + .4 * tw) + vec3(.01, .03, .1);
+      col *= f > 0. ? .25 : 1.;
+      size = 1.3;
+    } else if (aKind < 2.5) {                            // hot hem
+      col = mix(vec3(1.1, .26, .03), vec3(1.9, .75, .22), aB * aB) * (.7 + .6 * fres) * (.85 + .15 * tw) * .32;
+      col += vec3(.9, .9, 1.) * top * .25 * aB;
+      col *= f > 0. ? 1. : .3;
+      vHot = aB;
+      size = 1.5 + 1.1 * aB;
+    } else {                                             // stitches, with light running along them
+      float run = pow(.5 + .5 * sin(aPhase * 9. - uTime * 1.2), 10.);
+      vec3 base = mix(vec3(1.25, .4, .06), vec3(.95, .95, 1.05), uWhite);
+      col = (base * (.55 + .5 * fres) + vec3(2.2, 1.1, .4) * run * (.4 + uEnergy) * (1. - .6 * uWhite)) * .6;
+      col += vec3(1.) * top * .35;
+      col *= f > 0. ? 1. : .2;
+      vHot = .5 + run;
+      size = 1.7;
+    }
+    col *= uPower * mix(.38, 1., near);
+    gl_Position = projectionMatrix * mv;
+    float px = size * uSize * uPx * (uDist / -mv.z) * mix(1.25, 1., near);
+    if (px > 0. && px < 2.5) { float k = max(px, 1.) / 2.5; col *= k * k; px = 2.5; }
+    gl_PointSize = px;
+    vCol = col;
+  }`;
+const DOT_FRAG = `
+  varying vec3 vCol; varying float vHot;
+  void main(){
+    vec2 c = gl_PointCoord * 2. - 1.; float d = dot(c, c);
+    if (d > 1.) discard;
+    float a = exp(-d * 5.) * (1. - d) + vHot * exp(-d * 40.);
+    gl_FragColor = vec4(vCol * a, 1.);
+  }`;
+const dotUniforms = { uTime: { value: 0 }, uPower: { value: 1 }, uCore: { value: .5 }, uEnergy: { value: .3 }, uSize: { value: 1 },
+  uPx: { value: 1 }, uDist: { value: 6.2 }, uTop: { value: .9 }, uWhite: { value: 0 } };
+// the dark backing: opaque, the colour of the background, so it only blocks what is behind it
+const backMat = new THREE.MeshBasicMaterial({ color: 0x05060c, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+
+const plates = [];
+function makePlate(azimuth, order) {
+  const g = makePlateGeometry();
+  const m = new THREE.Mesh(g, plateMat);
+  root.add(m);
+  const nTop = (NU + 1) * (NV + 1);
+  const pos = new Float32Array(nTop * 4), nrm = new Float32Array(nTop * 4);
+  const tex = d => { const t = new THREE.DataTexture(d, NV + 1, NU + 1, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; };
+  const posTex = tex(pos), nrmTex = tex(nrm);
+  // the backing sheet: the top face's grid, set back under the cloth
+  const back = new THREE.BufferGeometry();
+  back.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nTop * 3), 3).setUsage(THREE.DynamicDrawUsage));
+  const bi = [];
+  for (let i = 0; i < NU; i++) for (let j = 0; j < NV; j++) {
+    const a = i * (NV + 1) + j, b = a + NV + 1;
+    bi.push(a, b, a + 1, b, b + 1, a + 1);
+  }
+  back.setIndex(bi);
+  const backMesh = new THREE.Mesh(back, backMat);
+  root.add(backMesh);
+  const mat = new THREE.ShaderMaterial({ uniforms: { ...dotUniforms, tPos: { value: posTex }, tNrm: { value: nrmTex } },
+    vertexShader: DOT_VERT, fragmentShader: DOT_FRAG, blending: THREE.AdditiveBlending, depthTest: true, depthWrite: false, transparent: true });
+  const dots = new THREE.Points(new THREE.BufferGeometry(), mat);
+  dots.frustumCulled = false;
+  root.add(dots);
+  const arr = n => Array.from({ length: n }, () => V());
+  plates.push({ mesh: m, g, azimuth, order, phase: Math.random() * 6.28,
+    surf: { pos, nrm, posTex, nrmTex, back }, backMesh, dots, cut: '',
+    c: arr(NU + 1), t: arr(NU + 1), b: arr(NU + 1), n: arr(NU + 1), hw: new Float32Array(NU + 1), push: arr(NS) });
+}
+// the points depend on the plate's outline (Cut sliders): rebuild them when it changes
+function refreshDots(p, q) {
+  const key = [q.length, q.width, q.taper, q.tipLen].join();
+  if (key === p.cut) return;
+  p.cut = key;
+  p.dots.geometry.dispose();
+  p.dots.geometry = platePoints(q, p.order + 1);
+}
+// The strands, traced from the concept images (31 Idle, 30 Off): eight ribbons of different length, width, lean and
+// bend, unevenly spread round the ball, each starting behind its edge and bending in towards the core without ever
+// reaching it. Each value is a change from the sliders: az = where round the ball (degrees), len/wid/curl = times,
+// base/lean = degrees added, twist/tip = added, s = how much of an S (0 = a simple arc, 1 = turns fully back towards
+// the tip). `delay` is when it starts its move between states.
+const TRACE = [
+  { az:  12, len: 1.00, wid: 1.00, base:  0, lean:   0, curl: 1.00, twist:  .05, tip:  .00, s: 0.0, delay: 0 },
+  { az:  61, len:  .80, wid:  .78, base: -7, lean:  10, curl: 1.25, twist: -.10, tip: -.12, s: 0.9, delay: 3 },
+  { az: 103, len: 1.10, wid: 1.08, base:  8, lean:  -6, curl: 0.75, twist:  .14, tip:  .06, s: 0.0, delay: 6 },
+  { az: 152, len:  .90, wid:  .86, base: -3, lean:   5, curl: 1.10, twist:  .00, tip: -.05, s: 0.5, delay: 1 },
+  { az: 201, len: 1.06, wid: 1.04, base:  5, lean: -10, curl: 0.85, twist: -.07, tip:  .08, s: 0.0, delay: 4 },
+  { az: 244, len:  .76, wid:  .72, base: -9, lean:  13, curl: 1.30, twist:  .16, tip: -.14, s: 1.0, delay: 7 },
+  { az: 293, len: 1.00, wid:  .98, base:  2, lean:   0, curl: 0.70, twist: -.12, tip:  .00, s: 0.2, delay: 2 },
+  { az: 337, len:  .88, wid:  .90, base: -4, lean:   7, curl: 1.15, twist:  .08, tip: -.06, s: 0.7, delay: 5 },
+];
+const N_SPIRAL = TRACE.length;
+TRACE.forEach((t, i) => makePlate(t.az * Math.PI / 180, t.delay));
+// a fixed random offset per strand, scaled by the Variation slider
+const JIT = TRACE.map((t, i) => { const r = rng(i * 31 + 7); return { az: r() * 2 - 1, len: r() * 2 - 1, wid: r() * 2 - 1, lean: r() * 2 - 1, curl: r() * 2 - 1, tip: r() * 2 - 1 }; });
+function strandParams(q, i, clock) {
+  const t = TRACE[i], j = JIT[i], v = P.variation;
+  if (!document.getElementById('spiral').checked) return { q, az: TRACE[0].az * Math.PI / 180 };   // one strand: the sliders as they are
+  q.length *= t.len * (1 + .15 * v * j.len);
+  q.width *= t.wid * (1 + .2 * v * j.wid);
+  q.baseAng += t.base;
+  q.lean += t.lean + 12 * v * j.lean;
+  q.curl *= t.curl * (1 + .2 * v * j.curl);
+  q.sCurve = t.s * P.sAmt;
+  q.twist += t.twist;
+  q.tipCurl += t.tip + .15 * v * j.tip;
+  const az = (t.az + 18 * v * j.az + 22 * P.drift * Math.sin(clock * .06 + i * 1.7)) * Math.PI / 180;
+  return { q, az };
+}
+// Silhouette studies in the 582-unit coordinate system of concept 31.
+// Each hem is two connected cubic Beziers from the folded root to the point.
+// Depth along the fold, crown height and opening direction vary independently.
+const cuts = [
+  // Lower S, upper fold, left and right shoulders
+  [[188,473,150,430,168,353,245,331,302,314,381,321,396,270],
+   [241,480,221,449,277,402,326,384,378,367,410,336,396,270], 24,157,122,29, 0,1],
+  [[298,87,252,95,232,153,269,192,285,212,311,230,336,249],
+   [243,105,215,121,158,172,184,203,209,231,283,237,336,249], 22,155,131,24, -.35,-1],
+  [[121,402,89,378,74,291,111,255,148,220,218,232,258,271],
+   [160,433,133,393,141,346,175,310,196,287,226,272,258,271], 4,103,116,24,-1,-.28],
+  [[508,298,523,264,463,201,420,188,380,176,343,190,317,218],
+   [430,301,414,270,420,258,411,246,382,222,353,214,317,218], 19,104,121,21,1,-.35],
+  // Returning folds, behind the front four
+  [[413,246,475,282,476,344,422,370,381,390,355,393,344,429],
+   [475,232,547,312,498,380,456,398,413,417,370,419,344,429], -33,53,94,16,1,.62],
+  [[181,190,194,117,270,77,315,89,374,104,420,137,459,214],
+   [214,219,251,181,293,145,337,137,390,126,431,163,459,214], -38,49,12,16,.55,-1],
+  [[138,369,153,438,225,484,279,463,333,442,384,489,466,420],
+   [114,354,119,447,229,504,286,518,325,527,383,502,466,420], -55,34,11,18,.48,1],
+  [[144,350,68,310,92,211,137,183,165,164,203,143,249,131],
+   [145,385,110,310,120,241,150,206,176,176,207,146,249,131], -54,11,-22,13,-1,-.6],
+];
+// The open pose uses different outlines rather than stretching the narrower
+// inside edge past its neighbour. Corresponding points share fabric coordinates.
+const workingCuts = [
+  [[181,509,149,476,198,411,254,396,300,382,369,402,399,372],
+   [241,541,219,511,260,476,302,444,351,409,383,407,399,372]],
+  [[289,53,247,60,225,96,222,127,221,146,224,162,231,178],
+   [246,66,210,86,151,121,176,145,192,159,213,167,231,178]],
+  [[102,461,53,425,29,346,83,319,128,292,191,315,232,323],
+   [141,424,113,407,104,391,129,374,158,345,194,327,232,323]],
+  [[489,224,477,180,445,139,407,130,372,122,346,139,322,164],
+   [468,241,453,201,426,178,399,162,376,149,346,147,322,164]],
+  [[499,210,529,282,455,275,408,303,380,320,369,344,364,372],
+   [509,371,502,323,444,325,413,337,391,345,376,357,364,372]],
+  [[151,152,175,102,230,62,270,53,309,45,346,67,369,99],
+   [167,168,211,129,255,86,289,72,320,60,347,80,369,99]],
+  [[266,551,264,506,307,453,350,451,389,448,426,489,474,420],
+   [276,557,314,510,349,509,383,498,431,489,458,460,474,420]],
+  [[79,306,30,263,58,204,95,165,134,126,194,145,222,216],
+   [99,305,74,259,71,216,99,194,128,171,192,188,222,216]],
+];
+function hemPoint(c, t) {
+  const i = t < .5 ? 0 : 6, b = 2*t - i/6, a = 1-b;
+  const axis = k => a*a*a*c[k] + 3*a*a*b*c[k+2] + 3*a*b*b*c[k+4] + b*b*b*c[k+6];
+  return new THREE.Vector2(axis(i), axis(i+1));
+}
+
+// One macro cotton swatch supplies both the dye and the yarn relief.
+// No colour-space conversion: luminance also acts as a height signal.
+const twillMap = new THREE.TextureLoader().load('./rosie-indigo-twill.jpg');
+twillMap.wrapS = twillMap.wrapT = THREE.RepeatWrapping;
+twillMap.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+
+// Record the moving panels from the softbox, excluding the core and lint.
+const keyCamera = new THREE.OrthographicCamera(-1.85,1.85,1.85,-1.85,.1,10);
+keyCamera.position.set(-2.8,3.8,4.6);
+keyCamera.lookAt(0,0,0);
+keyCamera.layers.set(1);
+keyCamera.updateMatrixWorld();
+const lightVP = new THREE.Matrix4().multiplyMatrices(keyCamera.projectionMatrix,keyCamera.matrixWorldInverse);
+const depthPass = new THREE.MeshDepthMaterial({side:THREE.DoubleSide});
+const shadows = new THREE.WebGLRenderTarget(768,768);
+shadows.depthTexture = new THREE.DepthTexture(768,768);
+function drawShadows() {
+  scene.overrideMaterial=depthPass;
+  renderer.setRenderTarget(shadows);
+  renderer.render(scene,keyCamera);
+  renderer.setRenderTarget(null);
+  scene.overrideMaterial=null;
+}
+
+const cloth = new THREE.ShaderMaterial({
+  side: THREE.DoubleSide,
+  uniforms: {
+    dye:{value:twillMap}, lightVP:{value:lightVP}, shadowDepth:{value:shadows.depthTexture},
+    ...Object.fromEntries(['light','weave','rim','thread','stitchLen','white','shine','top','gain','roll'].map(k => [k,{value:1}]))
+  },
+  vertexShader: `
+    attribute vec3 pattern;
+    attribute vec2 grain;
+    uniform mat4 lightVP;
+    varying vec3 shadowPos, eyePos;
+    varying vec2 textile;
+    varying vec3 fabric, N;
+    varying vec2 coord;
+    void main(){
+      shadowPos=(lightVP*modelMatrix*vec4(position,1.)).xyz*.5+.5;
+      eyePos=(modelViewMatrix*vec4(position,1.)).xyz;
+      textile=grain; fabric=pattern; coord=uv; N=normalMatrix*normal;
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+    }`,
+  fragmentShader: `
+    varying vec3 fabric,N;
+    varying vec2 textile;
+    uniform sampler2D dye,shadowDepth;
+    varying vec3 shadowPos, eyePos;
+    float visibility(){
+      float occ=0.;
+      vec2 offset=vec2(.002,0.);
+      for(int i=0;i<16;i++){
+        float depth=texture2D(shadowDepth,shadowPos.xy+offset*sqrt(float(i)+.5)*2.).r;
+        occ+=smoothstep(.004,.024,shadowPos.z-depth);
+        offset=mat2(-.7374,.6755,-.6755,-.7374)*offset;
+      }
+      return 1.-occ*.046;
+    }
+    varying vec2 coord;
+    uniform float light,weave,rim,thread,stitchLen,white,shine,top,gain,roll;
+    float hash(vec2 p){
+      vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
+      q+=dot(q,q.yzx+33.33);
+      return fract((q.x+q.y)*q.z);
+    }
+    void main(){
+      // Use the triangle's facing for the entire fragment. Flipping on
+      // interpolated normal.z produces a bright seam at grazing angles.
+      vec3 n=normalize(N)*(gl_FrontFacing?1.:-1.);
+      float u=coord.x, v=coord.y;
+      float w=fabric.z, d=min(v,1.-v)*w;
+      float aa=max(.42,.52*fwidth(d));
+      // Build a local tangent frame from the actual deformed surface.
+      vec2 st=textile/202.;
+      vec2 du=dFdx(st), dv=dFdy(st);
+      vec3 px=dFdx(eyePos), py=dFdy(eyePos);
+      vec3 T=cross(py,n)*du.x+cross(n,px)*dv.x;
+      vec3 B=cross(py,n)*du.y+cross(n,px)*dv.y;
+      float norm=inversesqrt(max(max(dot(T,T),dot(B,B)),1.e-16));
+      vec3 raw=texture2D(dye,st).rgb;
+      float h=raw.g;
+      vec2 stepUV=vec2(1.7/1254.,0.);
+      vec2 gradient=vec2(texture2D(dye,st-stepUV).g-texture2D(dye,st+stepUV).g,
+                         texture2D(dye,st-stepUV.yx).g-texture2D(dye,st+stepUV.yx).g);
+      vec3 yarnN=normalize(n+(T*gradient.x+B*gradient.y)*norm*weave*2.15);
+      vec3 L=normalize(vec3(-.61,.83,1.));
+      vec3 V=normalize(-eyePos);
+      float key=clamp(.19+.81*dot(yarnN,L),0.,1.);
+      float fibre=pow(1.-clamp(dot(n,V),0.,1.),2.);
+      float back=max(0.,dot(yarnN,normalize(vec3(.8,.5,-.42))));
+      float occlusion=visibility();
+      // Soft warm light radiates from the core. The blue softbox stays
+      // fixed above the object as individual hems turn towards it.
+      vec3 toCore=vec3(0.,0.,-6.2)-eyePos;
+      float falloff=1./(1.+1.8*dot(toCore.xy,toCore.xy));
+      float facing=dot(yarnN,normalize(toCore));
+      float warm=clamp(light*falloff*(1.15+.72*facing),0.,1.);
+      float abrasion=exp(-d*.17)*(.5+2.7*h);
+      float rolloff=exp(-abs(d-1.6)*1.3);
+      float crease=exp(-abs(d-3.6)*.94);
+      vec3 base=mix(vec3(.075,.134,.245),raw,clamp(weave*1.38,0.,1.));
+      base=pow(max(base,vec3(.001)),vec3(1.85))*vec3(.87,.86,.94);
+      base+=vec3(.029,.049,.075)*abrasion*roll*(1.+rolloff);
+      vec3 fill=vec3(.24,.23,.33)+light*vec3(.3,.18,.23);
+      vec3 c=base*(fill+top*vec3(1.48,1.66,1.96)*key*key*occlusion);
+      c+=shine*vec3(.26,.36,.57)*(fibre+.64*pow(key,7.))*(.24+2.35*h)*occlusion;
+      c*=1.-roll*.79*crease;
+      vec3 bounce=mix(vec3(.23,.28,.52),vec3(1.,.39,.22),warm);
+      c+=rim*bounce*(.16*back+.31*rolloff+.13*abrasion)*(.28+4.*h);
+      float transmission=exp(-d*.18)*(.42+2.6*h);
+      c+=light*falloff*vec3(1.,.32,.19)*(.32*transmission+.21*pow(max(0.,facing),2.));
+      c+=vec3(.086,.024,.062)*light*fibre*(.3+h);
+      c*=gain*(.54+.52*light)*smoothstep(-.16,.19,u)*mix(.57,1.,occlusion);
+      // Long running cotton stitches. Each end sinks into a dark needle hole.
+      float along=v<.5?fabric.x:fabric.y;
+      float pitch=min(6.6,w*.113);
+      for(int i=0;i<3;i++){
+        float row=float(i);
+        float period=7.6*stitchLen+3.1;
+        float run=along+row*period*.44+.38*sin(along*.18+row);
+        float drift=.35*sin(along*.16+row*1.3);
+        float seed=hash(vec2(floor(run/period),row))-.5;
+        float x=mod(run,period)-period*.5;
+        float y=d-(row+1.)*pitch-(.073+.09*seed)*x-.58*seed+drift;
+        float halfLen=3.8*stitchLen-.78+.63*seed;
+        float end=abs(x)-halfLen;
+        float dist=length(vec2(max(end,0.),y));
+        float fade=smoothstep(4.+row*5.,12.+row*6.,w)*thread;
+        float stitch=1.-smoothstep(.84-aa,.84+aa,dist);
+        float dent=length(vec2(max(0.,end),y-.7));
+        float press=exp(-.30*dent*dent);
+        float hole=exp(-1.3*((end-.47)*(end-.47)+y*y));
+        float bevel=exp(-3.5*(y+.22)*(y+.22));
+        float twist=.87+.13*sin(5.2*x+3.*y)+.14*(hash(floor(vec2(x,y)*5.))-.5);
+        vec3 floss=mix(vec3(1.,.25,.04),mix(vec3(.82,.83,.88),vec3(1.,.66,.44),warm),white);
+        c*=1.-min(.95,fade*(.91*hole+.74*press));
+        c+=floss*stitch*fade*twist*(.58+.67*bevel)*(.083+key*.57*occlusion+warm*.54)
+          *(1.-.13*row+.24*seed)*(1.-.7*hole)*smoothstep(-.06,.12,u)*(.64+.55*light);
+      }
+      // The inside of the shell receives only spill from the core.
+      c*=mix(1.,.16,smoothstep(.02,.72,-eyePos.z-6.2));
+      c*=.55+.45*smoothstep(.1,.51,light);
+      c+=vec3(.64,.19,.14)*warm*exp(-d*.15)*(.23+.65*rolloff);
+      gl_FragColor=vec4(c,1.);
+    }`
+});
+
+const rows=112, cols=44;
+// Fine broken cotton fibres at the cut edges. A fixed seed keeps each
+// strand attached to its own vertex as the panel turns and stretches.
+const lintMaterial=new THREE.LineBasicMaterial({
+  transparent:true, vertexColors:true, depthWrite:false, opacity:.44,
+});
+function makeLint(index) {
+  const rand=rng(index*193+105);
+  const count=920, points=new Float32Array(count*6), colours=new Float32Array(count*6);
+  const roots=new Uint16Array(count), offsets=new Float32Array(count*3);
+  for(let k=0;k<count;k++){
+    const r=Math.floor(rand()*rows);
+    const edge=rand()<.5?0:cols;
+    roots[k]=r*(cols+1)+(rand()<.85?edge:Math.floor(rand()*cols));
+    const length=(.45+Math.pow(rand(),3)*2.8)/175;
+    const a=rand()*Math.PI*2;
+    offsets[k*3]=length*Math.cos(a);
+    offsets[k*3+1]=length*Math.sin(a);
+    offsets[k*3+2]=length*.45;
+    const intensity=(.09+.38*rand())*(1-r/rows*.6);
+    colours.set([intensity*.36,intensity*.52,intensity,intensity*.68,intensity*.76,intensity],k*6);
+  }
+  const geo=new THREE.BufferGeometry();
+  const attr=new THREE.BufferAttribute(points,3).setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('position',attr);
+  geo.setAttribute('color',new THREE.BufferAttribute(colours,3));
+  const lines=new THREE.LineSegments(geo,lintMaterial);
+  lines.frustumCulled=false;
+  return {lines, update(positions,reach){
+    for(let k=0;k<count;k++){
+      // Keep loose fibres attached to the same part of the advancing hem.
+      const materialRow=Math.floor(roots[k]/(cols+1));
+      const row=rows-(rows-materialRow)/Math.min(1,reach);
+      const j=k*6,o=k*3;
+      if(row<0){points.fill(0,j,j+6);continue;}
+      const lo=Math.floor(row), f=row-lo;
+      const i=(lo*(cols+1)+roots[k]%(cols+1))*3;
+      const next=i+3*(cols+1);
+      for(let axis=0;axis<3;axis++){
+        points[j+axis]=positions[i+axis]*(1-f)+positions[next+axis]*f;
+      }
+      points[j+3]=points[j]+offsets[o];
+      points[j+4]=points[j+1]+offsets[o+1];
+      points[j+5]=points[j+2]+offsets[o+2];
+    }
+    attr.needsUpdate=true;
+  }};
+}
+
+// Close the outer and inner cloth faces along both stitched hems.
+const liningMat=cloth.clone();
+liningMat.uniforms=cloth.uniforms;
+liningMat.fragmentShader=cloth.fragmentShader.replace('gl_FragColor=vec4(c,1.);','gl_FragColor=vec4(c*.48,1.);');
+const bindingMat=new THREE.MeshStandardMaterial({color:0x182340,roughness:.89,side:THREE.DoubleSide});
+const keyLight=new THREE.DirectionalLight(0xdbe5ff,2);
+keyLight.position.copy(keyCamera.position);
+scene.add(keyLight,new THREE.HemisphereLight(0xb9caff,0x895453,.64));
+function makeBinding(mesh){
+  const lining=new THREE.Mesh(mesh.geometry,liningMat);
+  lining.frustumCulled=false;
+  const border=[];
+  for(let r=0;r<=rows;r++) border.push(r*(cols+1));
+  for(let r=rows;r>=0;r--) border.push(r*(cols+1)+cols);
+  const geo=new THREE.BufferGeometry(), indices=[];
+  const xyz=new THREE.BufferAttribute(new Float32Array(border.length*6),3);
+  geo.setAttribute('position',xyz);
+  for(let k=0;k<border.length;k++){
+    const a=2*k,b=(a+2)%(border.length*2);
+    indices.push(a,b,a+1,b,b+1,a+1);
+  }
+  geo.setIndex(indices);
+  const rim=new THREE.Mesh(geo,bindingMat);
+  rim.frustumCulled=false;
+  mesh.add(lining,rim);
+  return function updateBinding(vertices,thickness,rear){
+    const scale=1-thickness*.63;
+    lining.visible=rim.visible=thickness>0;
+    lining.scale.setScalar(scale);
+    const [pairedLining,pairedRim]=rear.children;
+    pairedLining.visible=pairedRim.visible=lining.visible;
+    pairedLining.scale.copy(lining.scale);
+    for(let k=0;k<border.length;k++){
+      const n=border[k]*3,x=vertices[n],y=vertices[n+1],z=vertices[n+2];
+      xyz.setXYZ(k*2,x,y,z);
+      xyz.setXYZ(k*2+1,x*scale,y*scale,z*scale);
+    }
+    xyz.needsUpdate=true;
+    geo.computeVertexNormals();
+  };
+}
+
+const panels=cuts.map(([a,b],index)=>{
+  const geometry=new THREE.PlaneGeometry(1,1,cols,rows);
+  const pattern=new THREE.BufferAttribute(new Float32Array(geometry.attributes.position.count*3),3);
+  geometry.setAttribute('pattern',pattern);
+  // Fixed rest coordinates keep the yarn attached during the morph.
+  const grain=new THREE.BufferAttribute(new Float32Array(pattern.count*2),2);
+  geometry.setAttribute('grain',grain);
+  let sa=0,sb=0,prev;
+  const sections=Array.from({length:rows+1},(_,i)=>{
+    const u=i/rows, A=hemPoint(a,u), B=hemPoint(b,u);
+    if(prev){ sa+=A.distanceTo(prev.A); sb+=B.distanceTo(prev.B); }
+    const width=A.distanceTo(B);
+    for(let j=0;j<=cols;j++){
+      const k=i*(cols+1)+j;
+      geometry.attributes.uv.setXY(k,u,j/cols);
+      pattern.setXYZ(k,sa,sb,width);
+      // Cut each piece on the bias in its rest pose. This preserves the
+      // weave density across tight inside curves and at the pointed end.
+      const x=A.x+(B.x-A.x)*j/cols, y=A.y+(B.y-A.y)*j/cols;
+      const theta=[.06,-.12,.28,-.08,.14,-.28,.18,-.21][index];
+      grain.setXY(k,x*Math.cos(theta)-y*Math.sin(theta)+index*71,
+                    x*Math.sin(theta)+y*Math.cos(theta)+index*53);
+    }
+    const [aOpen,bOpen]=workingCuts[index];
+    return prev={A,B,width,sa,sb,ao:hemPoint(aOpen,u),bo:hemPoint(bOpen,u)};
+  });
+  const mesh=new THREE.Mesh(geometry,cloth);
+  mesh.layers.enable(1);
+  mesh.frustumCulled=false;
+  root.add(mesh);
+  const binding=makeBinding(mesh);
+  const lint=makeLint(index);
+  mesh.add(lint.lines);
+  // Pair the four caps on the far hemisphere. Stagger the four
+  // equatorial returns halfway between their neighbours.
+  const rear=mesh.clone();
+  if(index<4) rear.rotation.set(0,Math.PI,.48,'ZYX');
+  else rear.rotation.z=Math.PI/4;
+  root.add(rear);
+  return {mesh,rear,sections,lint,binding,restGrain:grain.array.slice(),lag:makeDrapeLag()};
+
+});
+
+// A slow shared breath with a shorter gathering phase and a long release.
+// Time is integrated in frame() so changes in activity never reset the cycle.
+function respiration(phase) {
+  return Math.sin(phase + .23*Math.sin(phase)+.17*Math.cos(phase));
+}
+// Sample a guide at a fractional row. Short extrapolations use the
+// end tangent, so the tip can travel just beyond the drawn silhouette.
+function guideAt(sections, row, pose, out) {
+  const k=Math.max(0,Math.min(rows-1,Math.floor(row)));
+  const a=sections[k], b=sections[k+1], t=row-k;
+  const ax=a.A.x+(a.ao.x-a.A.x)*pose, ay=a.A.y+(a.ao.y-a.A.y)*pose;
+  const bx=a.B.x+(a.bo.x-a.B.x)*pose, by=a.B.y+(a.bo.y-a.B.y)*pose;
+  const dax=b.A.x+(b.ao.x-b.A.x)*pose-ax, day=b.A.y+(b.ao.y-b.A.y)*pose-ay;
+  const dbx=b.B.x+(b.bo.x-b.B.x)*pose-bx, dby=b.B.y+(b.bo.y-b.B.y)*pose-by;
+  out.x=(ax+bx+(dax+dbx)*t)*.5;
+  out.y=(ay+by+(day+dby)*t)*.5;
+  out.dx=bx-ax+(dbx-dax)*t;
+  out.dy=by-ay+(dby-day)*t;
+  out.sa=a.sa+(b.sa-a.sa)*t;
+  out.sb=a.sb+(b.sb-a.sb)*t;
+  out.k=k; out.t=t;
+}
+const pathPoint={},clothPoint={};
+// Centre and hems follow the guided motion on damped springs. Interpolate
+// their offsets across the width so the weave and seams stay together.
+function makeDrapeLag(){
+  const last=new Float32Array((rows+1)*9), velocity=new Float32Array(last.length);
+  const offset=new Float32Array(9);
+  let ready=false;
+  return function settle(vertices,dt,softness){
+    if(!vertices || softness===0){ ready=false; return; }
+    for(let r=0;r<=rows;r++){
+      const u=r/rows, base=r*(cols+1)*3;
+      const free=sstep(0,.35,u), hem=free*(1-sstep(.72,1,u));
+      for(let rail=0;rail<3;rail++){
+        // Extra slack at the edges, fading to zero at the shared point.
+        const slack=rail===1?0:hem*(rail===0?1:.82);
+        const rate=21-9*free-4*slack+4*u*u;
+        const decay=Math.exp(-rate*.68*dt);
+        const omega=rate*Math.sqrt(1-.68*.68);
+        const c=Math.cos(omega*dt),s=Math.sin(omega*dt)/omega;
+        for(let axis=0;axis<3;axis++){
+          const j=3*rail+axis, k=9*r+j;
+          const target=vertices[base+rail*(cols/2)*3+axis];
+          const delta=ready?last[k]-target:0;
+          const speed=ready?velocity[k]:0;
+          const lag=decay*(delta*c+(speed+.68*rate*delta)*s);
+          velocity[k]=decay*(speed*c-(.68*rate*speed+rate*rate*delta)*s);
+          last[k]=target+lag;
+          // Limit drag on rapid reversals to prevent folds turning inside out.
+          const limit=.053+.028*slack;
+          offset[j]=softness*free*limit*Math.tanh(lag/limit);
+        }
+      }
+      for(let j=0;j<=cols;j++){
+        const t=2*j/cols-1;
+        const left=.5*t*(t-1), right=.5*t*(t+1);
+        for(let a=0;a<3;a++){
+          vertices[base+3*j+a]+=left*offset[a]+(1-t*t)*offset[a+3]+right*offset[a+6];
+        }
+      }
+    }
+    ready=true;
+  };
+}
+// Each pattern is cut in cloth coordinates. Wrap the four primary folds
+// around a polar cap and the four returns around the equator. The rear
+// cap reuses the animated surfaces with an offset around its own axis.
+const beltAngles=[0,Math.PI/2,-Math.PI/2,Math.PI];
+function shellVertex(pos,k,i,x,y,depth,u,t,bandWidth,bend,open,reach,flex,lean){
+  const radial=Math.hypot(x,y);
+  let azimuth=Math.atan2(-y,x), latitude, radius;
+  const relief=.074*Math.tanh(depth/44);
+  const expanded=Math.min(open,1.3);
+  if(i<4){
+    // Approach the equator smoothly. A hard clamp collapsed neighbouring
+    // rows onto one latitude as the wide shoulder opened.
+    const raw=radial/(222+25*expanded);
+    const d=raw<.95?raw:.95+.115*Math.tanh((raw-.95)/.115);
+    const polar=.88*d+.37*d*d*d*d;
+    latitude=Math.PI/2-polar;
+    radius=1.207+.10*expanded+.024*bend+.64*relief+(i<2?.066:0)-.038*(1-sstep(0,.27,u));
+  } else {
+    // Diagonal bands turn from the rear hemisphere towards the front.
+    // Keep an angular gap between adjacent bands even on retraction.
+    const centre=beltAngles[i-4];
+    const travel=u*reach;
+    // Parallel helical paths keep their order through the turn.
+    // The full width is bounded by the 45 degree spacing of the roots.
+    const width=bandWidth;
+    const bias=Math.atan2(Math.sin(azimuth-centre),Math.cos(azimuth-centre));
+    // Define each lane at its actual latitude, including hem displacement.
+    // Neighbours share the same twist, even when their tips move separately.
+    latitude=-.88+1.79*travel+t*width*.53+.055*flex;
+    const sweep=-.66*latitude-.078*Math.sin(3.5*latitude);
+    azimuth=centre+lean+sweep+.018*bias+t*width*1.14;
+    radius=1.065+.086*expanded+.032*bend+.51*relief;
+  }
+  const ring=radius*Math.cos(latitude);
+  pos.setXYZ(k,ring*Math.cos(azimuth),ring*Math.sin(azimuth),radius*Math.sin(latitude));
+}
+
+// One continuous denim binding over the gathered ends at the rear pole.
+const tied=document.getElementById('tied');
+// Flatten the cord into folded tape. Put the UV seam on the inside
+// and measure stitch spacing along the actual winding.
+const knotGeo=new THREE.TorusKnotGeometry(.176,.074,192,24,2,3);
+const knotPos=knotGeo.attributes.position;
+const centreLine=new THREE.Vector3(), previousCentre=new THREE.Vector3();
+const sample=new THREE.Vector3();
+const knotUV=knotGeo.attributes.uv;
+const knotGrain=new THREE.BufferAttribute(new Float32Array(knotUV.count*2),2);
+const knotPattern=new THREE.BufferAttribute(new Float32Array(knotUV.count*3),3);
+let knotLength=0;
+for(let r=0;r<=192;r++){
+  centreLine.set(0,0,0);
+  for(let j=0;j<24;j++) centreLine.add(sample.fromBufferAttribute(knotPos,r*25+j));
+  centreLine.multiplyScalar(1/24);
+  if(r) knotLength+=centreLine.distanceTo(previousCentre)*210;
+  previousCentre.copy(centreLine);
+  for(let j=0;j<=24;j++){
+    const k=r*25+j, v=knotUV.getY(k);
+    const fold=1+.09*Math.cos(4*Math.PI*v+.35*Math.sin(r*Math.PI/16));
+    sample.fromBufferAttribute(knotPos,k).lerp(centreLine,1-fold);
+    knotPos.setXYZ(k,sample.x,sample.y,sample.z*.72);
+    knotGrain.setXY(k,knotLength,v*96);
+    knotPattern.setXYZ(k,knotLength,knotLength,96);
+  }
+}
+knotGeo.computeVertexNormals();
+knotGeo.setAttribute('grain',knotGrain);
+knotGeo.setAttribute('pattern',knotPattern);
+const knot=new THREE.Mesh(knotGeo,cloth);
+knot.position.z=-1.24;
+knot.layers.enable(1);
+root.add(knot);
+
+// Bound the triangles, including their interiors. For any barycentric
+// combination the squared radius can dip below the smallest vertex
+// radius by at most one third of the longest squared edge.
+function clothBounds(geometry,zOffset=0){
+  const xyz=geometry.attributes.position.array;
+  const index=geometry.index.array;
+  let low=Infinity,high=0,edge2=0;
+  for(let k=0;k<xyz.length;k+=3){
+    const x=xyz[k],y=xyz[k+1],z=xyz[k+2]+zOffset;
+    const r2=x*x+y*y+z*z;
+    low=Math.min(low,r2);
+    high=Math.max(high,r2);
+  }
+  for(let k=0;k<index.length;k+=3){
+    const a=3*index[k],b=3*index[k+1],c=3*index[k+2];
+    edge2=Math.max(edge2,edgeSquared(xyz,a,b),edgeSquared(xyz,b,c),edgeSquared(xyz,c,a));
+  }
+  return [Math.sqrt(Math.max(0,low-edge2/3)),Math.sqrt(high)];
+}
+function edgeSquared(xyz,a,b){
+  return (xyz[a]-xyz[b])**2+(xyz[a+1]-xyz[b+1])**2+(xyz[a+2]-xyz[b+2])**2;
+}
+const knotRest=knotPos.array.slice();
+knotPos.setUsage(THREE.DynamicDrawUsage);
+const tension={turn:0, width:1, lift:0, x:0, y:0};
+// Apply the same twist and uneven pull to the binding and the cloth under it.
+// The pull fades along the panels before it reaches the wider shell.
+function bindVertex(pos,k,x,y,z,weight){
+  const {turn,width,lift,x:px,y:py}=tension;
+  const pull=px*x+py*y;
+  const scale=1+weight*(width-1+pull);
+  const angle=weight*(turn+.55*(py*x-px*y));
+  const c=Math.cos(angle)*scale, s=Math.sin(angle)*scale;
+  pos.setXYZ(k,c*x-s*y,s*x+c*y,z-weight*(lift+.22*pull));
+}
+function animateKnot(time){
+  const {value,gather}=responses[0];
+  const open=sstep(.04,.45,value.open);
+  const energy=P.growth*value.breath;
+  const breath=energy*respiration(time-.4);
+  // Cinch on the initial tug, then ease into the new pose.
+  tension.turn=.32*open+.12*breath-.58*gather;
+  tension.width=1.03-.12*open-.47*gather+.055*breath;
+  tension.lift=.027*open+.09*gather+.019*breath;
+  tension.x=.32*energy*Math.cos(time*1.14);
+  tension.y=.32*energy*Math.sin(time*1.14);
+  for(let k=0,j=0;k<knotPos.count;k++,j+=3)
+    bindVertex(knotPos,k,knotRest[j],knotRest[j+1],knotRest[j+2],1);
+  knotPos.needsUpdate=true;
+  knotGeo.computeVertexNormals();
+  knotGeo.computeBoundingSphere();
+}
+function updateShellLimits(){
+  let [inner,outer]=knot.visible?clothBounds(knotGeo,knot.position.z):[Infinity,0];
+  for(const {mesh} of panels){
+    if(!mesh.visible) continue;
+    const [low,high]=clothBounds(mesh.geometry);
+    // The hem spans the two radii. Mirrored panels only rotate.
+    inner=Math.min(inner,low*mesh.children[0].scale.x);
+    outer=Math.max(outer,high);
+  }
+  // Leave clearance between the petals and the inner surface.
+  shellLimits.value.set(outer?Math.max(.001,inner-.028):0,outer?outer+.024:0);
+  liningGlow.scale.setScalar(outer?Math.min(1,shellLimits.value.x/1.015):1);
+}
+
+function drape(i,q,time,dt){
+  const {mesh,sections}=panels[i], pos=mesh.geometry.attributes.position;
+
+  const [,,start,mid,end,crown,dx,dy]=cuts[i];
+  const open=Math.max(0,(q.open-.08)/.37);
+  const energy=q.growth*q.breath;
+  const phase=time-.13*TRACE[i].delay+.27*Math.sin(time*.23+i*2.7);
+  const solo=time*(.73+.065*i)+i*2.4;
+  const drift=q.drift*Math.sin(time*.48+i);
+  const split=(q.gap-.12)*180+drift*4;
+  // A contraction pulls cloth back through the root. During a state
+  // change, gather on the old path before unfurling on the new one.
+  const gather=responses[i].gather;
+  const cycle=.72*respiration(phase+i*.87)+.28*Math.sin(solo*.84);
+  const excursion=tied.checked && i<4 ? (i%2===0 ? .54 : .39) : 1;
+  const reach=1+.64*Math.tanh((energy*excursion*(.202*cycle-.128)-gather)/.64);
+  const pose=sstep(0,1,open);
+  const {grain,pattern}=mesh.geometry.attributes;
+  const rest=panels[i].restGrain;
+  const inner=i>=4;
+  const lane=(i%4)*Math.PI/2+(inner?Math.PI/4:0);
+  const arc=(inner?2.89:3.13)-(inner ? .31 : .21)*pose+.14*(q.length-1.15)-split*.002
+    +(tied.checked ? (inner ? .12*(1-pose) : -.12*(i%2)+.046*Math.sin(3.8*i)) : 0);
+  const angle=(q.lean-20)*.012+(q.baseAng-82)*.005+JIT[i].az*q.variation*.25;
+  const cos=Math.cos(angle),sin=Math.sin(angle);
+  for(let r=0;r<=rows;r++){
+    // The point stays at material coordinate 1. It travels farther along
+    // the guide while fresh cloth emerges at the root, without stretching.
+    const u=r/rows, track=u*reach;
+    const material=reach>1 ? u : 1-reach+track;
+    guideAt(sections,track*rows,pose,pathPoint);
+    guideAt(sections,material*rows,pose,clothPoint);
+    const width=Math.hypot(clothPoint.dx,clothPoint.dy);
+    const bend=Math.sin(Math.PI*u);
+    const flare=split+Math.min(0,q.open-.08)*(65+200*u*u)+Math.max(0,open-1)*35+(q.tipCurl+.3-.5*open)*22*u*u;
+    const turn=(q.curl-1.7)*23*bend+(q.sAmt-1)*15*Math.sin(6.28*u);
+    const scale=1+(q.length-1.15)*u*.42;
+    // A turn initiated by the head arrives progressively later down the body.
+    const lag=(1-u)*5.3;
+    const flex=energy*(.75*Math.sin(phase*1.36+lag+i)+.25*Math.sin(solo+lag*1.45));
+    const lift=energy*respiration(phase+lag*.62);
+    const sway=flex*u*(10+7*u);
+    const cx=(pathPoint.x-291)*scale+dx*flare-dy*(turn+sway);
+    const cy=(pathPoint.y-291)*scale+dy*flare+dx*(turn+sway);
+    const z=start*(1-u)+end*u-32*Math.exp(-u*16)+(mid-(start+end)*.5)*bend
+      +open*25*u+14*lift*bend+19*flex*u*u;
+    // Follow the bend of the path with the cross-section, retaining
+    // the original cut and width of the moving piece.
+    const cross=clothPoint.dx*pathPoint.dy-clothPoint.dy*pathPoint.dx;
+    const dot=clothPoint.dx*pathPoint.dx+clothPoint.dy*pathPoint.dy;
+    const align=Math.atan2(cross,Math.max(1,dot))*sstep(0,.1,1-track);
+    const swing=align*.88+(.15*flex+.035*drift)*u*u;
+    const c=Math.cos(swing),s=Math.sin(swing);
+    const acrossX=clothPoint.dx*c-clothPoint.dy*s;
+    const acrossY=clothPoint.dy*c+clothPoint.dx*s;
+    const taper=1+(.5-q.tipLen)*u+(1.35-q.taper)*.28*u*u;
+    const gatherWidth=1-.30*(1-sstep(0,.23,u))*sstep(0,.32,1-reach);
+    // Let a diagonal fold travel from the moving tip into the wider cloth.
+    const give=q.softness*bend*(energy+.6*gather)*Math.min(1,width/46);
+    const ripple=material*10.4+phase*2.35+i*1.83;
+    const looseLeft=give*Math.sin(ripple);
+    const looseRight=give*Math.sin(ripple+2.25+.5*Math.sin(solo));
+    // A half ellipse turns the cut end under instead of exposing a flat
+    // cross-cut when its neighbour retracts.
+    const cap=Math.min(1,u/.145);
+    const roundEnd=Math.sin(cap*Math.PI*.5);
+    const span=roundEnd*gatherWidth*(1+lift*.105*bend)*(1+.09*bend*(1-pose))*q.width/.42*Math.max(.1,taper)*(1+Math.max(0,.08-q.open)*2)*(1-open*.09)*(1+q.variation*.2*JIT[i].wid);
+    // Equatorial fabric runs along a longer arc than the old flat returns.
+    // Keep stitch pitch and yarn size consistent around the entire sphere.
+    const bandWidth=.59*Math.tanh(width*span/44);
+    // Measure width along a parallel so it gathers naturally at both poles.
+    const travel=Math.min(3.135,arc*track);
+    // Keep all eight hems wide enough to run under the binding. Anchor
+    // this transition in space so it stays put as the tips retract.
+    const release=sstep(.14,.62,travel);
+    const cutSpread=(inner?1.03:1.13)*Math.tanh(width*span/49);
+    const cover=1+(.22*(1-pose)+.08)*sstep(.33,.72,u);
+    const spread=.86+(cutSpread*cover-.86)*release;
+    const hemWidth=tied.checked?230*Math.sin(travel)*spread:i<4?width*span:bandWidth*185;
+    for(let j=0;j<=cols;j++){
+      const v=j/cols,t=v-.5;
+      const seam=Math.min(v,1-v)*hemWidth;
+      // Round the exposed ends where the cloth turns away from the viewer.
+      const rootCurve=(1-4*t*t)*Math.exp(-u*10)*roundEnd;
+      const rollBack=Math.exp(-u*13)*Math.min(1,width/30);
+      const flutter=looseLeft*(1-v)*(1-v)+looseRight*v*v;
+      const x=cx+acrossX*t*span+(i===4 ? 25*pose : 0)*rootCurve+dx*rollBack*3-dy*flutter*5;
+      const y=cy+acrossY*t*span+(i===3 ? -23*(1-pose) : 0)*rootCurve+dy*rollBack*3+dx*flutter*5+give*3;
+      const idx=r*(cols+1)+j, src=2*(clothPoint.k*(cols+1)+j), next=src+2*(cols+1);
+      if(tied.checked){
+        const along=material*arc*235;
+        grain.setXY(idx,along+i*77,t*hemWidth+i*37);
+        pattern.setXYZ(idx,along,along,hemWidth);
+      }else if(i<4){
+        grain.setXY(idx,rest[src]+(rest[next]-rest[src])*clothPoint.t,
+                        rest[src+1]+(rest[next+1]-rest[src+1])*clothPoint.t);
+        pattern.setXYZ(idx,clothPoint.sa,clothPoint.sb,hemWidth);
+      }else{
+        const along=material*393;
+        grain.setXY(idx,along+i*77,t*hemWidth+i*37);
+        pattern.setXYZ(idx,along,along+6*bend,hemWidth);
+      }
+      const tuck=Math.sin(u*19+i*2+v*5-flex*1.9)*Math.sin(Math.PI*v)*bend;
+      const pucker=(.49*Math.sin(material*115+i+v*8)+.26*Math.sin(material*67+v*15))*Math.exp(-seam*.11);
+      const rise=pucker+tuck*3.55+crown*(1-4*t*t)*(.44+q.cup*1.75+.25*lift)+width*t*(q.twist-.05+open*.18+.2*flex*u)
+        +q.hem*2.6*Math.exp(-Math.abs(seam-1.6)*.72)
+        -q.thick*145*Math.exp(-seam*1.12);
+      const relief=rise*roundEnd*Math.min(1,width/42)+flutter*9+give*3.6*Math.sin(ripple+v*4.2);
+      if(tied.checked){
+        const free=release;
+        const a=lane+travel*(.53+.22*(q.curl-1.7))+t*spread+
+          .12+(inner?0:.48*sstep(.43,1,u)-.26*pose)+
+          free*(angle+.12*Math.sin(6.28*u+i)+.09*flex+.25*q.tipCurl*u*u);
+        const pleat=(1-release)*sstep(.035,.18,travel)*
+          (.022*Math.cos(t*10+i*.7+travel*4)+(inner?-.021:.021));
+        const depthOffset=.07*Math.tanh((.004*relief+.00065*z)/.07);
+        const radius=1.18+pleat+free*((inner?-.104:.063)+depthOffset+
+          .13*open*u*u+.035*lift*bend);
+        const polar=travel-.29*t*spread*Math.sin(travel);
+        const ring=radius*Math.sin(polar);
+        const px=ring*Math.cos(a),py=ring*Math.sin(a),pz=-radius*Math.cos(polar);
+        if(travel<.62) bindVertex(pos,idx,px,py,pz,1-sstep(.27,.62,travel));
+        else pos.setXYZ(idx,px,py,pz);
+      }else shellVertex(pos,idx,i,x*cos-y*sin,y*cos+x*sin,relief+z*.095-12,
+                  u,t,bandWidth,bend,open,reach,flex,-angle);
+    }
+  }
+  panels[i].lag(pos.array,dt,q.softness);
+
+  panels[i].binding(pos.array,q.thick,panels[i].rear);
+  panels[i].lint.update(pos.array,reach);
+  grain.needsUpdate=pattern.needsUpdate=true;
+  pos.needsUpdate=true;
+  mesh.geometry.computeVertexNormals();
+}
+
+const lookSel = document.getElementById('lookSel');
+function showPlates() {
+  const spiral = document.getElementById('spiral').checked, dots = lookSel.value === 'particles';
+  plates.forEach((p, i) => {
+    p.on = spiral || i === 0;
+    panels[i].mesh.visible = p.on && lookSel.value === 'woven' && !inside.checked;
+    panels[i].rear.visible=!tied.checked && spiral && panels[i].mesh.visible;
+    if(!panels[i].mesh.visible) panels[i].lag(null);
+    p.mesh.visible = p.on && lookSel.value === 'mesh';
+    p.backMesh.visible = p.dots.visible = p.on && dots;
+  });
+}
+const showSpiral = () => showPlates();
+function updateKnot(){
+  inside.disabled=lookSel.value!=='woven';
+  knot.visible=tied.checked && !inside.disabled && !inside.checked;
+  document.getElementById('back').disabled=!knot.visible;
+  tied.disabled=lookSel.value!=='woven';
+}
+tied.addEventListener('change',()=>{
+  panels.forEach(panel=>panel.lag(null));
+  showPlates();
+  updateKnot();
+});
+inside.addEventListener('change',()=>{showPlates();updateKnot();});
+lookSel.addEventListener('change',updateKnot);
+updateKnot();
+lookSel.addEventListener('change', showPlates);
+document.getElementById('stitchSel').addEventListener('change', e => { dotUniforms.uWhite.value = e.target.value === 'white' ? 1 : 0; });
+
+// ---------------------------------------------------------------- states, tween, play
+// Each panel remembers both its current shape and its velocity. A new
+// target can arrive partway through an opening without snapping it back.
+const shapeKeys = Object.keys(STATES.idle);
+const responses = TRACE.map(() => ({
+  value: {...STATES.idle}, gather:0,
+  velocity: Object.fromEntries(shapeKeys.map(k => [k,0])),
+}));
+function followShape(i,dt) {
+  const {value,velocity}=responses[i];
+  const rate=5.1/(1+.085*TRACE[i].delay);
+  // Exact critically damped step, independent of frame rate.
+  const decay=Math.exp(-rate*dt);
+  for(const key of shapeKeys){
+    const delta=value[key]-P[key];
+    const step=(velocity[key]+rate*delta)*dt;
+    value[key]=P[key]+(delta+step)*decay;
+    velocity[key]=(velocity[key]-rate*step)*decay;
+  }
+  // Filter the pullback separately so speed reversals do not snap the tips.
+  const target=.29*(1-Math.exp(-9*velocity.open*velocity.open));
+  responses[i].gather+=(target-responses[i].gather)*(1-Math.exp(-dt*5.2));
+  return value;
+}
+let playing = null;
+const label = document.getElementById('stateLabel');
+let current = 'idle';
+function goTo(name, dur) {
+  current = name;
+  document.querySelectorAll('#states button').forEach(b => b.classList.toggle('on', b.dataset.state === name));
+  label.textContent = name[0].toUpperCase() + name.slice(1);
+  for(const k of shapeKeys){
+    setSlider(k,STATES[name][k]);
+    if(dur<=.01) for(const response of responses){
+      response.gather=0;
+      response.value[k]=P[k];
+      response.velocity[k]=0;
+    }
+  }
+  updateRef();
+}
+document.querySelectorAll('#states button').forEach(b => b.addEventListener('click', () => { playing = null; goTo(b.dataset.state); }));
+document.getElementById('play').addEventListener('click', () => {
+  goTo('off');
+  playing = ['idle', 'waking', 'working'];
+  nextAt = clock + 2.4;
+});
+let nextAt = 0;
+
+// reference image beside the render
+const refSel = document.getElementById('ref'), refImg = document.getElementById('refImg');
+const AUTO = { off: '30-combined-off', idle: '31-combined-idle', waking: '32-combined-waking', working: '33-combined-working' };
+function updateRef() {
+  const name = refSel.value === 'auto' ? AUTO[current] : refSel.value;
+  const src = `../docs/research/rosie-concepts/images/${name}.png`;
+  if (!refImg.src.endsWith(src.slice(2))) refImg.src = src;
+}
+refSel.addEventListener('change', updateRef);
+
+// size
+const sizeSel = document.getElementById('size');
+function resize() {
+  const s = +sizeSel.value;
+  document.documentElement.style.setProperty('--size', s + 'px');
+  renderer.setSize(s, s, false);
+  composer.setSize(s, s);
+  camera.aspect = 1; camera.updateProjectionMatrix();
+}
+sizeSel.addEventListener('change', resize);
+document.getElementById('spiral').addEventListener('change', e => showSpiral(e.target.checked));
+
+// Rotate the object in world space, leaving the camera and lights fixed.
+const spinControl=document.getElementById('spin');
+const canvas=renderer.domElement;
+let pointer=null, vx=0,vy=0,homing=false;
+function turnBy(x,y){
+  root.rotateOnWorldAxis(THREE.Object3D.DEFAULT_UP,x);
+  root.rotateOnWorldAxis(horizontal,y);
+}
+const horizontal=new THREE.Vector3(1,0,0), homeRotation=new THREE.Quaternion();
+canvas.addEventListener('pointerdown',e=>{
+  if(pointer) return;
+  canvas.setPointerCapture(e.pointerId);
+  pointer={id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp};
+  vx=vy=0; homing=false; spinControl.checked=false;
+});
+canvas.addEventListener('pointermove',e=>{
+  if(pointer?.id!==e.pointerId) return;
+  const scale=4.4/canvas.clientWidth;
+  const x=(e.clientX-pointer.x)*scale,y=(e.clientY-pointer.y)*scale;
+  const dt=Math.max(.012,(e.timeStamp-pointer.time)/1000);
+  turnBy(x,y);
+  vx=THREE.MathUtils.clamp(x/dt,-3,3);
+  vy=THREE.MathUtils.clamp(y/dt,-3,3);
+  Object.assign(pointer,{x:e.clientX,y:e.clientY,time:e.timeStamp});
+});
+canvas.addEventListener('lostpointercapture',e=>{
+  if(pointer?.id!==e.pointerId) return;
+  if(e.timeStamp-pointer.time>70) vx=vy=0;
+  pointer=null;
+});
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+function resetView(){homeRotation.identity();homing=true; spinControl.checked=false;vx=vy=0;}
+document.getElementById('quarter').addEventListener('click',()=>{
+  spinControl.checked=false;vx=vy=0;
+  if(!homing) homeRotation.copy(root.quaternion);
+  homeRotation.premultiply(new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP,Math.PI/2));
+  homing=true;
+});
+canvas.addEventListener('dblclick',resetView);
+document.getElementById('back').addEventListener('click',()=>{
+  resetView();
+  homeRotation.setFromAxisAngle(THREE.Object3D.DEFAULT_UP,Math.PI);
+});
+document.getElementById('home').addEventListener('click',resetView);
+spinControl.addEventListener('change',()=>{homing=false;vx=vy=0;});
+function updateTurn(dt){
+  if(pointer)return;
+  if(homing){
+    root.quaternion.slerp(homeRotation,1-Math.exp(-8*dt));
+    if(root.quaternion.angleTo(homeRotation)<.001){root.quaternion.copy(homeRotation);homing=false;}
+  }else{
+    turnBy((vx+(spinControl.checked ? .36 : 0))*dt,vy*dt);
+    vx*=Math.exp(-5*dt);vy*=Math.exp(-5*dt);
+  }
+}
+// ---------------------------------------------------------------- frame loop
+let motionPhase = 0;
+let clock = 0, last = performance.now();
+const q = {};
+function frame(now) {
+  let dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (document.getElementById('slow').checked) dt *= .25;
+  clock += dt;
+  motionPhase += dt * P.tempo * (.68 + .59*responses[0].value.core) * (1+.075*Math.sin(clock*.39));
+  if (playing && clock >= nextAt) {
+    if (playing.length) { goTo(playing.shift()); nextAt = clock + 2.4; }
+    else playing = null;
+  }
+  const live = [];
+  plates.forEach((p, i) => {
+    const shape=followShape(i,dt);
+    if(i===0 && knot.visible) animateKnot(motionPhase);
+    if (!p.on || (inside.checked && lookSel.value==='woven')) return;
+    Object.assign(q,P,shape);
+    if (panels[i].mesh.visible) {
+      drape(i,q,motionPhase,dt);
+      return;
+    }
+    const sp = strandParams(q, i, clock);
+    // breathing and a little fabric sway, each strand in its own rhythm
+    const br = Math.sin(clock * 1.25 + p.phase * .5) * q.breath;
+    q.open = Math.max(0, q.open + br * .045);
+    q.twist += Math.sin(clock * .7 + p.phase) * .04;
+    q.tipCurl += Math.sin(clock * .9 + p.phase * 1.7) * .05;
+    walkStrand(p, q, sp.az);
+    live.push(p);
+  });
+  if (live.length > 1) relaxStrands(live, P.gap);
+  for (const p of live) {
+    finishStrand(p);
+    if (p.dots.visible) refreshDots(p, p.q);
+  }
+  updateTurn(dt);
+  plateMat.uniforms.uCore.value = coreMat.uniforms.uCore.value = responses[0].value.core;
+  plateMat.uniforms.uLen.value = P.length;
+  plateMat.uniforms.uTwill.value = P.twill;
+  plateMat.uniforms.uSheen.value = P.sheen;
+  plateMat.uniforms.uRim.value = P.rim;
+  plateMat.uniforms.uStitch.value = P.stitch;
+  coreMat.uniforms.uTime.value = plateMat.uniforms.uTime.value = clock;
+  dotUniforms.uTime.value = clock;
+  dotUniforms.uCore.value = plateMat.uniforms.uCore.value;
+  dotUniforms.uEnergy.value = Math.min(1, responses[0].value.open);
+  dotUniforms.uTop.value = P.top;
+  dotUniforms.uPower.value = P.gain;
+  dotUniforms.uPx.value = +sizeSel.value / 480 * 1.8 * renderer.getPixelRatio() * P.ptSize;
+  const woven = lookSel.value === 'woven';
+  if(woven) updateShellLimits();
+  else shellLimits.value.set(0,0);
+  core.position.z = 0;
+  core.scale.setScalar(woven ? 1.12 : 1);
+  silk.visible=woven;
+  if (woven) {
+    unfurl.value=sstep(0,.45,responses[0].value.open);
+    silk.rotation.z=.065*motionPhase;
+    coreMat.uniforms.uTime.value = (motionPhase+.27)/1.3;
+    lintMaterial.opacity=P.twill*(.42+.5*coreMat.uniforms.uCore.value);
+    drawShadows();
+    const U = cloth.uniforms;
+    U.light.value = coreMat.uniforms.uCore.value;
+    U.white.value = document.getElementById('stitchSel').value === 'white' ? 1 : 0;
+    U.weave.value = P.twill; U.roll.value = P.hem;
+    U.shine.value = P.sheen; U.rim.value = P.rim;
+    U.top.value = P.top; U.thread.value = P.stitch; U.stitchLen.value=P.stitchLen; U.gain.value = P.gain/.22;
+  }
+  bloom.strength = P.bloom * (woven ? .24 : 1);
+  bloom.threshold = woven ? .82 : .55;
+  composer.render();
+  requestAnimationFrame(frame);
+}
+resize();
+dotUniforms.uWhite.value = 1;
+showPlates();
+goTo('idle', .01);
+requestAnimationFrame(frame);
+window.__plate = { P, STATES, goTo, setSlider, plates };
+</script>
+</body>
+</html>

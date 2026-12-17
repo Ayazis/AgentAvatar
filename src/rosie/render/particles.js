@@ -6,7 +6,7 @@ import { HIDE_GLSL, pointsMaterial, points, ADDITIVE, SIM_READ_GLSL } from './co
 import { SIM_W, SIM_H, ROWS, BLOCKS, KINDS } from '../world/sim.js';
 import { PATHS_GLSL, PALETTE_GLSL, RIB_PER, DUST_MAX } from '../world/paths.js';
 import { HASH_GLSL } from '../world/random.js';
-import { MARGIN_GLSL } from '../world/plates.js';
+import { CLOTH_GLSL } from '../world/cloth.js';
 import { MAX_RIBBONS } from '../brain/schema.js';
 
 const SIM = SIM_READ_GLSL(SIM_W);
@@ -108,12 +108,12 @@ const HIT_VERT = `
   uniform float uPower, uSize, uPx, uDist, uHitGlow, uHitSize;
   varying float vAge, vE, vRad;
   varying vec3 vP, vE1, vE2; varying vec2 vS1, vS2;
-  ${HIDE_GLSL} ${SIM}
+  ${HIDE_GLSL} ${SIM} ${CLOTH_GLSL}
   void main(){
     vec4 s0 = sim0(aI), s2 = sim2(aI);
     if (s2.w <= 0. || s0.w < 0.) { gl_Position = vec4(2., 2., 2., 1.); gl_PointSize = 0.; vE = 0.; return; }
-    float r = length(s0.xyz);
-    vec3 pos = s0.xyz * (r < 1. ? 1.13 : 1.);                   // a strike from inside shows on the outer face
+    vec3 q = clothLocal(s0.xyz); vec4 cs = clothAt(normalize(q + 1e-6));
+    vec3 pos = length(q) < (cs.r + cs.g) * .5 ? clothOuter(s0.xyz) : s0.xyz;   // a strike from inside shows on the outer face
     vec4 mv = modelViewMatrix * vec4(pos, 1.);
     gl_Position = projectionMatrix * mv;
     mat3 R = mat3(modelViewMatrix); float sc = length(R[0]);
@@ -132,19 +132,10 @@ const HIT_VERT = `
   }`;
 export const HIT_FRAG = `
   uniform float uWarm, uLightMul;
-  ${MARGIN_GLSL}
+  ${CLOTH_GLSL}
   varying float vAge, vE, vRad;
   varying vec3 vP, vE1, vE2; varying vec2 vS1, vS2;
-  float onPlate(vec3 p){
-    float cov = 0.;
-    for (int i = 0; i < MAX_PLATES; i++) {
-      if (i >= uPlateCount) break;
-      vec3 q = normalize((plateIn(i) * vec4(p, 1.)).xyz);
-      if (dot(q, plateC(i)) < .45) continue;
-      cov = max(cov, smoothstep(.004, .03, plateMargin(q, i)));
-    }
-    return cov;
-  }
+  float onPlate(vec3 p){ return uClothOn > .5 ? smoothstep(.004, .03, clothAt(normalize(clothLocal(p) + 1e-6)).b) : 0.; }
   void main(){
     if (vE <= 0.) discard;
     vec2 c = (gl_PointCoord * 2. - 1.) * vec2(1., -1.);

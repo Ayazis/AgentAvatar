@@ -117,6 +117,9 @@ const LINING_FRAG = `uniform float uCore, uPower; varying float vFace; varying v
     gl_FragColor = vec4(vec3(.11, .08, .13) * min(uOpacity, 1.) * (.4 + .6 * min(uCore * uPower, 1.5)) * (1. - hide / 9.), 0.);
   }`;
 
+/** The plate-view material: anything drawn with it hides what is behind it from every layer (see common.js). */
+export const plateViewMaterial = () => new THREE.ShaderMaterial({ vertexShader: VIEW_VERT, fragmentShader: VIEW_FRAG, side: THREE.DoubleSide, depthTest: true, depthWrite: true });
+
 export class Plates {
   /**
    * @param shell  the plates (world/shell.js); rebuilt here whenever it is

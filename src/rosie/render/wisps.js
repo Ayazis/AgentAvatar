@@ -8,7 +8,7 @@
 // narrows where it crosses the shell, to squeeze through a seam.
 import * as THREE from 'three';
 import { pointsMaterial, indexGeometry, points } from './common.js';
-import { WALLS_GLSL } from '../world/shell.js';
+import { WALLS_GLSL } from '../world/cloth.js';
 import { mulberry32, randomDir } from '../world/random.js';
 import { MAX_WISPS } from '../brain/schema.js';
 
