@@ -206,7 +206,8 @@ export class Rays {
     s.uHemGain.value = v.hemRays * .52;
     s.uFollow.value = v.hemFollow ?? 0;
     s.tCore.value = this.model ? this.volumeRT.texture : this.occRT.texture; s.uCoreK.value = this.model ? 2.5 : 1.5;
-    m.uS.value = 1.18 * this.shell.scale;   // where the denim is, in orb units m.uSoft.value = v.raySoft; m.uGain.value = (this.model ? v.rays : 0) * .55; m.uLen.value = v.rayLength; m.uOpacity.value = opacity;
+    m.uS.value = 1.18 * this.shell.scale;   // where the denim is, in orb units
+    m.uSoft.value = v.raySoft; m.uGain.value = (this.model ? v.rays : 0) * .55; m.uLen.value = v.rayLength; m.uOpacity.value = opacity;
     this.visMaterial.uniforms.uSoft.value = v.raySoft; this.visMaterial.uniforms.uOpacity.value = opacity;
     this.source.uniforms.uRayAmount.value = v.rayAmount;
   }
